@@ -73,6 +73,9 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
 | Unit tests (race) | `make test` |
 | Unit + integration tests | `make test-integration` (needs Docker, no internet) |
 | Integration tests as CI splits them | `make test-integration-packages` / `make test-integration-server SHARD=k/n` |
+| Dashboard: build / all checks | `make frontend` / `make frontend-check` (Node.js from `frontend/.nvmrc`, via nvm) |
+| Dashboard API client after changing `api/openapi.yaml` | `make frontend-api` (CI runs `make frontend-api-check`) |
+| Dashboard end-to-end tests (Playwright, dev stack running) | `make test-e2e-ui` (CI: nightly and on version tags) |
 | End-to-end tests that need the internet | `make test-e2e-internet` (CI: nightly and on version tags) |
 | Lint / format | `make lint` / `make fmt` |
 | Vulnerability scan | `make vuln` |
@@ -229,6 +232,21 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
   state change is a compare-and-set; apps may reach only the current
   endpoint (agent firewall), and a replaced server is stopped, never
   reused (its volume stays until an admin removes it).
+- **Dashboard** (`frontend/`, served by `internal/server/ui`): same
+  origin as the API, the session cookie and the CSRF token from
+  `GET /api/v1/me` (kept in memory) on every mutating request; nothing in
+  `localStorage`/`sessionStorage` and nothing secret in URLs (lint rules
+  enforce the storage ban). The CSP (`ui.CSP`) allows only this origin
+  and Trusted Types: no inline scripts or styles, no `style` props or
+  `dangerouslySetInnerHTML` (lint rules), no `data:` assets. All API
+  calls go through the generated client (`frontend/src/api/schema.ts`,
+  `make frontend-api`); live views read SSE with `followEvents` (fetch,
+  not EventSource). Role rules shown in the UI mirror the server's
+  (`frontend/src/lib/roles.ts`); the server stays the authority. Dashboard
+  routes must stay under `ui.Routes` (`/`, `/w/`, `/account`, `/admin`).
+  Every page has loading, empty and error states (with the request ID);
+  no emojis anywhere (`scripts/check-text.mjs`). Dependencies are exact
+  versions at least two weeks old, installed with `npm ci`.
 - **Spelling**: code and prose use US English (`canceled`); the API and
   database status value is `cancelled`, as specified.
 - **Tests** never sleep to wait; they poll with a deadline or synchronize on
@@ -256,7 +274,9 @@ nook/
 ├── buf.yaml / buf.gen.yaml    # buf module (proto/), lint + breaking rules, Go code generation (make proto)
 ├── .goreleaser.yaml           # builds the nook CLI for linux/darwin/windows × amd64/arm64
 ├── .github/
-│   ├── workflows/ci.yml       # lint, sqlc/proto/OpenAPI checks, buf lint + breaking, race tests, integration tests (a parallel matrix), govulncheck, CLI + image builds
+│   ├── workflows/ci.yml       # lint, sqlc/proto/OpenAPI checks, buf lint + breaking, race tests, integration tests (a parallel matrix), govulncheck, dashboard checks, CLI + image builds
+│   ├── workflows/e2e-internet.yml # internet-dependent end-to-end tests (nightly, version tags)
+│   ├── workflows/e2e-ui.yml   # dashboard Playwright tests against the dev stack (nightly, version tags)
 │   └── dependabot.yml         # keeps pinned Go modules, actions and images current
 ├── api/
 │   ├── openapi.yaml           # OpenAPI 3.1 contract for every HTTP endpoint (tested against the router)
@@ -278,7 +298,8 @@ nook/
 │   ├── server/                # control plane: config (incl. TLS rules) + startup/shutdown wiring
 │   │   ├── testdata/testapp/  # tiny app the runtime integration tests release (built and pushed by the tests)
 │   │   ├── api/               # Gin router, ops endpoints, /api/v1 JSON handlers, /internal/v1 for gateways
-│   │   └── web/               # server-rendered pages: sign-in, sign-out, not-invited, device approval, auth host (/_visitor)
+│   │   ├── web/               # server-rendered pages: sign-in, sign-out, not-invited, device approval, auth host (/_visitor)
+│   │   └── ui/                    # serves the embedded dashboard (bundle/dist from make frontend): routes, CSP, caching
 │   ├── store/                 # sqlc: queries/*.sql, generated *.gen.go, sqlc.yaml, transactions
 │   ├── apperr/                # classified domain errors (kind + stable code) mapped to HTTP by handlers
 │   ├── audit/                 # append-only audit log entries, written in the change's transaction
@@ -318,13 +339,15 @@ nook/
 ├── tools/
 │   └── devenv/                # `make env`: creates/updates .env with generated secrets and bcrypt hashes (dev only)
 ├── proto/                     # protobuf/gRPC definitions (nook/agent/v1) + committed generated Go code
-├── frontend/                  # (planned) React dashboard
+├── frontend/                  # React + TypeScript dashboard (Vite, React Router, TanStack Query, Tailwind):
+│                              #   src/api (generated OpenAPI client, SSE), src/components, src/pages, src/lib;
+│                              #   e2e/ (Playwright against the dev stack), scripts/ (API generation, emoji check)
 ├── deploy/
 │   ├── compose/docker-compose.dev.yml   # Postgres, Redis, MinIO, Dex for development
 │   ├── compose/dex/config.yaml          # Dex dev/test IdP config (static users; shared with integration tests)
 │   ├── compose/registry/config.yml      # CNCF Distribution config (S3 storage, TLS, token auth; shared with integration tests)
 │   ├── compose/registry/gc.sh           # registry blob GC inside a control-plane maintenance window
-│   ├── docker/nook-server.Dockerfile    # multi-stage, distroless, non-root
+│   ├── docker/nook-server.Dockerfile    # multi-stage (dashboard built with Node, then Go), distroless, non-root
 │   ├── docker/nook-agent.Dockerfile     # multi-arch, distroless, non-root; Docker socket = root on the host (dedicated workers only)
 │   ├── docker/nook-gateway.Dockerfile   # multi-arch, distroless, non-root; stateless
 │   ├── docker/nook-postgres.Dockerfile  # app database server: PostgreSQL + checksum-pinned WAL-G, multi-arch, no RUN steps
