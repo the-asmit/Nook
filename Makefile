@@ -141,11 +141,56 @@ migrate-new: $(GOOSE) ## Create a new SQL migration: make migrate-new name=add_u
 ##@ Build and test
 
 .PHONY: build
-build: ## Build bin/nook-server, bin/nook (the CLI) and bin/nook-agent for this machine
+build: frontend ## Build the dashboard, then bin/nook-server (embedding it), bin/nook, bin/nook-agent and bin/nook-gateway
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/nook-server ./cmd/nook-server
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/nook ./cmd/nook
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/nook-agent ./cmd/nook-agent
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/nook-gateway ./cmd/nook-gateway
+
+##@ Dashboard (frontend/, Node.js from frontend/.nvmrc)
+
+NODE_VERSION := $(shell cat frontend/.nvmrc)
+
+.PHONY: frontend-node
+frontend-node:
+	@v=$$(node --version 2>/dev/null || true); \
+	if [[ "$$v" != "v$(NODE_VERSION)" ]]; then \
+		echo "the dashboard needs Node.js $(NODE_VERSION) (frontend/.nvmrc), found '$${v:-none}': nvm install $(NODE_VERSION) && nvm use $(NODE_VERSION)" >&2; exit 1; \
+	fi
+
+# npm ci installs exactly the lockfile; it runs again only when the lockfile changes.
+frontend/node_modules/.package-lock.json: frontend/package-lock.json | frontend-node
+	cd frontend && npm ci --no-audit
+
+.PHONY: frontend-deps
+frontend-deps: frontend/node_modules/.package-lock.json
+
+.PHONY: frontend
+frontend: frontend-deps ## Build the dashboard into internal/server/ui/bundle/dist (nook-server embeds it)
+	cd frontend && npm run build
+
+.PHONY: frontend-api
+frontend-api: frontend-deps ## Regenerate frontend/src/api/schema.ts from api/openapi.yaml (committed)
+	cd frontend && npm run api
+
+.PHONY: frontend-api-check
+frontend-api-check: frontend-api ## Fail if the generated API client is stale (used by CI)
+	@git diff --exit-code -- frontend/src/api/schema.ts || { echo "frontend/src/api/schema.ts is stale: run make frontend-api and commit it" >&2; exit 1; }
+
+.PHONY: frontend-lint
+frontend-lint: frontend-deps ## Lint, format-check and type-check the dashboard
+	cd frontend && npm run lint && npm run typecheck
+
+.PHONY: frontend-test
+frontend-test: frontend-deps ## Run the dashboard's unit and component tests (Vitest)
+	cd frontend && npm test
+
+.PHONY: frontend-check
+frontend-check: frontend-lint frontend-test frontend frontend-api-check ## Everything CI checks for the dashboard
+
+.PHONY: test-e2e-ui
+test-e2e-ui: frontend-deps ## Run the dashboard's Playwright tests against the running dev stack (see frontend/e2e/README.md)
+	cd frontend && npm run e2e
 
 .PHONY: proto
 proto: $(BUF) $(PROTOC_PLUGINS) ## Regenerate the gRPC/protobuf Go code in proto/ (committed)
@@ -282,8 +327,8 @@ docker-postgres: ## Build nook-postgres:dev (the app database server) for this m
 tools: $(GOLANGCI_LINT) $(GOVULNCHECK) $(GOOSE) $(SQLC) $(GORELEASER) $(BUF) $(PROTOC_PLUGINS) ## Install the pinned developer tools into bin/
 
 .PHONY: clean
-clean: ## Remove build output, release archives and installed tools
-	rm -rf $(BIN_DIR) dist
+clean: ## Remove build output, release archives, installed tools and the dashboard build
+	rm -rf $(BIN_DIR) dist internal/server/ui/bundle/dist frontend/node_modules frontend/test-results frontend/playwright-report
 
 # Tool installation. go install builds each tool with the local Go
 # toolchain, which guarantees it understands this module's Go version.
