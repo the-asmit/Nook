@@ -8,4 +8,13 @@
 !migrations/
 !proto/
 !deploy/docker/nook-db.sh
+!frontend/
+frontend/node_modules/
+frontend/test-results/
+frontend/playwright-report/
+frontend/.playwright/
+frontend/e2e/
+frontend/**/*.test.ts
+frontend/**/*.test.tsx
+internal/server/ui/bundle/dist/
 **/*_test.go

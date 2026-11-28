@@ -1,0 +1,3 @@
+# The dashboard build (make frontend) lands here and is embedded into
+# nook-server; it is never committed.
+/dist/

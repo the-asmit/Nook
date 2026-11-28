@@ -43,7 +43,6 @@ func TestEveryPageRendersWithCSP(t *testing.T) {
 	user := &store.User{Email: "a@nook.test", Name: "A"}
 	pages := map[string]any{
 		"signin":         signinPage{pageData: pageData{Title: "Sign in"}, ProviderName: "Google", ReturnTo: "/"},
-		"home":           homePage{pageData: pageData{Title: "Home", User: user, CSRFToken: "tok"}, PublicURL: "https://nook.example.com"},
 		"message":        messagePage{pageData: pageData{Title: "Hi"}, Heading: "Hi", Message: "there"},
 		"device":         devicePage{pageData: pageData{Title: "Device", User: user, CSRFToken: "tok"}},
 		"device_confirm": deviceConfirmPage{pageData: pageData{Title: "Approve", User: user, CSRFToken: "tok"}, UserCode: "BCDF-GHJK", ClientName: "cli"},

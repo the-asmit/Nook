@@ -22,3 +22,9 @@ Thumbs.db
 # Local-only documentation; never committed.
 /docs
 /.nook-dev/
+# Dashboard dependencies, builds and test output (the build itself lands in
+# internal/server/ui/bundle/dist, ignored there).
+/frontend/node_modules/
+/frontend/test-results/
+/frontend/playwright-report/
+/frontend/.playwright/

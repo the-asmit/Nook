@@ -8,6 +8,18 @@
 # fast and needs no QEMU emulation. The final stage has no RUN steps, so it
 # assembles for any target platform without emulation as well.
 
+# The dashboard: plain files, the same for every platform, so it is built
+# once on the build machine. npm ci installs exactly the lockfile; the
+# typecheck runs as part of the build.
+FROM --platform=$BUILDPLATFORM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS dashboard
+
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json frontend/.npmrc frontend/.nvmrc ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit
+COPY frontend ./
+RUN mkdir -p /src/internal/server/ui/bundle && npm run build
+
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 
 WORKDIR /src
@@ -21,6 +33,8 @@ COPY cmd ./cmd
 COPY internal ./internal
 COPY migrations ./migrations
 COPY proto ./proto
+# The image always includes the dashboard (go:embed in internal/server/ui).
+COPY --from=dashboard /src/internal/server/ui/bundle/dist ./internal/server/ui/bundle/dist
 
 ARG TARGETOS
 ARG TARGETARCH
