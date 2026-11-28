@@ -42,3 +42,7 @@ RETURNING *;
 -- Serializes enable/disable decisions so two admins disabling each other
 -- at the same moment cannot leave the installation without an admin.
 SELECT pg_advisory_xact_lock(7957695015192413556);
+
+-- name: ListUserEmails :many
+-- Emails of the given users, for showing who did something.
+SELECT id, email FROM users WHERE id = ANY(@ids::uuid[]);

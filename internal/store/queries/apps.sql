@@ -36,12 +36,6 @@ SELECT * FROM apps WHERE workspace_id = @workspace_id AND slug = @slug AND delet
 -- name: GetAppByID :one
 SELECT * FROM apps WHERE id = @id;
 
--- name: ListApps :many
-SELECT * FROM apps
-WHERE workspace_id = @workspace_id AND deleted_at IS NULL AND slug > @after_slug
-ORDER BY slug
-LIMIT @row_limit;
-
 -- name: NextDeploymentNumber :one
 -- Takes the next number under the app row's lock (concurrent deploys
 -- queue up here and get consecutive numbers).
@@ -234,3 +228,28 @@ RETURNING *;
 
 -- name: SetCurrentDeployment :exec
 UPDATE apps SET current_deployment_id = @deployment_id WHERE id = @id;
+
+-- name: ListAppSummaries :many
+-- One page of apps with what the apps list shows: the live deployment's
+-- number and its newest instance's state, the newest deployment (numbers
+-- are consecutive) and who started it, and whether the app has a ready
+-- database.
+SELECT sqlc.embed(a),
+    live.number AS live_number,
+    inst.state AS live_instance_state,
+    latest.number AS latest_number,
+    latest.status AS latest_status,
+    latest.created_at AS latest_created_at,
+    creator.email AS latest_created_by,
+    EXISTS (SELECT 1 FROM app_databases db WHERE db.app_id = a.id AND db.state = 'ready') AS has_ready_database
+FROM apps a
+LEFT JOIN deployments live ON live.id = a.current_deployment_id
+LEFT JOIN app_instances inst ON inst.id = (
+    SELECT i.id FROM app_instances i WHERE i.deployment_id = a.current_deployment_id
+    ORDER BY i.created_at DESC LIMIT 1
+)
+LEFT JOIN deployments latest ON latest.app_id = a.id AND latest.number = a.next_deployment_number - 1
+LEFT JOIN users creator ON creator.id = latest.created_by
+WHERE a.workspace_id = @workspace_id AND a.deleted_at IS NULL AND a.slug > @after_slug
+ORDER BY a.slug
+LIMIT @row_limit;

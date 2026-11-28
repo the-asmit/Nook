@@ -309,13 +309,14 @@ func (s *Service) Create(ctx context.Context, actor workspace.Actor, wsSlug stri
 	return app, err
 }
 
-// List returns a page of the workspace's apps ordered by slug.
-func (s *Service) List(ctx context.Context, actor workspace.Actor, wsSlug, afterSlug string, limit int32) ([]store.App, error) {
+// List returns a page of the workspace's apps ordered by slug, with what
+// the apps list shows about each.
+func (s *Service) List(ctx context.Context, actor workspace.Actor, wsSlug, afterSlug string, limit int32) ([]store.ListAppSummariesRow, error) {
 	v, err := workspace.Resolve(ctx, s.store.Queries, actor, wsSlug)
 	if err != nil {
 		return nil, err
 	}
-	apps, err := s.store.ListApps(ctx, store.ListAppsParams{WorkspaceID: v.Workspace.ID, AfterSlug: afterSlug, RowLimit: limit})
+	apps, err := s.store.ListAppSummaries(ctx, store.ListAppSummariesParams{WorkspaceID: v.Workspace.ID, AfterSlug: afterSlug, RowLimit: limit})
 	if err != nil {
 		return nil, fmt.Errorf("list apps: %w", err)
 	}

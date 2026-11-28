@@ -1,11 +1,14 @@
 package api
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/gin-gonic/gin"
 
@@ -56,6 +59,9 @@ type DeploymentView struct {
 	RolledBackAt *time.Time `json:"rolled_back_at"`
 	// Instance is the deployment's newest instance (detail views only).
 	Instance *InstanceView `json:"instance,omitempty"`
+	// CreatedBy is the email of who started the deployment (null if
+	// unknown).
+	CreatedBy *string `json:"created_by"`
 }
 
 // InstanceView is where and how an app instance runs.
@@ -84,13 +90,37 @@ func instanceView(i *store.AppInstance) *InstanceView {
 	}
 }
 
-func (h *V1) detailView(d *apps.Detail) DeploymentView {
-	v := h.deploymentView(&d.App, &d.Deployment, d.Builds)
+func (h *V1) detailView(ctx context.Context, d *apps.Detail) DeploymentView {
+	v := h.deploymentView(&d.App, &d.Deployment, d.Builds, h.creators(ctx, &d.Deployment))
 	v.Instance = instanceView(d.Instance)
 	return v
 }
 
-func (h *V1) deploymentView(app *store.App, d *store.Deployment, bs []store.Build) DeploymentView {
+// creators maps the users who started the deployments to their emails. A
+// failed lookup only leaves the authors out.
+func (h *V1) creators(ctx context.Context, ds ...*store.Deployment) map[uuid.UUID]string {
+	var ids []uuid.UUID
+	for _, d := range ds {
+		if d.CreatedBy != nil && !slices.Contains(ids, *d.CreatedBy) {
+			ids = append(ids, *d.CreatedBy)
+		}
+	}
+	out := make(map[uuid.UUID]string, len(ids))
+	if len(ids) == 0 {
+		return out
+	}
+	rows, err := h.Store.ListUserEmails(ctx, ids)
+	if err != nil {
+		h.Logger.WarnContext(ctx, "read deployment authors", "error", err.Error())
+		return out
+	}
+	for _, r := range rows {
+		out[r.ID] = r.Email
+	}
+	return out
+}
+
+func (h *V1) deploymentView(app *store.App, d *store.Deployment, bs []store.Build, creators map[uuid.UUID]string) DeploymentView {
 	v := DeploymentView{
 		Number: d.Number, Status: string(d.Status), SourceSize: d.SourceSize, SourceSHA256: hex.EncodeToString(d.SourceSha256),
 		ImageDigest: d.ImageDigest, FailureReason: d.FailureReason, CancelRequested: d.CancelRequestedAt != nil,
@@ -98,6 +128,11 @@ func (h *V1) deploymentView(app *store.App, d *store.Deployment, bs []store.Buil
 		FailedAt: d.FailedAt, CancelledAt: d.CancelledAt, ImageDeleted: d.ImageDeletedAt != nil,
 		Kind: string(d.Kind), RollbackTo: d.RollbackTo, DeployingAt: d.DeployingAt, LiveAt: d.LiveAt,
 		SupersededAt: d.SupersededAt, RolledBackAt: d.RolledBackAt,
+	}
+	if d.CreatedBy != nil {
+		if email, ok := creators[*d.CreatedBy]; ok {
+			v.CreatedBy = &email
+		}
 	}
 	if d.ImageDigest != nil {
 		ref := h.RegistryAddr + "/" + apps.RepositoryName(app.WorkspaceID, app.ID) + "@" + *d.ImageDigest
@@ -148,7 +183,7 @@ func (h *V1) createDeployment(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, CreateDeploymentResponse{
-		Deployment: h.deploymentView(&up.App, &up.Deployment, nil), Upload: up.Upload, MaxSourceBytes: h.MaxSourceBytes,
+		Deployment: h.deploymentView(&up.App, &up.Deployment, nil, h.creators(c.Request.Context(), &up.Deployment)), Upload: up.Upload, MaxSourceBytes: h.MaxSourceBytes,
 	})
 }
 
@@ -180,7 +215,7 @@ func (h *V1) respondDeployment(c *gin.Context, n int32) {
 		writeError(c, h.Logger, err)
 		return
 	}
-	c.JSON(http.StatusOK, h.detailView(&detail))
+	c.JSON(http.StatusOK, h.detailView(c.Request.Context(), &detail))
 }
 
 func (h *V1) getDeployment(c *gin.Context) {
@@ -213,7 +248,12 @@ func (h *V1) listDeployments(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
-	c.JSON(http.StatusOK, page(list, limit, func(d *store.Deployment) DeploymentView { return h.deploymentView(&app, d, nil) },
+	ptrs := make([]*store.Deployment, len(list))
+	for i := range list {
+		ptrs[i] = &list[i]
+	}
+	creators := h.creators(c.Request.Context(), ptrs...)
+	c.JSON(http.StatusOK, page(list, limit, func(d *store.Deployment) DeploymentView { return h.deploymentView(&app, d, nil, creators) },
 		func(d *store.Deployment) any { return numberCursor{Number: d.Number} }))
 }
 
@@ -283,7 +323,7 @@ func (h *V1) followLog(c *gin.Context, detail *apps.Detail) {
 			if err != nil {
 				return write("end", map[string]string{"status": string(e.Status)})
 			}
-			return write("end", h.detailView(&d))
+			return write("end", h.detailView(ctx, &d))
 		}
 	})
 }

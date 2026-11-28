@@ -90,6 +90,36 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 	return i, err
 }
 
+const listUserEmails = `-- name: ListUserEmails :many
+SELECT id, email FROM users WHERE id = ANY($1::uuid[])
+`
+
+type ListUserEmailsRow struct {
+	ID    uuid.UUID
+	Email string
+}
+
+// Emails of the given users, for showing who did something.
+func (q *Queries) ListUserEmails(ctx context.Context, ids []uuid.UUID) ([]ListUserEmailsRow, error) {
+	rows, err := q.db.Query(ctx, listUserEmails, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserEmailsRow{}
+	for rows.Next() {
+		var i ListUserEmailsRow
+		if err := rows.Scan(&i.ID, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
 SELECT id, email, name, avatar_url, oidc_issuer, oidc_subject, is_instance_admin, created_at, last_login_at, disabled_at FROM users
 WHERE email > $1::citext
