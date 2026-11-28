@@ -47,6 +47,23 @@ jobs:
       - name: OpenAPI spec is valid
         run: make openapi-lint
 
+  # The dashboard: install exactly the lockfile, lint (ESLint, Prettier, no
+  # emojis), type-check, unit and component tests, build, and the generated
+  # API client must match api/openapi.yaml.
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: make frontend-check
+
   proto:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

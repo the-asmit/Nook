@@ -1,0 +1,72 @@
+# The dashboard's Playwright tests (`make test-e2e-ui`) against the real
+# development stack: Postgres, Redis, MinIO, the registry and Dex from
+# docker compose, plus nook-server (with the dashboard), a worker agent and
+# the gateway built from this commit. They need the public internet (images,
+# Chromium), so like the internet tests they run every night, before every
+# release (a pushed version tag) and on demand.
+name: e2e-ui
+
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-ui-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # As in ci.yml: rootless BuildKit needs unprivileged user namespaces.
+      - name: Allow unprivileged user namespaces for rootless BuildKit
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Start Postgres, Redis, MinIO, the registry and Dex
+        run: make dev-up
+      - name: Build the binaries (the dashboard included)
+        run: make build
+      - name: Install Chromium and its system libraries
+        run: cd frontend && npx playwright install --with-deps chromium
+      - name: Start nook-server
+        run: |
+          nohup make run-server > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:8080/readyz && exit 0; sleep 2; done
+          tail -n 50 server.log; exit 1
+      - name: Join and start a worker agent, start the gateway
+        run: |
+          node frontend/e2e/bootstrap-agent.mjs
+          cmd=$(cat .nook-dev/join-command)
+          bin/nook-agent ${cmd#nook-agent } --state-dir .nook-dev/agent
+          nohup make run-agent > agent.log 2>&1 &
+          nohup make run-gateway > gateway.log 2>&1 &
+      - run: make test-e2e-ui
+      - name: Show the logs of the stack
+        if: failure()
+        run: tail -n 100 server.log agent.log gateway.log
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
