@@ -65,7 +65,13 @@ Nook is built in stages. So far:
    a planned `nook admin db failover` loses nothing). `nook db dump`
    exports a database as SQL.
 
-The dashboard comes later.
+9. **Dashboard**: everything above except deploying source in the
+   browser at the control plane's address: apps with their status, live
+   build and runtime logs, deployments and rollback, environment
+   variables (secrets masked), access, databases, workspace members,
+   API tokens, and the admin pages (nodes, join tokens, users, quotas,
+   the database server). It is a React app in `frontend/`, embedded into
+   `nook-server`, using the same session and CSRF protection as the API.
 
 ## Prerequisites
 
@@ -77,6 +83,7 @@ example `~/nook`, not `/mnt/c/...`, which is much slower).
 |------|---------|-------|
 | Go | 1.27.4 | Recorded in `go.mod` |
 | Docker | Docker Desktop with WSL integration enabled for your distro | Needs the containerd image store (the default) for multi-arch `--load` |
+| Node.js | 26.13.1 (`frontend/.nvmrc`) | For the dashboard: `nvm install 26.13.1` (user space, no sudo); `make` refuses other versions |
 | GNU make, git, curl | any recent | `sudo apt-get install -y make git curl` |
 | gcc | any recent | Required by Go's race detector and by sqlc: `sudo apt-get install -y build-essential` |
 
@@ -88,8 +95,15 @@ globally.
 
 ```sh
 make dev-up          # creates/updates .env, starts Postgres, Redis, MinIO and Dex
-make run-server      # builds and runs nook-server on http://localhost:8080
+make run-server      # builds the dashboard and nook-server, runs it on http://localhost:8080
 ```
+
+`make build` (and so `make run-server`) builds the dashboard first; a
+plain `go build` of `nook-server` without it still works, but its
+dashboard pages only say how to include it. For quick dashboard work,
+`cd frontend && npm run dev` serves it on <http://localhost:5173> with hot
+reload, proxying the API to the running `nook-server` (sign in on
+:8080 first; the session cookie is shared).
 
 In another terminal:
 
@@ -99,8 +113,8 @@ curl -i http://127.0.0.1:8080/readyz    # readiness: are Postgres and Redis reac
 curl -s http://127.0.0.1:8080/metrics | grep '^nook_'
 ```
 
-Open <http://localhost:8080> and sign in through Dex, the development
-identity provider. Its three test users have random passwords in `.env`:
+Open <http://localhost:8080>, the dashboard, and sign in through Dex, the
+development identity provider. Its three test users have random passwords in `.env`:
 
 | User | Password variable | Can sign in? |
 |------|-------------------|--------------|
@@ -193,6 +207,9 @@ Run `make help` for every target. The common ones:
 make test               # unit tests with the race detector
 make test-integration   # + integration tests against real Postgres/Redis (Docker; no internet needed)
 make test-e2e-internet  # end-to-end tests that need the internet (CI: nightly and on version tags)
+make frontend-check     # dashboard: lint, types, component tests, build, generated API client
+make test-e2e-ui        # dashboard end-to-end tests in Chromium against the dev stack (frontend/e2e/README.md)
+make frontend-api       # regenerate the dashboard's API client after changing api/openapi.yaml
 make lint               # golangci-lint
 make vuln               # govulncheck
 make docker-build       # nook-server, nook-agent and nook-gateway images for linux/amd64 and linux/arm64
