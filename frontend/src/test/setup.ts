@@ -1,0 +1,22 @@
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
+
+afterEach(() => {
+  cleanup();
+});
+
+// jsdom may lack the modal methods of <dialog>; this stand-in toggles
+// `open` the way browsers do (focus trapping is the browser's own).
+const proto = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
+if (typeof proto.showModal !== "function") {
+  proto.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+}
+if (typeof proto.close !== "function") {
+  proto.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+}
