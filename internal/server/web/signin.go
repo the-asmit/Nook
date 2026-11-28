@@ -12,7 +12,6 @@ import (
 
 	"github.com/the-asmit/nook/internal/auth"
 	"github.com/the-asmit/nook/internal/identity"
-	"github.com/the-asmit/nook/internal/workspace"
 )
 
 func urlQueryEscape(s string) string {
@@ -175,30 +174,6 @@ func (h *Handlers) csrfOK(c *gin.Context, p *auth.Principal) bool {
 		return false
 	}
 	return true
-}
-
-type homePage struct {
-	pageData
-	Workspaces []workspace.View
-	PublicURL  string
-}
-
-func (h *Handlers) home(c *gin.Context) {
-	p := h.requireUser(c)
-	if p == nil {
-		return
-	}
-	views, err := h.Workspaces.List(c.Request.Context(), workspace.Actor{UserID: p.User.ID}, "", 50)
-	if err != nil {
-		h.Logger.ErrorContext(c.Request.Context(), "list workspaces", "error", err.Error())
-		h.message(c, http.StatusInternalServerError, "Something went wrong", "Please try again in a moment.", false)
-		return
-	}
-	h.render(c, http.StatusOK, "home", homePage{
-		pageData:   pageData{Title: "Home", User: &p.User, CSRFToken: p.CSRFToken},
-		Workspaces: views,
-		PublicURL:  h.PublicURL,
-	})
 }
 
 func truncate(s string, n int) string {

@@ -1,8 +1,9 @@
 // Package web serves Nook's few server-rendered HTML pages: sign-in,
 // sign-out, "not invited" and device approval. They use html/template,
 // whose contextual auto-escaping prevents injection, under a strict
-// Content-Security-Policy that allows no scripts at all. The React
-// dashboard of a later stage talks to the JSON API instead.
+// Content-Security-Policy that allows no scripts at all. Everything else a
+// signed-in browser sees is the dashboard (package ui), which talks to the
+// JSON API.
 package web
 
 import (
@@ -22,7 +23,6 @@ import (
 	"github.com/the-asmit/nook/internal/identity"
 	"github.com/the-asmit/nook/internal/ratelimit"
 	"github.com/the-asmit/nook/internal/store"
-	"github.com/the-asmit/nook/internal/workspace"
 )
 
 //go:embed templates/*.html
@@ -37,19 +37,16 @@ const pageCSP = "default-src 'none'; style-src 'self'; img-src 'self' https:; fo
 
 // Deps are the collaborators of the web handlers.
 type Deps struct {
-	Logger     *slog.Logger
-	Store      *store.Store
-	Auth       *auth.Authenticator
-	Flows      *identity.Flows
-	Provider   *identity.Provider
-	SignIn     *identity.Service
-	Devices    *device.Service
-	Workspaces *workspace.Service
-	Limiter    *ratelimit.Limiter
+	Logger   *slog.Logger
+	Store    *store.Store
+	Auth     *auth.Authenticator
+	Flows    *identity.Flows
+	Provider *identity.Provider
+	SignIn   *identity.Service
+	Devices  *device.Service
+	Limiter  *ratelimit.Limiter
 	// ProviderName labels the sign-in button.
 	ProviderName string
-	// PublicURL is shown in instructions (e.g. for `nook login`).
-	PublicURL string
 }
 
 // Handlers serves the HTML pages.
@@ -81,7 +78,6 @@ func New(d *Deps) (*Handlers, error) {
 
 // Register mounts the HTML routes.
 func (h *Handlers) Register(r gin.IRouter) {
-	r.GET("/", h.home)
 	r.GET("/signin", h.signinPage)
 	r.GET("/auth/login", h.login)
 	r.GET(identity.CallbackPath, h.callback)
@@ -165,6 +161,13 @@ func withoutAuthorization(r *http.Request) *http.Request {
 	r2 := r.Clone(r.Context())
 	r2.Header.Del("Authorization")
 	return r2
+}
+
+// SignedIn reports whether the browser has a session; if not, it has
+// already answered with a redirect to sign-in (or an error page). It
+// guards the dashboard's routes.
+func (h *Handlers) SignedIn(c *gin.Context) bool {
+	return h.requireUser(c) != nil
 }
 
 // requireUser returns the signed-in user, or redirects to the sign-in page

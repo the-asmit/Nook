@@ -17,6 +17,7 @@ import (
 
 	"github.com/the-asmit/nook/internal/auth"
 	"github.com/the-asmit/nook/internal/identity"
+	"github.com/the-asmit/nook/internal/server/ui"
 	"github.com/the-asmit/nook/internal/store"
 	"github.com/the-asmit/nook/internal/testinfra"
 )
@@ -25,8 +26,16 @@ func TestBrowserSignInProvisionsAccount(t *testing.T) {
 	e := startEnv(t)
 	b := e.browser()
 	r := b.signIn(testinfra.DexAlice)
-	if r.status != http.StatusOK || !strings.Contains(r.body, "Signed in") || r.url.Path != "/" {
+	// Sign-in lands on the dashboard; the test binary includes it only
+	// when the frontend was built first.
+	_, built := ui.Embedded()
+	switch {
+	case r.url.Path != "/":
 		t.Fatalf("sign-in ended at %s with %d: %.300s", r.url, r.status, r.body)
+	case built && (r.status != http.StatusOK || !strings.Contains(r.body, `id="root"`) || r.header.Get("Content-Security-Policy") != ui.CSP):
+		t.Fatalf("dashboard: %d %v %.300s", r.status, r.header, r.body)
+	case !built && (r.status != http.StatusServiceUnavailable || r.body != ui.NotBuiltMessage):
+		t.Fatalf("without the dashboard: %d %.300s", r.status, r.body)
 	}
 	if !strings.Contains(r.header.Get("Content-Security-Policy"), "default-src 'none'") {
 		t.Error("HTML page without CSP")

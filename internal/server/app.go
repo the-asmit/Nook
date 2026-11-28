@@ -21,6 +21,7 @@ import (
 	"github.com/the-asmit/nook/internal/pki"
 	"github.com/the-asmit/nook/internal/ratelimit"
 	"github.com/the-asmit/nook/internal/server/api"
+	"github.com/the-asmit/nook/internal/server/ui"
 	"github.com/the-asmit/nook/internal/server/web"
 	"github.com/the-asmit/nook/internal/store"
 	"github.com/the-asmit/nook/internal/workspace"
@@ -64,13 +65,22 @@ func (s *Server) mountApplication(ctx context.Context, router gin.IRouter, cfg *
 		Logger: s.logger, Store: st, Auth: authenticator,
 		Flows: identity.NewFlows(s.redis), Provider: s.provider,
 		SignIn:  identity.NewService(st, sessions, identity.NewPolicy(&cfg.Identity), s.logger),
-		Devices: devices, Workspaces: workspaces, Limiter: limiter,
-		ProviderName: cfg.Identity.ProviderName, PublicURL: site.Origin,
+		Devices: devices, Limiter: limiter,
+		ProviderName: cfg.Identity.ProviderName,
 	})
 	if err != nil {
 		return err
 	}
 	pages.Register(router)
+	files, built := ui.Embedded()
+	if !built {
+		s.logger.WarnContext(ctx, "this binary was built without the dashboard; dashboard routes explain how to include it")
+	}
+	dashboard, err := ui.New(files, pages.SignedIn)
+	if err != nil {
+		return err
+	}
+	dashboard.Register(router)
 	base := cfg.AppsBase()
 	// The auth host has its own redirect URL, registered with the
 	// identity provider next to the control plane's.

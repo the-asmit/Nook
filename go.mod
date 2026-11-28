@@ -2,6 +2,10 @@ module github.com/the-asmit/nook
 
 go 1.27.4
 
+// npm packages may ship Go files (flatted does); they are not part of Nook,
+// so ./... must not build, test, lint or scan them.
+ignore ./frontend/node_modules
+
 require (
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/coreos/go-oidc/v3 v3.21.0
