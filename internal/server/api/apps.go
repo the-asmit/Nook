@@ -79,34 +79,80 @@ func (h *V1) appDetailView(ctx context.Context, ws string, rt *apps.Runtime) App
 	if rt.Live != nil {
 		v.LiveDeployment = &rt.Live.Number
 	}
-	waking := rt.App.WakeRequestedAt != nil && (rt.Instance == nil || rt.Instance.State != store.InstanceStateHealthy)
+	var state *store.InstanceState
+	if rt.Instance != nil {
+		state = &rt.Instance.State
+	}
+	v.Health = h.health(ctx, &rt.App, rt.Live != nil, state, true)
+	return v
+}
+
+// health summarizes an app from its desired state, whether a deployment
+// is live and the state of the live deployment's newest instance; with
+// checkDatabase, a running app whose database server is down reports
+// that instead.
+func (h *V1) health(ctx context.Context, app *store.App, live bool, instance *store.InstanceState, checkDatabase bool) string {
+	health := "not_deployed"
+	waking := app.WakeRequestedAt != nil && (instance == nil || *instance != store.InstanceStateHealthy)
 	switch {
-	case rt.App.DesiredState == store.AppDesiredStateStopped:
-		v.Health = "stopped"
-	case rt.Live == nil:
-	case rt.App.SleepingSince != nil:
-		v.Health = "sleeping"
+	case app.DesiredState == store.AppDesiredStateStopped:
+		health = "stopped"
+	case !live:
+	case app.SleepingSince != nil:
+		health = "sleeping"
 	case waking:
-		v.Health = "waking"
-	case rt.Instance == nil:
-		v.Health = "starting"
+		health = "waking"
+	case instance == nil:
+		health = "starting"
 	default:
-		switch rt.Instance.State {
+		switch *instance {
 		case store.InstanceStateHealthy:
-			v.Health = "running"
+			health = "running"
 		case store.InstanceStateStarting:
-			v.Health = "starting"
+			health = "starting"
 		case store.InstanceStateUnhealthy:
-			v.Health = "unhealthy"
+			health = "unhealthy"
 		case store.InstanceStateCrashed, store.InstanceStateFailed:
-			v.Health = "crashed"
+			health = "crashed"
 		default:
-			v.Health = "stopped"
+			health = "stopped"
 		}
 	}
 	// A running app whose database server is down cannot do its work.
-	if h.Databases != nil && (v.Health == "running" || v.Health == "starting" || v.Health == "unhealthy") && h.Databases.Unavailable(ctx, rt.App.ID) {
-		v.Health = "database_unavailable"
+	if checkDatabase && h.Databases != nil && (health == "running" || health == "starting" || health == "unhealthy") && h.Databases.Unavailable(ctx, app.ID) {
+		health = "database_unavailable"
+	}
+	return health
+}
+
+// AppListItem is an app in the apps list, with its health and newest
+// deployment.
+type AppListItem struct {
+	AppView
+	// Health is as in the app's detail view.
+	Health         string `json:"health"`
+	LiveDeployment *int32 `json:"live_deployment"`
+	// LatestDeployment is the newest deployment (null before the first).
+	LatestDeployment *DeploymentSummary `json:"latest_deployment"`
+}
+
+// DeploymentSummary is the newest deployment of an app.
+type DeploymentSummary struct {
+	Number    int32     `json:"number"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+	// CreatedBy is the email of who started it (null if unknown).
+	CreatedBy *string `json:"created_by"`
+}
+
+func (h *V1) appListItem(ctx context.Context, ws string, row *store.ListAppSummariesRow) AppListItem {
+	v := AppListItem{AppView: h.appView(ws, &row.App), LiveDeployment: row.LiveNumber}
+	// Only an app with a ready database can be held up by the server.
+	v.Health = h.health(ctx, &row.App, row.LiveNumber != nil, row.LiveInstanceState, row.HasReadyDatabase)
+	if row.LatestNumber != nil && row.LatestStatus != nil && row.LatestCreatedAt != nil {
+		v.LatestDeployment = &DeploymentSummary{
+			Number: *row.LatestNumber, Status: string(*row.LatestStatus), CreatedAt: *row.LatestCreatedAt, CreatedBy: row.LatestCreatedBy,
+		}
 	}
 	return v
 }
@@ -153,7 +199,9 @@ func (h *V1) listApps(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
-	c.JSON(http.StatusOK, page(list, limit, func(a *store.App) AppView { return h.appView(c.Param("slug"), a) }, func(a *store.App) any { return slugCursor{Slug: a.Slug} }))
+	ctx := c.Request.Context()
+	c.JSON(http.StatusOK, page(list, limit, func(row *store.ListAppSummariesRow) AppListItem { return h.appListItem(ctx, c.Param("slug"), row) },
+		func(row *store.ListAppSummariesRow) any { return slugCursor{Slug: row.App.Slug} }))
 }
 
 func (h *V1) createApp(c *gin.Context) {

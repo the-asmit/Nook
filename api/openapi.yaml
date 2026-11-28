@@ -880,14 +880,14 @@ paths:
         - $ref: "#/components/parameters/Cursor"
       responses:
         "200":
-          description: A page of apps.
+          description: A page of apps, with each app's health and newest deployment.
           content:
             application/json:
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Page"
                   - properties:
-                      items: { type: array, items: { $ref: "#/components/schemas/App" } }
+                      items: { type: array, items: { $ref: "#/components/schemas/AppListItem" } }
         "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -2294,6 +2294,29 @@ components:
         sleep_after: { type: string, description: 'Idle time before the app sleeps ("15m"), or "never".' }
         deployments: { type: integer, description: Number of deployments so far. }
         created_at: { type: string, format: date-time }
+    AppListItem:
+      allOf:
+        - $ref: "#/components/schemas/App"
+        - type: object
+          required: [health, live_deployment, latest_deployment]
+          properties:
+            health: { $ref: "#/components/schemas/AppHealth" }
+            live_deployment: { type: [integer, "null"] }
+            latest_deployment:
+              oneOf:
+                - $ref: "#/components/schemas/DeploymentSummary"
+                - type: "null"
+    DeploymentSummary:
+      type: object
+      required: [number, status, created_at, created_by]
+      properties:
+        number: { type: integer, minimum: 1 }
+        status: { $ref: "#/components/schemas/DeploymentStatus" }
+        created_at: { type: string, format: date-time }
+        created_by: { type: [string, "null"], description: Email of who started it. }
+    AppHealth:
+      type: string
+      enum: [running, starting, unhealthy, crashed, sleeping, waking, stopped, not_deployed, database_unavailable]
     AppDetail:
       allOf:
         - $ref: "#/components/schemas/App"
@@ -2301,7 +2324,7 @@ components:
           required: [live_deployment, health, instance]
           properties:
             live_deployment: { type: [integer, "null"] }
-            health: { type: string, enum: [running, starting, unhealthy, crashed, sleeping, waking, stopped, not_deployed, database_unavailable] }
+            health: { $ref: "#/components/schemas/AppHealth" }
             sleeping_since: { type: [string, "null"], format: date-time }
             sleep_reason: { type: string, enum: [idle, evicted], description: Set while the app sleeps. }
             last_request_at: { type: [string, "null"], format: date-time, description: When the gateways last saw a request for the app. }
@@ -2386,6 +2409,7 @@ components:
         superseded_at: { type: [string, "null"], format: date-time }
         rolled_back_at: { type: [string, "null"], format: date-time }
         instance: { $ref: "#/components/schemas/Instance" }
+        created_by: { type: [string, "null"], description: Email of who started the deployment. }
     Database:
       type: object
       required: [app, name, state, available, size_bytes, connections, connection_limit, created_at]

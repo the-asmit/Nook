@@ -107,7 +107,7 @@ func (h *V1) respondEnvChange(c *gin.Context, change apps.EnvChange) {
 			writeError(c, h.Logger, err)
 			return
 		}
-		v := h.deploymentView(&app, change.Deployment, nil)
+		v := h.deploymentView(&app, change.Deployment, nil, h.creators(c.Request.Context(), change.Deployment))
 		res.Deployment = &v
 	}
 	c.JSON(http.StatusOK, res)
@@ -138,7 +138,7 @@ func (h *V1) rollback(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
-	c.JSON(http.StatusCreated, h.deploymentView(&app, &d, nil))
+	c.JSON(http.StatusCreated, h.deploymentView(&app, &d, nil, h.creators(c.Request.Context(), &d)))
 }
 
 // parseLogOptions reads follow, tail and since (a duration such as 10m,

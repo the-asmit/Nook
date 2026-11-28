@@ -500,52 +500,89 @@ func (q *Queries) ListAbandonedUploads(ctx context.Context, arg ListAbandonedUpl
 	return items, nil
 }
 
-const listApps = `-- name: ListApps :many
-SELECT id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at FROM apps
-WHERE workspace_id = $1 AND deleted_at IS NULL AND slug > $2
-ORDER BY slug
+const listAppSummaries = `-- name: ListAppSummaries :many
+SELECT a.id, a.workspace_id, a.slug, a.name, a.created_by, a.port, a.health_check_path, a.memory_mb, a.cpu_millicores, a.next_deployment_number, a.created_at, a.deleted_at, a.desired_state, a.desired_state_at, a.current_deployment_id, a.startup_timeout_seconds, a.read_only_rootfs, a.access_mode, a.sleep_after_seconds, a.sleeping_since, a.sleep_reason, a.last_request_at, a.wake_requested_at,
+    live.number AS live_number,
+    inst.state AS live_instance_state,
+    latest.number AS latest_number,
+    latest.status AS latest_status,
+    latest.created_at AS latest_created_at,
+    creator.email AS latest_created_by,
+    EXISTS (SELECT 1 FROM app_databases db WHERE db.app_id = a.id AND db.state = 'ready') AS has_ready_database
+FROM apps a
+LEFT JOIN deployments live ON live.id = a.current_deployment_id
+LEFT JOIN app_instances inst ON inst.id = (
+    SELECT i.id FROM app_instances i WHERE i.deployment_id = a.current_deployment_id
+    ORDER BY i.created_at DESC LIMIT 1
+)
+LEFT JOIN deployments latest ON latest.app_id = a.id AND latest.number = a.next_deployment_number - 1
+LEFT JOIN users creator ON creator.id = latest.created_by
+WHERE a.workspace_id = $1 AND a.deleted_at IS NULL AND a.slug > $2
+ORDER BY a.slug
 LIMIT $3
 `
 
-type ListAppsParams struct {
+type ListAppSummariesParams struct {
 	WorkspaceID uuid.UUID
 	AfterSlug   string
 	RowLimit    int32
 }
 
-func (q *Queries) ListApps(ctx context.Context, arg ListAppsParams) ([]App, error) {
-	rows, err := q.db.Query(ctx, listApps, arg.WorkspaceID, arg.AfterSlug, arg.RowLimit)
+type ListAppSummariesRow struct {
+	App               App
+	LiveNumber        *int32
+	LiveInstanceState *InstanceState
+	LatestNumber      *int32
+	LatestStatus      *DeploymentStatus
+	LatestCreatedAt   *time.Time
+	LatestCreatedBy   *string
+	HasReadyDatabase  bool
+}
+
+// One page of apps with what the apps list shows: the live deployment's
+// number and its newest instance's state, the newest deployment (numbers
+// are consecutive) and who started it, and whether the app has a ready
+// database.
+func (q *Queries) ListAppSummaries(ctx context.Context, arg ListAppSummariesParams) ([]ListAppSummariesRow, error) {
+	rows, err := q.db.Query(ctx, listAppSummaries, arg.WorkspaceID, arg.AfterSlug, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []App{}
+	items := []ListAppSummariesRow{}
 	for rows.Next() {
-		var i App
+		var i ListAppSummariesRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.WorkspaceID,
-			&i.Slug,
-			&i.Name,
-			&i.CreatedBy,
-			&i.Port,
-			&i.HealthCheckPath,
-			&i.MemoryMb,
-			&i.CpuMillicores,
-			&i.NextDeploymentNumber,
-			&i.CreatedAt,
-			&i.DeletedAt,
-			&i.DesiredState,
-			&i.DesiredStateAt,
-			&i.CurrentDeploymentID,
-			&i.StartupTimeoutSeconds,
-			&i.ReadOnlyRootfs,
-			&i.AccessMode,
-			&i.SleepAfterSeconds,
-			&i.SleepingSince,
-			&i.SleepReason,
-			&i.LastRequestAt,
-			&i.WakeRequestedAt,
+			&i.App.ID,
+			&i.App.WorkspaceID,
+			&i.App.Slug,
+			&i.App.Name,
+			&i.App.CreatedBy,
+			&i.App.Port,
+			&i.App.HealthCheckPath,
+			&i.App.MemoryMb,
+			&i.App.CpuMillicores,
+			&i.App.NextDeploymentNumber,
+			&i.App.CreatedAt,
+			&i.App.DeletedAt,
+			&i.App.DesiredState,
+			&i.App.DesiredStateAt,
+			&i.App.CurrentDeploymentID,
+			&i.App.StartupTimeoutSeconds,
+			&i.App.ReadOnlyRootfs,
+			&i.App.AccessMode,
+			&i.App.SleepAfterSeconds,
+			&i.App.SleepingSince,
+			&i.App.SleepReason,
+			&i.App.LastRequestAt,
+			&i.App.WakeRequestedAt,
+			&i.LiveNumber,
+			&i.LiveInstanceState,
+			&i.LatestNumber,
+			&i.LatestStatus,
+			&i.LatestCreatedAt,
+			&i.LatestCreatedBy,
+			&i.HasReadyDatabase,
 		); err != nil {
 			return nil, err
 		}
