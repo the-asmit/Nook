@@ -26,6 +26,7 @@ import (
 	"github.com/the-asmit/nook/internal/rollout"
 	"github.com/the-asmit/nook/internal/routes"
 	"github.com/the-asmit/nook/internal/store"
+	"github.com/the-asmit/nook/internal/version"
 	"github.com/the-asmit/nook/internal/workspace"
 )
 
@@ -93,6 +94,7 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 
 	authed := v1.Group("", h.Auth.RequireAPI())
 	authed.GET("/me", h.me)
+	authed.GET("/server", h.server)
 	authed.POST("/auth/logout", h.logout)
 
 	authed.GET("/workspaces", h.listWorkspaces)
@@ -108,6 +110,8 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 	authed.GET("/workspaces/:slug/invitations", h.listInvitations)
 	authed.POST("/workspaces/:slug/invitations", h.createInvitation)
 	authed.DELETE("/workspaces/:slug/invitations/:invitation_id", h.revokeInvitation)
+
+	authed.GET("/workspaces/:slug/databases", h.listWorkspaceDatabases)
 
 	appRoutes := authed.Group("/workspaces/:slug/apps")
 	appRoutes.GET("", h.listApps)
@@ -164,6 +168,8 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 	admin.POST("/admin/database/failover", h.databaseFailover)
 	admin.DELETE("/admin/database/servers/:server", h.removeDatabaseServer)
 
+	admin.GET("/admin/overview", h.adminOverview)
+	admin.GET("/admin/workspaces", h.listWorkspaceUsage)
 	admin.GET("/admin/workspaces/:slug/quota", h.getQuota)
 	admin.PUT("/admin/workspaces/:slug/quota", h.setQuota)
 
@@ -222,6 +228,17 @@ type MeResponse struct {
 func (h *V1) me(c *gin.Context) {
 	p := principal(c)
 	c.JSON(http.StatusOK, MeResponse{User: userView(&p.User), AuthMethod: string(p.Method), CSRFToken: p.CSRFToken})
+}
+
+// ServerInfo is what the dashboard shows about the installation.
+type ServerInfo struct {
+	// Version is the control plane's release version.
+	Version string `json:"version"`
+}
+
+// server describes the installation to signed-in users.
+func (h *V1) server(c *gin.Context) {
+	c.JSON(http.StatusOK, ServerInfo{Version: version.Get().Version})
 }
 
 func (h *V1) logout(c *gin.Context) {

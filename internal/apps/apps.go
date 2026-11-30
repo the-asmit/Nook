@@ -459,3 +459,31 @@ func (s *Service) workspaceBySlug(ctx context.Context, slug string) (store.Works
 	}
 	return ws, nil
 }
+
+// WorkspaceUsage is a workspace with its effective quota and what it uses.
+type WorkspaceUsage struct {
+	Row   store.ListWorkspaceUsageRow
+	Quota Quota
+}
+
+// ListUsage returns a page of every workspace with its quota and usage
+// (instance admins), ordered by slug.
+func (s *Service) ListUsage(ctx context.Context, afterSlug string, limit int32) ([]WorkspaceUsage, error) {
+	rows, err := s.store.ListWorkspaceUsage(ctx, store.ListWorkspaceUsageParams{AfterSlug: afterSlug, RowLimit: limit})
+	if err != nil {
+		return nil, fmt.Errorf("list workspace usage: %w", err)
+	}
+	out := make([]WorkspaceUsage, len(rows))
+	for i := range rows {
+		r := &rows[i]
+		quota := Quota{
+			MaxApps: s.cfg.DefaultMaxApps, MaxConcurrentBuilds: s.cfg.DefaultMaxConcurrentBuilds,
+			MaxMemoryMB: s.cfg.DefaultMaxMemoryMB, MaxDatabases: s.cfg.DefaultMaxDatabases, Default: true,
+		}
+		if r.MaxApps != nil && r.MaxConcurrentBuilds != nil && r.MaxMemoryMb != nil && r.MaxDatabases != nil {
+			quota = Quota{MaxApps: *r.MaxApps, MaxConcurrentBuilds: *r.MaxConcurrentBuilds, MaxMemoryMB: *r.MaxMemoryMb, MaxDatabases: *r.MaxDatabases}
+		}
+		out[i] = WorkspaceUsage{Row: *r, Quota: quota}
+	}
+	return out, nil
+}
