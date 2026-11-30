@@ -75,7 +75,7 @@ func TestConfigDir(t *testing.T) {
 }
 
 func TestNormalizeServer(t *testing.T) {
-	for _, ok := range []string{"https://nook.example.com", "https://nook.example.com/", "http://localhost:8080", "http://127.0.0.1:8080"} {
+	for _, ok := range []string{"https://nook.example.com", "https://nook.example.com/", "http://localhost:3002", "http://127.0.0.1:3002"} {
 		if _, err := normalizeServer(ok); err != nil {
 			t.Errorf("%q rejected: %v", ok, err)
 		}
