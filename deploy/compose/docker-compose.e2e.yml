@@ -1,0 +1,39 @@
+# The Playwright suite's dependencies: the development stack's services as a
+# separate compose project with its own containers, volumes, network, ports
+# and secrets (frontend/dashboard/e2e/stack.sh starts it and removes it with
+# its data). Nothing is shared with development: control planes delete what
+# their own database does not know from the registry and storage they use,
+# so two of them must never share one.
+
+name: nook-e2e
+
+services:
+  postgres:
+    restart: !override "no"
+  redis:
+    restart: !override "no"
+  minio:
+    restart: !override "no"
+    networks: !override
+      default:
+        ipv4_address: 172.31.251.11
+  registry:
+    restart: !override "no"
+    volumes: !override
+      - ./registry/config.yml:/etc/distribution/config.yml:ro
+      - ../../.nook-e2e/registry:/certs:ro
+    networks: !override
+      default:
+        ipv4_address: 172.31.251.10
+  registry-gc:
+    # A run is shorter than its first collection.
+    profiles: [never]
+  dex:
+    restart: !override "no"
+
+networks:
+  default:
+    name: nook-e2e
+    ipam: !override
+      config:
+        - subnet: 172.31.251.0/24

@@ -1,9 +1,9 @@
-# The dashboard's Playwright tests (`make test-e2e-ui`) against the real
-# development stack: Postgres, Redis, MinIO, the registry and Dex from
-# docker compose, plus nook-server (with the dashboard), a worker agent and
-# the gateway built from this commit. They need the public internet (images,
-# Chromium), so like the internet tests they run every night, before every
-# release (a pushed version tag) and on demand.
+# The dashboard's Playwright tests (`make test-e2e-ui`) on an installation of
+# their own, built from this commit, which the tests start and remove
+# themselves (frontend/dashboard/e2e/stack.sh). They
+# need the public internet (images, Chromium), so like the internet tests
+# they run every night, before every release (a pushed version tag) and on
+# demand.
 name: e2e-ui
 
 on:
@@ -39,34 +39,19 @@ jobs:
       # As in ci.yml: rootless BuildKit needs unprivileged user namespaces.
       - name: Allow unprivileged user namespaces for rootless BuildKit
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Start Postgres, Redis, MinIO, the registry and Dex
-        run: make dev-up
-      - name: Build the binaries (the dashboard included)
-        run: make build
-      - name: Install Chromium and its system libraries
-        run: cd frontend && npx playwright install --with-deps chromium
-      - name: Start nook-server
-        run: |
-          nohup make run-server > server.log 2>&1 &
-          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:8080/readyz && exit 0; sleep 2; done
-          tail -n 50 server.log; exit 1
-      - name: Join and start a worker agent, start the gateway
-        run: |
-          node frontend/e2e/bootstrap-agent.mjs
-          cmd=$(cat .nook-dev/join-command)
-          bin/nook-agent ${cmd#nook-agent } --state-dir .nook-dev/agent
-          nohup make run-agent > agent.log 2>&1 &
-          nohup make run-gateway > gateway.log 2>&1 &
+      # npm ci first, so npx runs the pinned Playwright.
+      - name: Install the dashboard's dependencies, Chromium and its system libraries
+        run: make frontend-deps && cd frontend && npx playwright install --with-deps chromium
       - run: make test-e2e-ui
-      - name: Show the logs of the stack
+      - name: Show the logs of the suite's installation
         if: failure()
-        run: tail -n 100 server.log agent.log gateway.log
+        run: tail -n 100 .nook-e2e/server.log .nook-e2e/agent.log .nook-e2e/gateway.log
       - name: Keep the Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: |
-            frontend/playwright-report/
-            frontend/test-results/
+            frontend/dashboard/playwright-report/
+            frontend/dashboard/test-results/
           retention-days: 7
