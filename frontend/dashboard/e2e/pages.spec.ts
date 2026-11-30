@@ -1,0 +1,205 @@
+import { app, stateOf, workspace } from "./env";
+import { checkAccessibility, expect, screenshot, settle, test } from "./fixtures";
+
+const everyPage = [
+  `/w/${workspace}`,
+  ...["", "/deployments", "/logs", "/environment", "/access", "/database", "/settings"].map(
+    (tab) => `/w/${workspace}/apps/${app}${tab}`,
+  ),
+  ...["databases", "members", "settings"].map((p) => `/w/${workspace}/${p}`),
+  "/account",
+  ...["", "/nodes", "/join-tokens", "/users", "/quotas", "/database"].map((p) => `/admin${p}`),
+];
+
+test.use({ storageState: stateOf("alice") });
+
+test("the command palette opens with Ctrl+K and jumps to an app", async ({ page }) => {
+  await page.goto(`/w/${workspace}`);
+  await expect(page.getByRole("heading", { name: "Apps" })).toBeVisible();
+  await page.keyboard.press("Control+K");
+  const input = page.getByRole("combobox", { name: "Search apps, pages and actions" });
+  await expect(input).toBeFocused();
+  await input.fill(app);
+  await expect(page.getByRole("option", { name: app, exact: true })).toHaveAttribute("aria-selected", "true");
+  await checkAccessibility(page);
+  await screenshot(page, "command-palette");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/w/${workspace}/apps/${app}$`));
+  // The search button in the top bar opens it too; Escape closes it.
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("combobox").fill("quotas");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Quotas" })).toBeVisible();
+  await page.keyboard.press("Control+K");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+});
+
+test("members: invite someone and revoke the invitation", async ({ page }) => {
+  await page.goto(`/w/${workspace}/members`);
+  const members = page.getByRole("table", { name: "Members" });
+  await expect(members.getByRole("row", { name: /bob@partner\.test/ })).toBeVisible();
+  await page.getByRole("button", { name: "Invite someone" }).click();
+  const dialog = page.getByRole("dialog", { name: /Invite someone/ });
+  await dialog.getByLabel("Email").fill("carol@partner.test");
+  await dialog.getByLabel("Role").selectOption("admin");
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  const invitations = page.getByRole("table", { name: "Open invitations" });
+  await expect(invitations.getByRole("row", { name: /carol@partner\.test.*Admin/ })).toBeVisible();
+  await checkAccessibility(page);
+  await screenshot(page, "members");
+  await invitations.getByRole("button", { name: "Revoke the invitation for carol@partner.test" }).click();
+  await expect(page.getByText("No open invitations")).toBeVisible();
+});
+
+test("workspace settings show the details and guard deletion", async ({ page }) => {
+  await page.goto(`/w/${workspace}/settings`);
+  await expect(page.getByText("You are an owner of Playwright Team")).toBeVisible();
+  await expect(page.getByRole("link", { name: "2 members" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete workspace" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete Playwright Team?" });
+  await expect(dialog.getByRole("button", { name: "Delete workspace" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await checkAccessibility(page);
+  await screenshot(page, "workspace-settings");
+});
+
+test("databases: an empty workspace explains how to add one", async ({ page }) => {
+  await page.goto(`/w/${workspace}/databases`);
+  await expect(page.getByText("No app has a database yet")).toBeVisible();
+  await expect(page.getByText(`nook db create <app> --workspace ${workspace}`)).toBeVisible();
+  await checkAccessibility(page);
+});
+
+test("admin overview: nodes, apps and memory at a glance", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.getByText("All 1 node ready")).toBeVisible();
+  await expect(page.getByRole("img", { name: /reserved and .* released by sleeping apps/ })).toBeVisible();
+  await expect(page.getByText(/became ready/).first()).toBeVisible();
+  await checkAccessibility(page);
+  await screenshot(page, "admin-overview");
+});
+
+test("quotas: every workspace's usage, edited in place", async ({ page }) => {
+  await page.goto("/admin/quotas");
+  const row = page.getByRole("row", { name: /Playwright Team/ });
+  await expect(row.getByRole("meter", { name: "Apps of Playwright Team" })).toBeVisible();
+  await row.getByRole("button", { name: "Edit the quota of Playwright Team" }).click();
+  await row.getByLabel("Apps limit of Playwright Team").fill("7");
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Quota of Playwright Team saved")).toBeVisible();
+  await expect(row.getByText("of 7")).toBeVisible();
+  await expect(row.getByText("Custom")).toBeVisible();
+  await checkAccessibility(page);
+  await screenshot(page, "quotas");
+});
+
+test("the palette acts on the app on screen, and has no theme or sign-out", async ({ page }) => {
+  await page.goto(`/w/${workspace}/apps/${app}`);
+  await expect(page.getByRole("heading", { level: 1, name: app })).toBeVisible();
+  await page.keyboard.press("Control+K");
+  await expect(page.getByRole("option", { name: `Open ${app}` })).toBeVisible();
+  const input = page.getByRole("combobox");
+  for (const gone of ["theme", "sign out", "documentation"]) {
+    await input.fill(gone);
+    await expect(page.getByText(`Nothing matches "${gone}"`)).toBeVisible();
+  }
+  await input.fill(`stop ${app}`);
+  await page.keyboard.press("Enter");
+  const stop = page.getByRole("dialog", { name: `Stop ${app}?` });
+  await expect(stop).toBeVisible();
+  await stop.getByRole("button", { name: "Cancel" }).click();
+  await expect(stop).toHaveCount(0);
+  await page.keyboard.press("Control+K");
+  await input.fill("invite");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: /Invite someone/ })).toBeVisible();
+  // Back closes a dialog that a command opened.
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("the account menu switches the theme, and sign out is a button beside it", async ({ page }) => {
+  await page.goto(`/w/${workspace}`);
+  const button = page.getByRole("button", { name: /^Account/ });
+  await button.click();
+  const menu = page.getByRole("menu", { name: "Account" });
+  await expect(menu.getByText("Sign out")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await menu.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(menu.getByRole("menuitemradio", { name: "Dark" })).toBeChecked();
+  await settle(page);
+  await checkAccessibility(page);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await button.click();
+  await menu.getByRole("menuitemradio", { name: "System" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+  await screenshot(page, "account-menu");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await expect(page.getByRole("link", { name: /Documentation/ })).toHaveCount(0);
+});
+
+test("inline help explains a concept in place", async ({ page }) => {
+  await page.goto(`/w/${workspace}/apps/${app}/access`);
+  await page.getByRole("button", { name: "About access modes" }).click();
+  const note = page.getByRole("note", { name: "About access modes" });
+  await expect(note).toBeVisible();
+  const box = await note.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 1440).toBe(true);
+  await checkAccessibility(page);
+  await screenshot(page, "inline-help");
+  await page.keyboard.press("Escape");
+  await expect(note).toBeHidden();
+});
+
+test("every tooltip of the deployment strip stays inside the window", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/w/${workspace}/apps/${app}`);
+  await page.getByRole("list", { name: "Recent deployments" }).getByRole("link").first().focus();
+  const box = await page.getByRole("tooltip").first().boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+});
+
+test("reduced motion turns every animation off", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/w/${workspace}/apps/${app}`);
+  await page.getByRole("link", { name: "Logs", exact: true }).click();
+  await page.keyboard.press("Control+K");
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog")).toHaveCount(0);
+});
+
+test("nothing scrolls sideways on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of everyPage) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // The skeletons are gone once the page's own data is in.
+    await expect(page.locator("main [role=status][aria-label^=Loading]")).toHaveCount(0);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(over, `${path} overflows by ${over}px`).toBeLessThanOrEqual(0);
+  }
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+  await drawer.getByRole("link", { name: "Databases" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Databases" })).toBeVisible();
+});
+
+test("every page meets WCAG AA in both themes", async ({ page }) => {
+  for (const path of everyPage) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // The skeletons are gone once the page's own data is in.
+    await expect(page.locator("main [role=status][aria-label^=Loading]")).toHaveCount(0);
+    await checkAccessibility(page);
+    await screenshot(page, `page-${path.slice(1).replace(/\W+/g, "-")}`);
+  }
+});
