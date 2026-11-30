@@ -397,3 +397,38 @@ func (c *Controller) GetDump(ctx context.Context, actor workspace.Actor, wsSlug,
 func dumpView(d *store.AppDbDump, url string) Dump {
 	return Dump{ID: d.ID, State: d.State, SizeBytes: d.SizeBytes, Error: d.Error, CreatedAt: d.CreatedAt, ExpiresAt: d.ExpiresAt, DownloadURL: url, FinishedAt: d.FinishedAt}
 }
+
+// ListForWorkspace describes the databases of a workspace's apps (any
+// member), each with the server's state.
+func (c *Controller) ListForWorkspace(ctx context.Context, actor workspace.Actor, wsSlug string) ([]Info, error) {
+	q := c.Store.Queries
+	v, err := workspace.Resolve(ctx, q, actor, wsSlug)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.ListWorkspaceDatabases(ctx, v.Workspace.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list databases: %w", err)
+	}
+	var srv *store.AppDbServer
+	if s, srvErr := q.CurrentDBServer(ctx); srvErr == nil {
+		srv = &s
+	} else if !store.IsNotFound(srvErr) {
+		return nil, fmt.Errorf("read the server: %w", srvErr)
+	}
+	out := make([]Info, 0, len(rows))
+	for i := range rows {
+		a, d := &rows[i].App, &rows[i].AppDatabase
+		in := Info{
+			App: a.Slug, Name: d.Name, State: string(d.State), SizeBytes: d.SizeBytes, Connections: d.Connections,
+			ConnectionLimit: d.ConnectionLimit, LastError: d.LastError, CreatedAt: d.CreatedAt, ReadyAt: d.ReadyAt,
+			PasswordRotated: d.PasswordRotatedAt,
+		}
+		if srv != nil {
+			in.Server = serverInfo(srv)
+			in.Available = d.State == store.AppDatabaseStateReady && srv.State == store.AppDbServerStateRunning
+		}
+		out = append(out, in)
+	}
+	return out, nil
+}
