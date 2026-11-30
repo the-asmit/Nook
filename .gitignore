@@ -22,9 +22,17 @@ Thumbs.db
 # Local-only documentation; never committed.
 /docs
 /.nook-dev/
-# Dashboard dependencies, builds and test output (the build itself lands in
-# internal/server/ui/bundle/dist, ignored there).
-/frontend/node_modules/
-/frontend/test-results/
-/frontend/playwright-report/
-/frontend/.playwright/
+# The dashboard tests' own installation (frontend/dashboard/e2e/stack.sh).
+/.nook-e2e/
+# Node dependencies, Vite and Playwright caches and test output, at every
+# level (npm workspaces have their own node_modules). The dashboard build
+# lands in internal/server/ui/bundle/dist, ignored there.
+node_modules/
+.vite/
+.playwright/
+test-results/
+playwright-report/
+# Design skills' local state; design context lives in docs/design (local only).
+.impeccable/
+PRODUCT.md
+DESIGN.md

@@ -1,0 +1,326 @@
+@import "@fontsource-variable/ibm-plex-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "tailwindcss";
+
+/* The components of this package use Tailwind classes; scan them. */
+@source "./";
+
+/*
+ * Nook's design tokens (docs/design/direction.md). One neutral graphite ramp
+ * per theme, three text roles, one cobalt accent for primary actions (a
+ * lighter cobalt for links and focus where the fill would be too dark to
+ * read as text), and a color per status that appears only on status lamps.
+ * Each theme is designed on its own: the dark theme gets depth from surface
+ * steps and hairlines, the light one from a slightly darker sidebar and soft
+ * neutral shadows on floating layers. Every text role meets WCAG AA on every
+ * surface of its theme.
+ *
+ * The theme follows the system unless the viewer picked one
+ * (data-theme on <html>, remembered in the browser as a UI preference).
+ */
+:root {
+  color-scheme: light;
+  --canvas: #f7f7f5;
+  --sidebar: #efefec;
+  --surface: #ffffff;
+  --raised: #ebebe8;
+  --hover: #f2f2ef;
+  --line: #e3e3df;
+  --line-strong: #cfcfca;
+  --fg: #18181a;
+  --secondary: #4b4b50;
+  --muted: #67676c;
+  --accent: #1f5bd6;
+  --accent-hover: #1a4db8;
+  --accent-fg: #ffffff;
+  --focus: #1f5bd6;
+  --link: #1f5bd6;
+  --ok: #1a7f37;
+  --busy: #0e7490;
+  --sleep: #5b6b8c;
+  --warn: #a16207;
+  --bad: #c62b2b;
+  --bad-fg: #ffffff;
+  --fail: #c2410c;
+  --off: #71717a;
+  --bad-surface: #fcf2f1;
+  --warn-surface: #fbf5e6;
+  --log-bg: #18181a;
+  --log-fg: #e6e6e8;
+  --log-muted: #a3a3aa;
+  --log-err: #ff9b94;
+  --overlay: rgb(24 24 26 / 0.32);
+  --float-shadow: 0 8px 24px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.06);
+
+  /* Motion: one curve, three durations. Leaving is the fastest. */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-exit: 150ms;
+  --motion-enter: 200ms;
+  --motion-layout: 250ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --canvas: #121214;
+    --sidebar: #0d0d0f;
+    --surface: #18181b;
+    --raised: #222226;
+    --hover: #1d1d20;
+    --line: #29292d;
+    --line-strong: #3a3a40;
+    --fg: #ececee;
+    --secondary: #a9a9b0;
+    --muted: #8e8e95;
+    --accent: #2f63e0;
+    --accent-hover: #3769e8;
+    --accent-fg: #ffffff;
+    --link: #6b9bff;
+    --focus: #6b9bff;
+    --ok: #3fb950;
+    --busy: #22b8cf;
+    --sleep: #8d9bb8;
+    --warn: #d6a33a;
+    --bad: #f0625d;
+    --bad-fg: #1a0b0a;
+    --fail: #f08a4b;
+    --off: #8e8e95;
+    --bad-surface: #2a1615;
+    --warn-surface: #2a2212;
+    --log-bg: #0d0d0f;
+    --log-fg: #e6e6e8;
+    --log-muted: #a3a3aa;
+    --log-err: #ff9b94;
+    --overlay: rgb(0 0 0 / 0.56);
+    --float-shadow: 0 0 0 1px var(--line);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #121214;
+  --sidebar: #0d0d0f;
+  --surface: #18181b;
+  --raised: #222226;
+  --hover: #1d1d20;
+  --line: #29292d;
+  --line-strong: #3a3a40;
+  --fg: #ececee;
+  --secondary: #a9a9b0;
+  --muted: #8e8e95;
+  --accent: #2f63e0;
+  --accent-hover: #3769e8;
+  --accent-fg: #ffffff;
+  --link: #6b9bff;
+  --focus: #6b9bff;
+  --ok: #3fb950;
+  --busy: #22b8cf;
+  --sleep: #8d9bb8;
+  --warn: #d6a33a;
+  --bad: #f0625d;
+  --bad-fg: #1a0b0a;
+  --fail: #f08a4b;
+  --off: #8e8e95;
+  --bad-surface: #2a1615;
+  --warn-surface: #2a2212;
+  --log-bg: #0d0d0f;
+  --log-fg: #e6e6e8;
+  --log-muted: #a3a3aa;
+  --log-err: #ff9b94;
+  --overlay: rgb(0 0 0 / 0.56);
+  --float-shadow: 0 0 0 1px var(--line);
+}
+
+@theme inline {
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type scale: nothing below 13px, tables 14px, body 16px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 2rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --ease-out: var(--ease);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: var(--ease);
+  --animate-fade-in: nook-fade-in var(--motion-enter) var(--ease) both;
+  --animate-row-in: nook-row-in var(--motion-enter) var(--ease) both;
+  --animate-pop-in: nook-pop-in var(--motion-enter) var(--ease) both;
+  --animate-pop-out: nook-pop-out var(--motion-exit) var(--ease) both;
+  --animate-toast-in: nook-toast-in var(--motion-layout) var(--ease) both;
+  --animate-skeleton: nook-skeleton 1.2s var(--ease) infinite alternate;
+  --shadow-float: var(--float-shadow);
+
+  --color-canvas: var(--canvas);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-focus: var(--focus);
+  --color-link: var(--link);
+  --color-ok: var(--ok);
+  --color-busy: var(--busy);
+  --color-sleep: var(--sleep);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-bad-fg: var(--bad-fg);
+  --color-fail: var(--fail);
+  --color-off: var(--off);
+  --color-bad-surface: var(--bad-surface);
+  --color-warn-surface: var(--warn-surface);
+  --color-log-bg: var(--log-bg);
+  --color-log-fg: var(--log-fg);
+  --color-log-muted: var(--log-muted);
+  --color-log-err: var(--log-err);
+  --color-overlay: var(--overlay);
+}
+
+@layer base {
+  html {
+    background: var(--canvas);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply min-h-screen bg-canvas font-sans text-base text-fg;
+    font-feature-settings: "tnum" 0;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+  code,
+  kbd,
+  pre,
+  samp {
+    @apply font-mono;
+  }
+}
+
+@keyframes nook-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes nook-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes nook-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes nook-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes nook-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes nook-skeleton {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/*
+ * Layers on the browser's top layer (modal dialogs, popovers). They start
+ * and end slightly offset; display and overlay switch at the end of the
+ * exit (allow-discrete), so leaving is visible too.
+ */
+@layer components {
+  .nook-layer {
+    --from: scale(0.97);
+    opacity: 0;
+    transform: var(--from);
+    transition:
+      opacity var(--motion-exit) var(--ease),
+      transform var(--motion-exit) var(--ease),
+      overlay var(--motion-exit) allow-discrete,
+      display var(--motion-exit) allow-discrete;
+  }
+  .nook-layer-drawer {
+    --from: translateX(-100%);
+    opacity: 1;
+  }
+  .nook-layer-palette {
+    --from: translateY(-8px) scale(0.98);
+  }
+  .nook-layer:is([open], :popover-open) {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--motion-enter);
+  }
+  .nook-layer::backdrop {
+    background: var(--overlay);
+    opacity: 0;
+    transition:
+      opacity var(--motion-exit) var(--ease),
+      overlay var(--motion-exit) allow-discrete,
+      display var(--motion-exit) allow-discrete;
+  }
+  .nook-layer[open]::backdrop {
+    opacity: 1;
+  }
+  .nook-layer[popover]::backdrop {
+    background: none;
+  }
+  @starting-style {
+    .nook-layer:is([open], :popover-open) {
+      opacity: 0;
+      transform: var(--from);
+    }
+    .nook-layer-drawer[open] {
+      opacity: 1;
+    }
+    .nook-layer[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+/* Reduced motion turns every animation and transition off. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
