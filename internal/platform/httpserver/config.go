@@ -15,8 +15,8 @@ import (
 
 // Config holds listener, timeout and limit settings.
 type Config struct {
-	// Addr is the listen address, e.g. ":8080" or "127.0.0.1:8080".
-	Addr string `env:"NOOK_HTTP_ADDR" envDefault:":8080"`
+	// Addr is the listen address, e.g. ":3002" or "127.0.0.1:3002".
+	Addr string `env:"NOOK_HTTP_ADDR" envDefault:":3002"`
 	// ReadHeaderTimeout bounds reading request headers; it is the main
 	// defense against slow-loris clients holding connections open.
 	ReadHeaderTimeout time.Duration `env:"NOOK_HTTP_READ_HEADER_TIMEOUT" envDefault:"5s"`

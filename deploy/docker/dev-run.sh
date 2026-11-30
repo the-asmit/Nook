@@ -122,7 +122,7 @@ up() {
 			NOOK_HTTP_TLS_.*
 		cat <<-EOF
 			NOOK_GATEWAY_SECRET=$NOOK_GATEWAY_SECRET
-			NOOK_HTTP_ADDR=:8080
+			NOOK_HTTP_ADDR=:3002
 			NOOK_PUBLIC_URL=http://localhost:$DOCKER_RUN_PORT
 			NOOK_POSTGRES_URL=postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB?sslmode=disable
 			NOOK_REDIS_URL=$redis
@@ -141,7 +141,7 @@ up() {
 			NOOK_GATEWAY_TLS_MODE NOOK_GATEWAY_HTTP_ADDR NOOK_GATEWAY_OPS_ADDR
 		cat <<-EOF
 			NOOK_REDIS_URL=$redis
-			NOOK_GATEWAY_CONTROL_PLANE_URL=http://nook-server:8080
+			NOOK_GATEWAY_CONTROL_PLANE_URL=http://nook-server:3002
 			NOOK_GATEWAY_TLS_MODE=off
 			NOOK_GATEWAY_HTTP_ADDR=:8080
 			NOOK_GATEWAY_OPS_ADDR=:9102
@@ -164,7 +164,7 @@ up() {
 	local user
 	user="$(id -u):$(id -g)" # owns .nook-dev (keys are mode 0600)
 	docker run -d --name nook-server --label "$LABEL" --network "$NETWORK" "${HARDENING[@]}" --user "$user" \
-		--env-file "$ENV_DIR/server.env" --publish "127.0.0.1:$DOCKER_RUN_PORT:8080" \
+		--env-file "$ENV_DIR/server.env" --publish "127.0.0.1:$DOCKER_RUN_PORT:3002" \
 		-v "$PWD/.nook-dev/pki:/nook/pki:ro" -v "$PWD/.nook-dev/secrets.key:/nook/secrets.key:ro" \
 		"$IMAGE:$VERSION" >/dev/null
 	wait_ready nook-server "http://127.0.0.1:$DOCKER_RUN_PORT/readyz"
