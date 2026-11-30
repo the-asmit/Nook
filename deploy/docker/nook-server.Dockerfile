@@ -8,13 +8,18 @@
 # fast and needs no QEMU emulation. The final stage has no RUN steps, so it
 # assembles for any target platform without emulation as well.
 
-# The dashboard: plain files, the same for every platform, so it is built
-# once on the build machine. npm ci installs exactly the lockfile; the
+# The dashboard (frontend/dashboard with the design package
+# frontend/packages/ui): plain files, the same for every platform, so it is
+# built once on the build machine. npm ci installs exactly the lockfile; the
 # typecheck runs as part of the build.
 FROM --platform=$BUILDPLATFORM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS dashboard
 
 WORKDIR /src/frontend
+# npm workspaces: the root manifest and lockfile plus each workspace's
+# manifest are all npm ci needs.
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc frontend/.nvmrc ./
+COPY frontend/dashboard/package.json ./dashboard/
+COPY frontend/packages/ui/package.json ./packages/ui/
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --no-audit
 COPY frontend ./
@@ -73,9 +78,9 @@ COPY --from=build /out/nook-server /nook-server
 # The image's "nonroot" user (UID/GID 65532), stated numerically so
 # Kubernetes' runAsNonRoot check can verify it without reading /etc/passwd.
 USER 65532:65532
-# 8080: HTTP API and dashboard. 9443: gRPC endpoint for agents (mTLS).
+# 3002: HTTP API and dashboard. 9443: gRPC endpoint for agents (mTLS).
 # The agent CA lives at NOOK_PKI_CA_PATH; mount a volume (shared by every
 # instance) there, since the root file system is read-only.
-EXPOSE 8080 9443
+EXPOSE 3002 9443
 VOLUME ["/var/lib/nook-server"]
 ENTRYPOINT ["/nook-server"]

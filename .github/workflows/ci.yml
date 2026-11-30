@@ -47,9 +47,10 @@ jobs:
       - name: OpenAPI spec is valid
         run: make openapi-lint
 
-  # The dashboard: install exactly the lockfile, lint (ESLint, Prettier, no
-  # emojis), type-check, unit and component tests, build, and the generated
-  # API client must match api/openapi.yaml.
+  # The dashboard and its design package (npm workspaces under frontend/):
+  # install exactly the lockfile, lint (ESLint, Prettier, no emojis),
+  # type-check, unit and component tests, build, and the generated API
+  # client must match api/openapi.yaml.
   frontend:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
