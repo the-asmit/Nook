@@ -68,8 +68,12 @@ type Controller struct {
 // Timing of the leader's decisions.
 const (
 	dispatchTimeout = 15 * time.Second
-	// retryDelay spaces new attempts after a server failed to start.
-	retryDelay = 30 * time.Second
+	// retryDelay spaces new attempts after a server failed to start; it
+	// doubles with every consecutive failure, up to maxRetryDelay, so a
+	// node that keeps failing (Docker hung, agent gone) does not get a new
+	// generation, container and volume every half minute.
+	retryDelay    = 30 * time.Second
+	maxRetryDelay = 30 * time.Minute
 	// resendAfter: commands for a starting or stopping server are sent
 	// again after this long (agents ignore repeats while busy).
 	resendAfter = time.Minute
@@ -320,7 +324,11 @@ func (c *Controller) planNext(ctx context.Context, db DB) ([]followUp, error) {
 			cause = "failover"
 		default:
 			cause = "retry"
-			if c.now().Sub(prev.UpdatedAt) < retryDelay {
+			failures, countErr := q.CountFailedDBStarts(ctx)
+			if countErr != nil {
+				return nil, fmt.Errorf("count failed starts: %w", countErr)
+			}
+			if c.now().Sub(prev.UpdatedAt) < retryBackoff(failures) {
 				return nil, nil
 			}
 		}
@@ -430,3 +438,13 @@ func validAddr(a string) bool {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// retryBackoff is how long to wait before the next attempt after failures
+// consecutive failed starts: retryDelay, doubling, at most maxRetryDelay.
+func retryBackoff(failures int64) time.Duration {
+	d := retryDelay
+	for i := int64(1); i < failures && d < maxRetryDelay; i++ {
+		d *= 2
+	}
+	return min(d, maxRetryDelay)
+}

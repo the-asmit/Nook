@@ -64,6 +64,14 @@ RETURNING *;
 -- Whether a server ever ran (and so backups may exist to restore).
 SELECT EXISTS (SELECT 1 FROM app_db_servers WHERE running_at IS NOT NULL);
 
+-- name: CountFailedDBStarts :one
+-- Generations that never ran since the last one that did: consecutive
+-- failed starts, which space out the next attempt (backoff).
+SELECT count(*) FROM app_db_servers
+WHERE running_at IS NULL
+  AND state NOT IN ('starting', 'running', 'stopping')
+  AND generation > COALESCE((SELECT max(generation) FROM app_db_servers WHERE running_at IS NOT NULL), 0);
+
 -- name: DBServerStopped :one
 -- The stopping server shut down cleanly and archived everything.
 UPDATE app_db_servers

@@ -84,6 +84,22 @@ func (q *Queries) CountAppDatabases(ctx context.Context) (int64, error) {
 	return column_1, err
 }
 
+const countFailedDBStarts = `-- name: CountFailedDBStarts :one
+SELECT count(*) FROM app_db_servers
+WHERE running_at IS NULL
+  AND state NOT IN ('starting', 'running', 'stopping')
+  AND generation > COALESCE((SELECT max(generation) FROM app_db_servers WHERE running_at IS NOT NULL), 0)
+`
+
+// Generations that never ran since the last one that did: consecutive
+// failed starts, which space out the next attempt (backoff).
+func (q *Queries) CountFailedDBStarts(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countFailedDBStarts)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countWorkspaceDatabases = `-- name: CountWorkspaceDatabases :one
 SELECT count(*)::bigint FROM app_databases WHERE workspace_id = $1
 `
