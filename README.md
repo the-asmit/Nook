@@ -84,7 +84,7 @@ example `~/nook`, not `/mnt/c/...`, which is much slower).
 
 | Tool | Version | Notes |
 |------|---------|-------|
-| Go | 1.27.4 | Recorded in `go.mod` |
+| Go | 1.27.5 | Recorded in `go.mod` |
 | Docker | Docker Desktop with WSL integration enabled for your distro | Needs the containerd image store (the default) for multi-arch `--load` |
 | Node.js | 26.13.1 (`frontend/.nvmrc`) | For the dashboard: `nvm install 26.13.1` (user space, no sudo); `make` refuses other versions |
 | GNU make, git, curl | any recent | `sudo apt-get install -y make git curl` |
