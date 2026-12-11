@@ -7,6 +7,7 @@ package version
 
 import (
 	"fmt"
+	"regexp"
 	"runtime"
 	"runtime/debug"
 )
@@ -64,4 +65,14 @@ func resolve(ver, commit, buildDate string, bi *debug.BuildInfo) Info {
 // String formats the build information for `--version` output.
 func (i Info) String() string {
 	return fmt.Sprintf("%s (commit %s, built %s, %s)", i.Version, i.Commit, i.BuildDate, i.GoVersion)
+}
+
+// releasePattern matches a version cut from a release tag: v1.2.3, or a
+// pre-release such as v1.2.3-rc.1. `git describe` output past a tag
+// (v1.2.3-4-gabc1234), a dirty tree or a bare commit is not a release.
+var releasePattern = regexp.MustCompile(`^v\d+\.\d+\.\d+(-(alpha|beta|rc)(\.\d+)?)?$`)
+
+// IsRelease reports whether the binary was built from a release tag.
+func (i Info) IsRelease() bool {
+	return releasePattern.MatchString(i.Version)
 }

@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import {
   Presence,
   Activity,
@@ -22,7 +21,6 @@ import {
 import { type ReactNode, useState } from "react";
 import { NavLink, useParams } from "react-router";
 
-import { client, unwrap } from "../../api/client";
 import { loadAdminPages } from "../../lib/lazyPages";
 import { useWorkspaces } from "../../lib/queries";
 import { useSession } from "../../lib/session";
@@ -178,15 +176,6 @@ function NavSection({
   );
 }
 
-/** The installation's version. */
-function useServerInfo() {
-  return useQuery({
-    queryKey: ["server"],
-    queryFn: () => unwrap(client.GET("/api/v1/server")),
-    staleTime: Infinity,
-  });
-}
-
 interface NavEntry {
   to: string;
   label: string;
@@ -212,7 +201,7 @@ const adminNav: NavEntry[] = [
 
 /**
  * The navigation: workspace switcher, the workspace's pages, the instance
- * admin pages (admins only), and the account menu and the version at the
+ * admin pages (admins only), and the account menu at the
  * bottom.
  */
 export function Sidebar({
@@ -229,7 +218,6 @@ export function Sidebar({
   const me = useSession();
   const { ws } = useParams();
   const workspaces = useWorkspaces();
-  const server = useServerInfo();
   const slug = ws ?? workspaces.items.find((w) => w.personal)?.slug ?? workspaces.items[0]?.slug;
   return (
     <div className="flex h-full flex-col bg-sidebar">
@@ -275,11 +263,6 @@ export function Sidebar({
       </nav>
       <div className={`shrink-0 border-t border-line py-3 ${collapsed ? "px-2.5" : "px-3"}`}>
         <AccountMenu collapsed={collapsed} />
-        {server.data && !collapsed ? (
-          <p className="mt-2 truncate px-2 text-xs text-muted" title={`Nook ${server.data.version}`}>
-            Nook <span className="font-mono">{server.data.version}</span>
-          </p>
-        ) : null}
         {onToggle && collapsed ? (
           <button
             type="button"

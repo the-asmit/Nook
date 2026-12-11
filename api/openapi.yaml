@@ -2138,9 +2138,13 @@ components:
         last_login_at: { type: [string, "null"], format: date-time }
     ServerInfo:
       type: object
-      required: [version]
+      required: [version, commit, release]
       properties:
-        version: { type: string, description: "The control plane's release version." }
+        version: { type: string, description: "The control plane's version (`git describe` output)." }
+        commit: { type: string, description: "The git commit it was built from, or `unknown`." }
+        release:
+          type: boolean
+          description: True when `version` is a release tag (v1.2.3, v1.2.3-rc.1), false for development builds.
     Me:
       type: object
       required: [user, auth_method]

@@ -18,9 +18,11 @@ func TestDashboardSummaries(t *testing.T) {
 
 	var server struct {
 		Version string `json:"version"`
+		Commit  string `json:"commit"`
+		Release *bool  `json:"release"`
 	}
 	e.as(bob, http.MethodGet, "/api/v1/server", nil).json(t, &server)
-	if server.Version == "" {
+	if server.Version == "" || server.Commit == "" || server.Release == nil {
 		t.Fatalf("server info: %+v", server)
 	}
 

@@ -1,6 +1,6 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-outline";
 type Size = "sm" | "md";
 
 // One accent fill, for the screen's primary action; everything else is a
@@ -10,6 +10,10 @@ const variants: Record<Variant, string> = {
   secondary: "bg-surface text-fg border border-line-strong hover:bg-hover",
   ghost: "text-secondary border border-transparent hover:bg-hover hover:text-fg",
   danger: "bg-bad text-bad-fg border border-transparent hover:brightness-95",
+  // A destructive action that opens a confirmation (row actions): outlined
+  // like secondary, in the status color, so it reads as dangerous without
+  // competing with the screen's primary action.
+  "danger-outline": "bg-surface text-bad border border-line-strong hover:bg-bad-surface hover:border-bad",
 };
 
 const sizes: Record<Size, string> = {

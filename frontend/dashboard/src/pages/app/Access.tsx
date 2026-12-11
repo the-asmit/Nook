@@ -13,6 +13,7 @@ import {
   Th,
   Tr,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
@@ -230,17 +231,19 @@ export function Access() {
                     </Td>
                     <Td className="text-right">
                       {allowed.allowed ? (
-                        <Button
-                          aria-label={`Revoke ${g.email}`}
-                          size="sm"
-                          variant="ghost"
-                          loading={revoke.isPending && revoke.variables === g.email}
-                          onClick={() => {
-                            revoke.mutate(g.email);
-                          }}
-                        >
-                          Revoke
-                        </Button>
+                        <RowActions
+                          name={g.email}
+                          actions={[
+                            {
+                              label: "Revoke",
+                              danger: true,
+                              loading: revoke.isPending && revoke.variables === g.email,
+                              onSelect: () => {
+                                revoke.mutate(g.email);
+                              },
+                            },
+                          ]}
+                        />
                       ) : null}
                     </Td>
                   </Tr>

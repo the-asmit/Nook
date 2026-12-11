@@ -49,3 +49,15 @@ func TestGetReturnsPopulatedInfo(t *testing.T) {
 		t.Fatalf("Get() returned empty fields: %+v", info)
 	}
 }
+
+func TestIsRelease(t *testing.T) {
+	for v, want := range map[string]bool{
+		"v1.0.0": true, "v12.3.45": true, "v1.2.3-rc.1": true, "v1.2.3-beta": true,
+		"dev": false, "ff05225": false, "ff05225-dirty": false, "v1.2.3-dirty": false,
+		"v1.2.3-4-gabc1234": false, "v1.2.3-4-gabc1234-dirty": false, "1.2.3": false, "": false,
+	} {
+		if got := (Info{Version: v}).IsRelease(); got != want {
+			t.Errorf("IsRelease(%q) = %v, want %v", v, got, want)
+		}
+	}
+}

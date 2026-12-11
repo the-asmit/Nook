@@ -21,13 +21,16 @@ if (typeof proto.close !== "function") {
   };
 }
 
-// jsdom has no popovers; this stand-in marks them open and fires no events.
+// jsdom hides [popover] elements but cannot open them (showPopover leaves
+// them hidden), so this stand-in marks them open, a stylesheet shows the
+// open ones, and no toggle events fire.
 const layer = HTMLElement.prototype as Partial<HTMLElement>;
-if (typeof layer.showPopover !== "function") {
-  layer.showPopover = function (this: HTMLElement) {
-    this.setAttribute("data-open", "");
-  };
-  layer.hidePopover = function (this: HTMLElement) {
-    this.removeAttribute("data-open");
-  };
-}
+layer.showPopover = function (this: HTMLElement) {
+  this.setAttribute("data-open", "");
+};
+layer.hidePopover = function (this: HTMLElement) {
+  this.removeAttribute("data-open");
+};
+const shown = document.createElement("style");
+shown.textContent = "[popover][data-open] { display: block !important; }";
+document.head.append(shown);
