@@ -1,5 +1,4 @@
 import {
-  Presence,
   Activity,
   AppWindow,
   ChevronsUpDown,
@@ -18,14 +17,13 @@ import {
   UserCog,
   Users,
 } from "@nook/ui";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { NavLink, useParams } from "react-router";
 
 import { loadAdminPages } from "../../lib/lazyPages";
 import { useWorkspaces } from "../../lib/queries";
 import { useSession } from "../../lib/session";
 import { AccountMenu } from "./AccountMenu";
-import { CreateWorkspaceDialog } from "./CreateWorkspace";
 import { Mark } from "./Mark";
 
 const preloadAdmin = () => {
@@ -34,10 +32,9 @@ const preloadAdmin = () => {
 
 const roleLabel = { owner: "Owner", admin: "Admin", member: "Member" } as const;
 
-function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
+function WorkspaceSwitcher({ collapsed, onCreate }: { collapsed: boolean; onCreate: () => void }) {
   const { ws } = useParams();
   const workspaces = useWorkspaces();
-  const [creating, setCreating] = useState(false);
   const current = workspaces.items.find((w) => w.slug === ws) ?? workspaces.items.find((w) => w.personal);
   const items: MenuItem[] = [
     { kind: "heading", label: "Workspaces" },
@@ -56,9 +53,7 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
     {
       kind: "action",
       label: "Create a workspace",
-      onSelect: () => {
-        setCreating(true);
-      },
+      onSelect: onCreate,
     },
   ];
   return (
@@ -98,15 +93,6 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
           )
         }
       />
-      <Presence>
-        {creating ? (
-          <CreateWorkspaceDialog
-            onClose={() => {
-              setCreating(false);
-            }}
-          />
-        ) : null}
-      </Presence>
     </>
   );
 }
@@ -208,8 +194,14 @@ export function Sidebar({
   collapsed,
   onToggle,
   onNavigate,
+  onCreateWorkspace,
 }: {
   collapsed: boolean;
+  /**
+   * Opens the shell's "Create a workspace" dialog (the drawer closes first,
+   * so the dialog is not stacked on top of it).
+   */
+  onCreateWorkspace: () => void;
   /** Collapses or expands the sidebar (absent in the drawer). */
   onToggle?: () => void;
   /** Called after following a link (the drawer closes). */
@@ -237,7 +229,7 @@ export function Sidebar({
         ) : null}
       </div>
       <div className={collapsed ? "px-2.5" : "px-3"}>
-        <WorkspaceSwitcher collapsed={collapsed} />
+        <WorkspaceSwitcher collapsed={collapsed} onCreate={onCreateWorkspace} />
       </div>
       <nav aria-label="Main" className={`mt-6 flex-1 overflow-y-auto ${collapsed ? "px-2.5" : "px-3"}`}>
         {slug ? (

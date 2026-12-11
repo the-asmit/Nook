@@ -339,3 +339,48 @@ test("the header does not shift between pages that scroll and pages that do not"
     "stable",
   );
 });
+
+test("on a phone, a dialog opened from the navigation drawer closes the drawer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/w/${workspace}`);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: /^Workspace/ }).click();
+  await page.getByRole("menuitem", { name: "Create a workspace" }).click();
+  const create = page.getByRole("dialog", { name: "Create a workspace" });
+  await expect(create).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  await expect(create.getByLabel("Name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(create).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
+});
+
+test("the run-as-root setting is shown in the app's settings, off by default", async ({ page }) => {
+  await page.goto(`/w/${workspace}/apps/${app}/settings`);
+  await expect(page.getByRole("heading", { name: "Run as root" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Allow root" })).toBeEnabled();
+  await expect(page.getByText(/This app may run as root/)).toHaveCount(0);
+});
+
+test.describe("failing requests", () => {
+  test.use({ allowedConsoleErrors: [/status of 500/] });
+
+  test("a failing request says it is still trying before it shows the error", async ({ page }) => {
+    await page.route(`**/api/v1/workspaces/${workspace}/apps/${app}/env**`, (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "internal", message: "internal error", request_id: "E2E500" },
+        }),
+      }),
+    );
+    await page.goto(`/w/${workspace}/apps/${app}/environment`);
+    const note = page.getByRole("status").getByText(/^Still trying\.\.\./);
+    await expect(note).toBeVisible();
+    await expect(page.getByText("E2E500")).toBeVisible();
+    await expect(note).toHaveCount(0);
+  });
+});
