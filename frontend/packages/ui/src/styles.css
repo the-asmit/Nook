@@ -200,6 +200,9 @@
 
 @layer base {
   html {
+    /* Room for the scrollbar on every page, so nothing shifts sideways
+       between pages that scroll and pages that do not. */
+    scrollbar-gutter: stable;
     background: var(--canvas);
     color: var(--fg);
     -webkit-font-smoothing: antialiased;

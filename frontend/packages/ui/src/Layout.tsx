@@ -108,7 +108,8 @@ export function RoleNotice({ children }: { children: ReactNode }) {
 }
 
 /**
- * A table that scrolls sideways on narrow screens: in its own border, or
+ * A table that scrolls sideways on narrow screens (never up and down: it
+ * grows with the page): in its own border, or
  * flush inside a Panel. It is positioned, so text hidden for screen readers
  * in its cells scrolls with it instead of widening the page.
  */
@@ -122,7 +123,11 @@ export function Table({
   flush?: boolean;
 }) {
   return (
-    <div className={`relative overflow-x-auto ${flush ? "" : "rounded-lg border border-line bg-surface"}`}>
+    // overflow-x: auto would make overflow-y auto as well, and a subpixel
+    // of height (or a row fading in) would then show a vertical scrollbar.
+    <div
+      className={`relative overflow-x-auto overflow-y-hidden ${flush ? "" : "rounded-lg border border-line bg-surface"}`}
+    >
       <table className="w-full border-collapse text-left text-sm tabular-nums" aria-label={label}>
         {children}
       </table>
