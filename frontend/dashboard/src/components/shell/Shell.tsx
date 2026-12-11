@@ -7,6 +7,7 @@ import { useWorkspaces } from "../../lib/queries";
 import { useRuntime } from "../../lib/runtime";
 import { CommandPalette } from "./CommandPalette";
 import { CreateWorkspaceDialog } from "./CreateWorkspace";
+import { RetryNote } from "./RetryNote";
 import { StopDialog } from "../StopDialog";
 import { Sidebar } from "./Sidebar";
 
@@ -115,7 +116,7 @@ function Breadcrumbs() {
 }
 
 /** The sidebar as a modal drawer on narrow screens. */
-function Drawer({ onClose }: { onClose: () => void }) {
+function Drawer({ onClose, onCreateWorkspace }: { onClose: () => void; onCreateWorkspace: () => void }) {
   return (
     <Modal
       label="Navigation"
@@ -123,7 +124,14 @@ function Drawer({ onClose }: { onClose: () => void }) {
       dismissOnBackdrop
       className="nook-layer-drawer m-0 h-full max-h-none w-72 max-w-[85vw] border-r border-line bg-sidebar p-0 text-fg"
     >
-      <Sidebar collapsed={false} onNavigate={onClose} />
+      <Sidebar
+        collapsed={false}
+        onNavigate={onClose}
+        onCreateWorkspace={() => {
+          onClose();
+          onCreateWorkspace();
+        }}
+      />
     </Modal>
   );
 }
@@ -176,6 +184,7 @@ export function Shell() {
             onToggle={() => {
               setSidebar(collapsed ? "expanded" : "collapsed");
             }}
+            onCreateWorkspace={openCreate}
           />
         </div>
       </aside>
@@ -213,6 +222,7 @@ export function Shell() {
           <Outlet />
         </main>
       </div>
+      <RetryNote />
       <Presence>
         {palette && paletteWorkspace ? (
           <CommandPalette
@@ -251,6 +261,7 @@ export function Shell() {
             onClose={() => {
               setDrawer(false);
             }}
+            onCreateWorkspace={openCreate}
           />
         ) : null}
       </Presence>

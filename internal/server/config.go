@@ -74,6 +74,12 @@ type Config struct {
 	LeaderInterval time.Duration `env:"NOOK_LEADER_RETRY_INTERVAL" envDefault:"2s"`
 	// InvitationTTL is how long a workspace invitation stays open.
 	InvitationTTL time.Duration `env:"NOOK_INVITATION_TTL" envDefault:"168h"`
+	// MaxOwnedWorkspaces caps the team workspaces one user can own.
+	// Quotas are per workspace, so this bounds what one user can claim.
+	MaxOwnedWorkspaces int `env:"NOOK_QUOTA_MAX_OWNED_WORKSPACES" envDefault:"10"`
+	// APIWritesPerMinute limits each user's state-changing API requests;
+	// generous, so only a runaway script meets it (429 with Retry-After).
+	APIWritesPerMinute int `env:"NOOK_API_WRITES_PER_MINUTE" envDefault:"600"`
 	// AllowPlaintextInternal permits non-TLS Postgres and Redis connections
 	// outside development when they target internal hosts (see validateTLS).
 	AllowPlaintextInternal bool `env:"NOOK_ALLOW_PLAINTEXT_INTERNAL" envDefault:"false"`
@@ -118,6 +124,8 @@ func (c *Config) Validate() error {
 		c.validateApps(),
 		config.CheckDuration("NOOK_LEADER_RETRY_INTERVAL", c.LeaderInterval, 100*time.Millisecond, time.Minute),
 		config.CheckDuration("NOOK_INVITATION_TTL", c.InvitationTTL, time.Hour, 90*24*time.Hour),
+		config.CheckRange("NOOK_QUOTA_MAX_OWNED_WORKSPACES", c.MaxOwnedWorkspaces, 1, 1000),
+		config.CheckRange("NOOK_API_WRITES_PER_MINUTE", c.APIWritesPerMinute, 10, 100000),
 		config.CheckDuration("NOOK_READINESS_TIMEOUT", c.ReadinessTimeout, 100*time.Millisecond, 30*time.Second),
 		config.CheckDuration("NOOK_STARTUP_TIMEOUT", c.StartupTimeout, time.Second, 10*time.Minute),
 		config.CheckDuration("NOOK_MIGRATION_TIMEOUT", c.MigrationTimeout, time.Second, time.Hour),

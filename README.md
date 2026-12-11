@@ -84,7 +84,7 @@ example `~/nook`, not `/mnt/c/...`, which is much slower).
 
 | Tool | Version | Notes |
 |------|---------|-------|
-| Go | 1.27.4 | Recorded in `go.mod` |
+| Go | 1.27.5 | Recorded in `go.mod` |
 | Docker | Docker Desktop with WSL integration enabled for your distro | Needs the containerd image store (the default) for multi-arch `--load` |
 | Node.js | 26.13.1 (`frontend/.nvmrc`) | For the dashboard: `nvm install 26.13.1` (user space, no sudo); `make` refuses other versions |
 | GNU make, git, curl | any recent | `sudo apt-get install -y make git curl` |
@@ -289,3 +289,13 @@ servers the rule applies.
   *Settings → Resources → WSL integration* for your distro, and make sure
   `docker ps` works without `sudo`. testcontainers-go uses the default socket
   `/var/run/docker.sock`; no extra configuration is needed.
+- **A deployment fails with "the image runs as root".** Nook refuses to
+  release images whose default user is root (no `USER`, `root` or UID 0).
+  End the Dockerfile with a non-root user, for example on Alpine
+  `RUN adduser -D -u 10001 app` then `USER 10001` (Debian and Ubuntu:
+  `useradd --uid 10001 app`), make sure the app writes only where that user
+  may (such as `/tmp`), and deploy again. Images such as
+  `gcr.io/distroless/static:nonroot` already have one: `USER 65532`. The
+  examples in `examples/` all run as non-root users. If an app truly needs
+  root, an instance admin can allow it in the app's Settings (audited, and
+  the app page shows a warning).

@@ -274,7 +274,9 @@ service ports, only while it runs.
   decorates, and is off under `prefers-reduced-motion`. Concepts are
   explained in place with `Help` (`components/help.tsx`). Body text 16px, tables 14px, nothing below 13px; icons
   only from Lucide through `Icon`. A pattern used twice belongs in
-  `packages/ui`, not in a page.
+  `packages/ui`, not in a page. Table row actions go through `RowActions`
+  (up to two outlined buttons, destructive ones `danger`, more in one
+  menu); menus and popovers live on the top layer so nothing clips them.
 - **Spelling**: code and prose use US English (`canceled`); the API and
   database status value is `cancelled`, as specified.
 - **Tests** never sleep to wait; they poll with a deadline or synchronize on

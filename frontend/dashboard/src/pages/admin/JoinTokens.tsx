@@ -22,6 +22,7 @@ import {
   Th,
   Tr,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
@@ -245,17 +246,19 @@ export function JoinTokens() {
                     </Td>
                     <Td className="text-right">
                       {filter === "active" ? (
-                        <Button
-                          aria-label={`Revoke ${t.prefix}`}
-                          size="sm"
-                          variant="ghost"
-                          loading={revoke.isPending && revoke.variables === t.id}
-                          onClick={() => {
-                            revoke.mutate(t.id);
-                          }}
-                        >
-                          Revoke
-                        </Button>
+                        <RowActions
+                          name={t.prefix}
+                          actions={[
+                            {
+                              label: "Revoke",
+                              danger: true,
+                              loading: revoke.isPending && revoke.variables === t.id,
+                              onSelect: () => {
+                                revoke.mutate(t.id);
+                              },
+                            },
+                          ]}
+                        />
                       ) : null}
                     </Td>
                   </Tr>

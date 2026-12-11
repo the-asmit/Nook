@@ -91,7 +91,7 @@ INSERT INTO apps (workspace_id, slug, name, created_by, port, health_check_path,
                   startup_timeout_seconds, read_only_rootfs, sleep_after_seconds)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
         $9, $10, $11)
-RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at
+RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed
 `
 
 type CreateAppParams struct {
@@ -147,6 +147,7 @@ func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, erro
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }
@@ -213,8 +214,58 @@ func (q *Queries) CreateDeployment(ctx context.Context, arg CreateDeploymentPara
 	return i, err
 }
 
+const failBuilt = `-- name: FailBuilt :one
+UPDATE deployments SET status = 'failed', failed_at = now(), failure_reason = $1
+WHERE id = $2 AND status = 'built'
+RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at
+`
+
+type FailBuiltParams struct {
+	Reason string
+	ID     uuid.UUID
+}
+
+// A built deployment that may not be released (its image runs as root).
+func (q *Queries) FailBuilt(ctx context.Context, arg FailBuiltParams) (Deployment, error) {
+	row := q.db.QueryRow(ctx, failBuilt, arg.Reason, arg.ID)
+	var i Deployment
+	err := row.Scan(
+		&i.ID,
+		&i.AppID,
+		&i.Number,
+		&i.Status,
+		&i.SourceKey,
+		&i.SourceSha256,
+		&i.SourceSize,
+		&i.UploadExpiresAt,
+		&i.ImageDigest,
+		&i.CreatedBy,
+		&i.FailureReason,
+		&i.CancelRequestedAt,
+		&i.EnqueuedAt,
+		&i.CreatedAt,
+		&i.UploadingAt,
+		&i.QueuedAt,
+		&i.BuildingAt,
+		&i.BuiltAt,
+		&i.FailedAt,
+		&i.CancelledAt,
+		&i.SourceDeletedAt,
+		&i.ImageDeletedAt,
+		&i.Kind,
+		&i.ImageOfDeploymentID,
+		&i.RollbackTo,
+		&i.EnvSnapshotID,
+		&i.DeployingAt,
+		&i.LiveAt,
+		&i.SupersededAt,
+		&i.RolledBackAt,
+	)
+	return i, err
+}
+
 const getApp = `-- name: GetApp :one
-SELECT id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at FROM apps WHERE workspace_id = $1 AND slug = $2 AND deleted_at IS NULL
+SELECT id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed FROM apps WHERE workspace_id = $1 AND slug = $2 AND deleted_at IS NULL
 `
 
 type GetAppParams struct {
@@ -251,12 +302,13 @@ func (q *Queries) GetApp(ctx context.Context, arg GetAppParams) (App, error) {
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }
 
 const getAppByID = `-- name: GetAppByID :one
-SELECT id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at FROM apps WHERE id = $1
+SELECT id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed FROM apps WHERE id = $1
 `
 
 func (q *Queries) GetAppByID(ctx context.Context, id uuid.UUID) (App, error) {
@@ -286,6 +338,7 @@ func (q *Queries) GetAppByID(ctx context.Context, id uuid.UUID) (App, error) {
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }
@@ -501,7 +554,7 @@ func (q *Queries) ListAbandonedUploads(ctx context.Context, arg ListAbandonedUpl
 }
 
 const listAppSummaries = `-- name: ListAppSummaries :many
-SELECT a.id, a.workspace_id, a.slug, a.name, a.created_by, a.port, a.health_check_path, a.memory_mb, a.cpu_millicores, a.next_deployment_number, a.created_at, a.deleted_at, a.desired_state, a.desired_state_at, a.current_deployment_id, a.startup_timeout_seconds, a.read_only_rootfs, a.access_mode, a.sleep_after_seconds, a.sleeping_since, a.sleep_reason, a.last_request_at, a.wake_requested_at,
+SELECT a.id, a.workspace_id, a.slug, a.name, a.created_by, a.port, a.health_check_path, a.memory_mb, a.cpu_millicores, a.next_deployment_number, a.created_at, a.deleted_at, a.desired_state, a.desired_state_at, a.current_deployment_id, a.startup_timeout_seconds, a.read_only_rootfs, a.access_mode, a.sleep_after_seconds, a.sleeping_since, a.sleep_reason, a.last_request_at, a.wake_requested_at, a.run_as_root_allowed,
     live.number AS live_number,
     inst.state AS live_instance_state,
     latest.number AS latest_number,
@@ -517,8 +570,9 @@ LEFT JOIN app_instances inst ON inst.id = (
 )
 LEFT JOIN deployments latest ON latest.app_id = a.id AND latest.number = a.next_deployment_number - 1
 LEFT JOIN users creator ON creator.id = latest.created_by
-WHERE a.workspace_id = $1 AND a.deleted_at IS NULL AND a.slug > $2
-ORDER BY a.slug
+WHERE a.workspace_id = $1 AND a.deleted_at IS NULL
+  AND a.slug COLLATE natural_order > $2
+ORDER BY a.slug COLLATE natural_order
 LIMIT $3
 `
 
@@ -576,6 +630,7 @@ func (q *Queries) ListAppSummaries(ctx context.Context, arg ListAppSummariesPara
 			&i.App.SleepReason,
 			&i.App.LastRequestAt,
 			&i.App.WakeRequestedAt,
+			&i.App.RunAsRootAllowed,
 			&i.LiveNumber,
 			&i.LiveInstanceState,
 			&i.LatestNumber,
@@ -595,7 +650,7 @@ func (q *Queries) ListAppSummaries(ctx context.Context, arg ListAppSummariesPara
 }
 
 const listDeletedApps = `-- name: ListDeletedApps :many
-SELECT id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at FROM apps a
+SELECT id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed FROM apps a
 WHERE a.deleted_at IS NOT NULL
   AND NOT EXISTS (
       SELECT 1 FROM app_instances i
@@ -639,6 +694,7 @@ func (q *Queries) ListDeletedApps(ctx context.Context, rowLimit int32) ([]App, e
 			&i.SleepReason,
 			&i.LastRequestAt,
 			&i.WakeRequestedAt,
+			&i.RunAsRootAllowed,
 		); err != nil {
 			return nil, err
 		}
@@ -936,7 +992,7 @@ func (q *Queries) ListUnownedActiveDeployments(ctx context.Context, arg ListUnow
 }
 
 const lockApp = `-- name: LockApp :one
-SELECT id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at FROM apps WHERE id = $1 FOR UPDATE
+SELECT id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed FROM apps WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockApp(ctx context.Context, id uuid.UUID) (App, error) {
@@ -966,6 +1022,7 @@ func (q *Queries) LockApp(ctx context.Context, id uuid.UUID) (App, error) {
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }
@@ -1427,7 +1484,7 @@ func (q *Queries) SetCurrentDeployment(ctx context.Context, arg SetCurrentDeploy
 const setDesiredState = `-- name: SetDesiredState :one
 UPDATE apps SET desired_state = $1, desired_state_at = now()
 WHERE id = $2 AND deleted_at IS NULL
-RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at
+RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed
 `
 
 type SetDesiredStateParams struct {
@@ -1462,12 +1519,56 @@ func (q *Queries) SetDesiredState(ctx context.Context, arg SetDesiredStateParams
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
+	)
+	return i, err
+}
+
+const setRunAsRootAllowed = `-- name: SetRunAsRootAllowed :one
+UPDATE apps SET run_as_root_allowed = $1
+WHERE id = $2 AND deleted_at IS NULL
+RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed
+`
+
+type SetRunAsRootAllowedParams struct {
+	Allowed bool
+	ID      uuid.UUID
+}
+
+func (q *Queries) SetRunAsRootAllowed(ctx context.Context, arg SetRunAsRootAllowedParams) (App, error) {
+	row := q.db.QueryRow(ctx, setRunAsRootAllowed, arg.Allowed, arg.ID)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Slug,
+		&i.Name,
+		&i.CreatedBy,
+		&i.Port,
+		&i.HealthCheckPath,
+		&i.MemoryMb,
+		&i.CpuMillicores,
+		&i.NextDeploymentNumber,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.DesiredState,
+		&i.DesiredStateAt,
+		&i.CurrentDeploymentID,
+		&i.StartupTimeoutSeconds,
+		&i.ReadOnlyRootfs,
+		&i.AccessMode,
+		&i.SleepAfterSeconds,
+		&i.SleepingSince,
+		&i.SleepReason,
+		&i.LastRequestAt,
+		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }
 
 const softDeleteApp = `-- name: SoftDeleteApp :one
-UPDATE apps SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at
+UPDATE apps SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed
 `
 
 func (q *Queries) SoftDeleteApp(ctx context.Context, id uuid.UUID) (App, error) {
@@ -1497,6 +1598,7 @@ func (q *Queries) SoftDeleteApp(ctx context.Context, id uuid.UUID) (App, error) 
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }
@@ -1590,7 +1692,7 @@ SET port = $1, health_check_path = $2, memory_mb = $3,
     cpu_millicores = $4, startup_timeout_seconds = $5,
     read_only_rootfs = $6, sleep_after_seconds = $7
 WHERE id = $8 AND deleted_at IS NULL
-RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at
+RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed
 `
 
 type UpdateAppSettingsParams struct {
@@ -1640,6 +1742,7 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }

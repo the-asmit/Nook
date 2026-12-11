@@ -26,7 +26,7 @@ SELECT sqlc.embed(a), sqlc.embed(d)
 FROM app_databases d
 JOIN apps a ON a.id = d.app_id
 WHERE a.workspace_id = @workspace_id AND a.deleted_at IS NULL
-ORDER BY a.slug;
+ORDER BY a.slug COLLATE natural_order;
 
 -- name: CountAppsByState :one
 -- Every app by what it is doing: running (its live instance is healthy),

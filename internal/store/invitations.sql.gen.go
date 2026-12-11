@@ -46,6 +46,18 @@ func (q *Queries) AcceptOpenInvitations(ctx context.Context, email string) ([]In
 	return items, nil
 }
 
+const countOpenInvitations = `-- name: CountOpenInvitations :one
+SELECT count(*) FROM invitations
+WHERE workspace_id = $1 AND accepted_at IS NULL AND expires_at > now()
+`
+
+func (q *Queries) CountOpenInvitations(ctx context.Context, workspaceID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countOpenInvitations, workspaceID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createInvitation = `-- name: CreateInvitation :one
 INSERT INTO invitations (workspace_id, email, role, invited_by, expires_at)
 VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5::float8))

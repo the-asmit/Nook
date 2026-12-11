@@ -52,7 +52,11 @@ export function Dialog({
         </button>
       </div>
       {children ? <div className="space-y-4 px-6 pb-5">{children}</div> : null}
-      {footer ? <div className="flex justify-end gap-2 border-t border-line px-6 py-4">{footer}</div> : null}
+      {footer ? (
+        <div data-dialog-footer className="flex justify-end gap-2 border-t border-line px-6 py-4">
+          {footer}
+        </div>
+      ) : null}
     </Modal>
   );
 }

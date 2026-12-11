@@ -14,6 +14,7 @@ import {
   Th,
   Tr,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useId, useState } from "react";
@@ -167,17 +168,20 @@ export function OpenInvitations({ workspace }: { workspace: Schemas["Workspace"]
                     <RelativeTime at={inv.expires_at} />
                   </Td>
                   <Td className="text-right">
-                    <Button
-                      aria-label={`Revoke the invitation for ${inv.email}`}
-                      size="sm"
-                      variant="ghost"
-                      loading={revoke.isPending && revoke.variables === inv.id}
-                      onClick={() => {
-                        revoke.mutate(inv.id);
-                      }}
-                    >
-                      Revoke
-                    </Button>
+                    <RowActions
+                      name={inv.email}
+                      actions={[
+                        {
+                          label: "Revoke",
+                          accessibleLabel: `Revoke the invitation for ${inv.email}`,
+                          danger: true,
+                          loading: revoke.isPending && revoke.variables === inv.id,
+                          onSelect: () => {
+                            revoke.mutate(inv.id);
+                          },
+                        },
+                      ]}
+                    />
                   </Td>
                 </Tr>
               ))}

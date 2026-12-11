@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Table,
   Presence,
-  Button,
   ConfirmDialog,
   CommandBlock,
   duration,
@@ -18,6 +17,7 @@ import {
   Th,
   Tr,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -136,15 +136,18 @@ export function Deployments() {
                       Follow the log
                     </Link>
                   ) : canRollBackTo(d, app.live_deployment) ? (
-                    <Button
-                      size="sm"
-                      aria-label={`Roll back to #${d.number}`}
-                      onClick={() => {
-                        setTarget(d);
-                      }}
-                    >
-                      Roll back
-                    </Button>
+                    <RowActions
+                      name={`#${d.number}`}
+                      actions={[
+                        {
+                          label: "Roll back",
+                          accessibleLabel: `Roll back to #${d.number}`,
+                          onSelect: () => {
+                            setTarget(d);
+                          },
+                        },
+                      ]}
+                    />
                   ) : null}
                 </Td>
               </Tr>

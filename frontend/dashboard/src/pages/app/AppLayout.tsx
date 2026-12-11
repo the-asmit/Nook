@@ -16,7 +16,9 @@ import { useState } from "react";
 import { Outlet, useOutletContext, useParams } from "react-router";
 
 import { ApiError, type Schemas } from "../../api/client";
+import { StopHelp } from "../../components/help";
 import { StopDialog } from "../../components/StopDialog";
+import { RootWarning } from "./RunAsRoot";
 import type { Role } from "../../lib/roles";
 import { useApp, useDeployments, useWorkspace } from "../../lib/queries";
 import { useRuntime } from "../../lib/runtime";
@@ -75,6 +77,7 @@ function RuntimeActions({ ws, slug, app }: { ws: string; slug: string; app: Sche
           Stop
         </Button>
       )}
+      <StopHelp />
       {start.error || wake.error ? (
         <div className="basis-full">
           <InlineError error={start.error ?? wake.error} />
@@ -150,6 +153,11 @@ export function AppLayout() {
           </>
         }
       />
+      {app.data.run_as_root_allowed ? (
+        <div className="-mt-4 mb-6">
+          <RootWarning app={app.data} />
+        </div>
+      ) : null}
       <TabNav
         label="App sections"
         tabs={[

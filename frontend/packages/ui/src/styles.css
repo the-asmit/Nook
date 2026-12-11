@@ -215,6 +215,29 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-focus;
   }
+  /* Tailwind v4 leaves buttons with the default arrow; everything that
+     acts on a click shows the hand, and what is disabled says so. */
+  a[href],
+  button,
+  summary,
+  label[for],
+  select,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
   ::selection {
     background: color-mix(in srgb, var(--accent) 24%, transparent);
   }
@@ -267,6 +290,18 @@
  * exit (allow-discrete), so leaving is visible too.
  */
 @layer components {
+  /* A row's actions stay in view when its table scrolls sideways (narrow
+     windows, long values): the cell sticks to the right edge, painted
+     like the row under it. */
+  td:has(> [data-row-actions]) {
+    position: sticky;
+    right: 0;
+    background-color: var(--surface);
+    transition: background-color 150ms var(--ease);
+  }
+  tr:hover > td:has(> [data-row-actions]) {
+    background-color: var(--hover);
+  }
   .nook-layer {
     --from: scale(0.97);
     opacity: 0;
