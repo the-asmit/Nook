@@ -2,6 +2,8 @@ package gateway
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -78,5 +80,60 @@ func TestWakeBackpressureAndTimeout(t *testing.T) {
 	}
 	if held := testutil.ToFloat64(f.h.m.wakeHeld); held != 0 {
 		t.Fatalf("%v requests still counted as held", held)
+	}
+}
+
+// TestPageLoadsGetTheWakingPage: a browser loading a page waits only
+// briefly; if the app is still starting it gets a page that says so and
+// reloads, while the wake goes on. The reload then gets the app. Other
+// clients are still held until the app answers.
+func TestPageLoadsGetTheWakingPage(t *testing.T) {
+	f := newFixture(t, nil)
+	f.h.wakePageAfter = 50 * time.Millisecond
+	up := newEchoUpstream(t)
+	r := f.addApp("slow", routes.AccessPublic, routes.StateSleeping, "")
+	nav := http.Header{"Sec-Fetch-Mode": {"navigate"}, "Accept": {"text/html"}}
+
+	res := f.do(http.MethodGet, r.Host, "/", nav, nil)
+	if res.status != http.StatusServiceUnavailable || res.header.Get("Refresh") != wakePageRefresh ||
+		!strings.Contains(res.body, "Waking up slow") {
+		t.Fatalf("page load while waking: %d, Refresh %q, body %q", res.status, res.header.Get("Refresh"), res.body)
+	}
+
+	// A script's request is held instead, and answered once the app serves.
+	held := make(chan result, 1)
+	go func() { held <- f.do(http.MethodGet, r.Host, "/api", http.Header{"Accept": {"application/json"}}, nil) }()
+	waitFor(t, 10*time.Second, "the held request", func() bool { return testutil.ToFloat64(f.h.m.wakeHeld) == 1 })
+	awake := r
+	awake.State, awake.Upstream = routes.StateRunning, hostOf(up)
+	f.cp.set(&awake)
+	if res := <-held; res.status != http.StatusOK {
+		t.Fatalf("held request: %d", res.status)
+	}
+	if res := f.do(http.MethodGet, r.Host, "/", nav, nil); res.status != http.StatusOK {
+		t.Fatalf("reload after waking: %d", res.status)
+	}
+	if w := f.cp.wakeCount(); w != 1 {
+		t.Fatalf("%d wake calls, want 1 (the reload joins the first wake)", w)
+	}
+}
+
+func TestIsPageLoad(t *testing.T) {
+	for _, c := range []struct {
+		method string
+		hdr    http.Header
+		want   bool
+	}{
+		{http.MethodGet, http.Header{"Sec-Fetch-Mode": {"navigate"}}, true},
+		{http.MethodGet, http.Header{"Sec-Fetch-Mode": {"cors"}, "Accept": {"text/html"}}, false},
+		{http.MethodGet, http.Header{"Accept": {"text/html,application/xhtml+xml"}}, true},
+		{http.MethodGet, http.Header{"Accept": {"application/json"}}, false},
+		{http.MethodPost, http.Header{"Sec-Fetch-Mode": {"navigate"}}, false},
+	} {
+		r := httptest.NewRequestWithContext(t.Context(), c.method, "/", http.NoBody)
+		r.Header = c.hdr
+		if got := isPageLoad(r); got != c.want {
+			t.Errorf("%s %v: %v, want %v", c.method, c.hdr, got, c.want)
+		}
 	}
 }

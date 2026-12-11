@@ -65,6 +65,9 @@ type handler struct {
 	logger   *slog.Logger
 	// waker holds requests for sleeping apps until they wake.
 	waker *waker
+	// wakePageAfter is how long a browser's page load is held before it
+	// gets the waking page instead (wakePageAfter in wake.go).
+	wakePageAfter time.Duration
 	// touch records a request for an app (activity, for sleeping idle
 	// apps); a no-op until the gateway sets its recorder.
 	touch func(app uuid.UUID)
@@ -93,6 +96,7 @@ func newHandler(cfg *Config, tbl *table, cp *controlPlane, m *metrics, conns *co
 		trusted: trusted, conns: conns, m: m, logger: logger, touch: func(uuid.UUID) {},
 	}
 	h.waker = newWaker(cp.wake, tbl, cfg.WakeTimeout, cfg.WakeMaxHeld, m)
+	h.wakePageAfter = wakePageAfter
 	transport := &http.Transport{
 		DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		MaxIdleConns:          1000,
@@ -230,9 +234,24 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if routes.Wakeable(route.State) {
-		// Only visitors allowed in (above) wake an app.
-		woken, err := h.waker.hold(r.Context(), &route)
+		// Only visitors allowed in (above) wake an app. A browser loading a
+		// page waits briefly, then gets a page that says what is happening
+		// and reloads itself, instead of a blank tab for the whole wake.
+		ctx := r.Context()
+		if isPageLoad(r) {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, h.wakePageAfter)
+			defer cancel()
+		}
+		woken, err := h.waker.hold(ctx, &route)
 		switch {
+		case errors.Is(err, context.DeadlineExceeded) && r.Context().Err() == nil:
+			// The wake goes on without this request; the reload joins it.
+			w.Header().Set("Refresh", wakePageRefresh)
+			w.Header().Set("Retry-After", wakePageRefresh)
+			page(w, r, http.StatusServiceUnavailable, "Waking up "+route.App,
+				"This app was asleep to save memory and is starting now. This page reloads by itself when it is ready.", nil)
+			return
 		case errors.Is(err, context.Canceled):
 			return // the visitor went away
 		case errors.Is(err, routes.ErrNotFound):
