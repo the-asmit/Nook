@@ -3,6 +3,8 @@ package gateway
 import (
 	"context"
 	"errors"
+	"net/http"
+	"strings"
 	"sync"
 	"time"
 	"uuid"
@@ -27,6 +29,26 @@ const wakePoll = time.Second
 
 // wakeRetryAfter is the Retry-After for requests refused while waking.
 const wakeRetryAfter = "5"
+
+// A browser's page load is held this long; most wakes finish within it and
+// the app opens with no interstitial. After that the visitor gets the
+// waking page, which reloads every wakePageRefresh seconds.
+const (
+	wakePageAfter   = 1500 * time.Millisecond
+	wakePageRefresh = "2"
+)
+
+// isPageLoad reports whether r is a browser loading a page (not a script
+// or an API client, which keep being held until the app answers).
+func isPageLoad(r *http.Request) bool {
+	if r.Method != http.MethodGet {
+		return false
+	}
+	if mode := r.Header.Get("Sec-Fetch-Mode"); mode != "" {
+		return mode == "navigate"
+	}
+	return strings.Contains(r.Header.Get("Accept"), "text/html")
+}
 
 // waker coalesces the wake-ups of this gateway.
 type waker struct {
