@@ -18,7 +18,12 @@ info:
     `code` is stable and machine-readable; `message` is for humans.
 
     **Tenant isolation.** A workspace you are not a member of is reported as
-    `404 not_found`, exactly like one that does not exist.
+    `404 not_found`, exactly like one that does not exist, for every route
+    under it and before the request body is looked at.
+
+    **Rate limits.** Each user may make NOOK_API_WRITES_PER_MINUTE
+    (default 600) state-changing requests (anything but GET and HEAD) per
+    minute; more answer `429 rate_limited` with `Retry-After` in seconds.
 
     **Pagination.** List endpoints return `{"items": [...], "next_cursor": ...}`.
     Pass `next_cursor` back as `?cursor=` to get the next page; it is `null`

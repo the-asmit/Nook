@@ -46,7 +46,7 @@ func (s *Server) mountApplication(ctx context.Context, router *gin.Engine, cfg *
 	publicHost := cfg.PublicURLParsed().Hostname()
 	api.RegisterV1(router, &api.V1Deps{ //nolint:contextcheck // handlers run on each request's own context.
 		Logger: s.logger, Store: st, Auth: authenticator, Tokens: tokens,
-		Workspaces: workspaces, Devices: devices, Limiter: limiter,
+		Workspaces: workspaces, Devices: devices, Limiter: limiter, WritesPerMinute: cfg.APIWritesPerMinute,
 		VerificationURL: site.Origin + "/device",
 		Admin:           identity.NewAdmin(st), Nodes: registry, Hub: s.hub,
 		AgentServer: cfg.GRPC.ResolvePublicAddr(publicHost), CAHash: s.ca.Fingerprint(),
