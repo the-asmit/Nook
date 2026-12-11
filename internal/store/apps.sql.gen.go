@@ -570,8 +570,9 @@ LEFT JOIN app_instances inst ON inst.id = (
 )
 LEFT JOIN deployments latest ON latest.app_id = a.id AND latest.number = a.next_deployment_number - 1
 LEFT JOIN users creator ON creator.id = latest.created_by
-WHERE a.workspace_id = $1 AND a.deleted_at IS NULL AND a.slug > $2
-ORDER BY a.slug
+WHERE a.workspace_id = $1 AND a.deleted_at IS NULL
+  AND a.slug COLLATE natural_order > $2
+ORDER BY a.slug COLLATE natural_order
 LIMIT $3
 `
 
