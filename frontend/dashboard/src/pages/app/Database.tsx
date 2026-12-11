@@ -132,7 +132,7 @@ export function Database() {
             ["Connections", `${d.connections} of ${d.connection_limit}`],
             ["Created", <RelativeTime key="c" at={d.created_at} />],
             ["Password rotated", <RelativeTime key="p" at={d.password_rotated_at} />],
-            ["Server", server?.node ? `${server.node}, generation ${server.generation ?? 1}` : null],
+            ["Server", server?.node ?? null],
             ["Last WAL archived", <RelativeTime key="w" at={server?.last_archived_at} />],
             ["Last base backup", <RelativeTime key="b" at={server?.last_backup_at} />],
             [
