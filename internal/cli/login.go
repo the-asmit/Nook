@@ -105,6 +105,8 @@ func (r *runner) login(ctx context.Context, s *session, server string, openBrows
 	if err != nil {
 		return err
 	}
+	// The login this one replaces: its token is revoked once the new one works.
+	previous := Config{Server: s.cfg.Server, Token: s.cfg.Token}
 	s.cfg.Server, s.cfg.Token = c.base, tok.AccessToken
 	if s.cfg.Server != server {
 		s.cfg.Workspace = ""
@@ -123,9 +125,35 @@ func (r *runner) login(ctx context.Context, s *session, server string, openBrows
 	if err != nil {
 		return fmt.Errorf("verify login: %w", err)
 	}
+	r.revokePrevious(ctx, previous, tok.AccessToken)
 	return r.emit(map[string]any{"server": c.base, "user": me.User, "token": tok.Token}, func() {
 		r.printf("Logged in to %s as %s.\n", c.base, me.User.Email)
 	})
+}
+
+// revokePrevious revokes the token an earlier login saved, so every login
+// does not leave one more active token behind. It runs only after the new
+// token is saved and works; a failure is reported, not fatal (the old token
+// can still be revoked in the dashboard).
+func (r *runner) revokePrevious(ctx context.Context, previous Config, current string) {
+	if previous.Token == "" || previous.Server == "" || previous.Token == current {
+		return
+	}
+	old, err := newClient(previous.Server, previous.Token, userAgent())
+	if err == nil {
+		revokeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		err = old.do(revokeCtx, http.MethodPost, "/api/v1/auth/logout", nil, nil)
+	}
+	var apiErr *APIError
+	switch {
+	case err == nil:
+		_, _ = fmt.Fprintf(r.app.Stderr, "Revoked the token of the previous login to %s.\n", previous.Server)
+	case errors.As(err, &apiErr) && apiErr.Status == http.StatusUnauthorized:
+		// Already expired or revoked: nothing left to do.
+	default:
+		_, _ = fmt.Fprintf(r.app.Stderr, "warning: could not revoke the previous login's token on %s (%v); revoke it under Account in the dashboard\n", previous.Server, err)
+	}
 }
 
 func startDevice(ctx context.Context, c *client, clientName string) (*deviceStart, error) {
