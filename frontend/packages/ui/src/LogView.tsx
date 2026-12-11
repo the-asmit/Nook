@@ -63,7 +63,11 @@ export function LogView({
         <p className="text-log-muted">{empty}</p>
       ) : (
         lines.map((l) => (
-          <div key={l.id} className="flex gap-3 whitespace-pre-wrap break-all">
+          // Off-screen lines skip layout and paint (a log keeps up to maxLines).
+          <div
+            key={l.id}
+            className="flex gap-3 whitespace-pre-wrap break-all [contain-intrinsic-size:auto_1.25rem] [content-visibility:auto]"
+          >
             {showTime && l.time ? (
               <time dateTime={l.time} className="shrink-0 text-log-muted select-none">
                 {timeFormat.format(new Date(l.time))}

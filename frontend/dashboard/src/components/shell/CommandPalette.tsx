@@ -29,6 +29,8 @@ export function CommandPalette({
   // Arrow keys follow the order on screen, which is by group.
   const shown = groups.flatMap((g) => matches.filter((c) => c.group === g)).slice(0, 50);
   const current = shown[Math.min(active, shown.length - 1)];
+  // Where each option is in the list, for the mouse (no search per move).
+  const position = new Map(shown.map((c, i) => [c.id, i]));
 
   useEffect(() => {
     document.getElementById(`${listId}-${current?.id ?? ""}`)?.scrollIntoView({ block: "nearest" });
@@ -109,7 +111,7 @@ export function CommandPalette({
                       role="option"
                       aria-selected={selected}
                       onMouseMove={() => {
-                        setActive(shown.indexOf(c));
+                        setActive(position.get(c.id) ?? 0);
                       }}
                       onClick={() => {
                         run(c);

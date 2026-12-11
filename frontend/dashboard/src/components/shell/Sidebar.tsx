@@ -23,11 +23,16 @@ import { type ReactNode, useState } from "react";
 import { NavLink, useParams } from "react-router";
 
 import { client, unwrap } from "../../api/client";
+import { loadAdminPages } from "../../lib/lazyPages";
 import { useWorkspaces } from "../../lib/queries";
 import { useSession } from "../../lib/session";
 import { AccountMenu } from "./AccountMenu";
 import { CreateWorkspaceDialog } from "./CreateWorkspace";
 import { Mark } from "./Mark";
+
+const preloadAdmin = () => {
+  void loadAdminPages();
+};
 
 const roleLabel = { owner: "Owner", admin: "Admin", member: "Member" } as const;
 
@@ -115,7 +120,10 @@ function NavItem({
   end,
   collapsed,
   onNavigate,
+  preload,
 }: {
+  /** Starts loading the page's code before the click. */
+  preload?: (() => void) | undefined;
   to: string;
   label: string;
   icon: LucideIcon;
@@ -130,6 +138,8 @@ function NavItem({
         end={end}
         title={collapsed ? label : undefined}
         onClick={onNavigate}
+        onPointerEnter={preload}
+        onFocus={preload}
         className={({ isActive }) =>
           `flex h-8 items-center gap-2.5 rounded-md text-sm transition-colors duration-150 ${
             collapsed ? "w-9 justify-center" : "px-2"
@@ -252,7 +262,13 @@ export function Sidebar({
         {me.user.is_instance_admin ? (
           <NavSection label="Admin" collapsed={collapsed}>
             {adminNav.map((n) => (
-              <NavItem key={n.to} {...n} collapsed={collapsed} onNavigate={onNavigate} />
+              <NavItem
+                key={n.to}
+                {...n}
+                collapsed={collapsed}
+                onNavigate={onNavigate}
+                preload={preloadAdmin}
+              />
             ))}
           </NavSection>
         ) : null}
