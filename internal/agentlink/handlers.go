@@ -238,7 +238,7 @@ func (s *Server) Connect(stream agentv1.NodeService_ConnectServer) error {
 	// Reconciliation sends commands and waits for their results, which
 	// arrive through this handler's loop: it must not block it.
 	go s.runtime.AgentConnected(sess.ctx, id.NodeID, hello.GetInstances())
-	go s.databases.AgentConnected(sess.ctx, id.NodeID, hello.GetDatabases())
+	go s.databases.AgentConnected(sess.ctx, id.NodeID, hello.GetDatabases(), hello.GetDatabaseVolumes())
 
 	for {
 		select {

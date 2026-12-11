@@ -453,6 +453,27 @@ func (d *databases) reports(ctx context.Context) []*agentv1.DatabaseReport {
 	return out
 }
 
+// volumes lists the server IDs of the database volumes on the engine. All
+// of them, not only this node's: a volume carries no node label, and the
+// control plane only acts on servers it knows that never ran.
+func (d *databases) volumes(ctx context.Context) []string {
+	ctx, cancel := context.WithTimeout(ctx, dockerTimeout)
+	defer cancel()
+	list, err := d.docker.client.VolumeList(ctx, client.VolumeListOptions{Filters: client.Filters{}.Add("name", dbNamePrefix)})
+	if err != nil {
+		d.logger.Warn("could not list database volumes for reconciliation", "error", err.Error())
+		return nil
+	}
+	out := make([]string, 0, len(list.Items))
+	for _, v := range list.Items {
+		// The name filter matches substrings; keep exact nook-db-<id> names.
+		if id, ok := strings.CutPrefix(v.Name, dbNamePrefix); ok && buildIDPattern.MatchString(id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // adopt watches the server containers that run after an agent restart.
 func (d *databases) adopt(ctx context.Context) {
 	for _, r := range d.reports(ctx) {

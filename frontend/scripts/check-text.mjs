@@ -1,5 +1,6 @@
-// Fails when the dashboard's sources contain emojis: the UI, its copy and
-// its code use words. `npm run lint` runs it.
+// Fails when the frontend's sources (the dashboard and the design package)
+// contain emojis: the UI, its copy and its code use words. `npm run lint`
+// runs it.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,14 +17,19 @@ function files(dir) {
 }
 
 const sources = [
-  ...files(join(root, "src")),
-  ...files(join(root, "e2e")),
+  ...files(join(root, "dashboard", "src")),
+  ...files(join(root, "dashboard", "e2e")),
+  ...files(join(root, "dashboard", "scripts")),
+  join(root, "dashboard", "index.html"),
+  ...files(join(root, "packages", "ui", "src")),
+  ...files(join(root, "packages", "ui", "test")),
   ...files(join(root, "scripts")),
-  join(root, "index.html"),
 ];
-const offenders = sources.filter((file) => emoji.test(readFileSync(file, "utf8")));
+// Images (the visual baselines) are not text.
+const texts = sources.filter((file) => !file.endsWith(".png"));
+const offenders = texts.filter((file) => emoji.test(readFileSync(file, "utf8")));
 if (offenders.length > 0) {
   console.error(`emojis found in:\n${offenders.map((f) => `  ${relative(root, f)}`).join("\n")}`);
   process.exit(1);
 }
-console.log(`no emojis in ${sources.length} files`);
+console.log(`no emojis in ${texts.length} files`);

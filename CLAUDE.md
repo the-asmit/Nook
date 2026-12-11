@@ -58,6 +58,10 @@ Read, in order: this file, `docs/architecture.md`, and the latest file in
     - docs/ is local-only and is never committed.
     - Every stage is built on a branch feat/stage-N-<name> created from main
       and is not merged until the owner approves.
+13. **Development data:** never change dev data with raw SQL, and never
+    delete anything (rows, registry images, storage objects, volumes) except
+    through Nook's API. Reading for diagnosis is fine; any repair goes
+    through the API or is left to the owner.
 
 ## Commands
 
@@ -75,7 +79,7 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
 | Integration tests as CI splits them | `make test-integration-packages` / `make test-integration-server SHARD=k/n` |
 | Dashboard: build / all checks | `make frontend` / `make frontend-check` (Node.js from `frontend/.nvmrc`, via nvm) |
 | Dashboard API client after changing `api/openapi.yaml` | `make frontend-api` (CI runs `make frontend-api-check`) |
-| Dashboard end-to-end tests (Playwright, dev stack running) | `make test-e2e-ui` (CI: nightly and on version tags) |
+| Dashboard end-to-end tests (Playwright on its own installation) | `make test-e2e-ui` (`ARGS=--update-snapshots` after a visual change; CI: nightly and on version tags) |
 | End-to-end tests that need the internet | `make test-e2e-internet` (CI: nightly and on version tags) |
 | Lint / format | `make lint` / `make fmt` |
 | Vulnerability scan | `make vuln` |
@@ -89,6 +93,12 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
 | App database server image for this machine | `make docker-postgres` (nook-postgres:dev; integration tests build nook-postgres:it themselves) |
 | Master key for app environment variables | `go run ./cmd/nook-server secrets init --out FILE` (`make dev-up` does it) |
 | Show the agent's egress rules | `go run ./cmd/nook-agent firewall rules` |
+
+Local addresses are fixed: the dashboard and API at
+<http://localhost:3002> (`nook-server`; rebuild with `make build`), the
+gateway at `:8090`, the Vite dev server at `:5173` (`strictPort`: it fails
+rather than moving). The Playwright suite uses 8180, 8190 and its own
+service ports, only while it runs.
 
 ## Conventions
 
@@ -232,21 +242,39 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
   state change is a compare-and-set; apps may reach only the current
   endpoint (agent firewall), and a replaced server is stopped, never
   reused (its volume stays until an admin removes it).
-- **Dashboard** (`frontend/`, served by `internal/server/ui`): same
-  origin as the API, the session cookie and the CSRF token from
-  `GET /api/v1/me` (kept in memory) on every mutating request; nothing in
-  `localStorage`/`sessionStorage` and nothing secret in URLs (lint rules
-  enforce the storage ban). The CSP (`ui.CSP`) allows only this origin
+- **Dashboard** (`frontend/dashboard`, served by `internal/server/ui`):
+  same origin as the API, the session cookie and the CSRF token from
+  `GET /api/v1/me` (kept in memory) on every mutating request. Only UI
+  preferences (theme, sidebar collapsed) live in the browser, and only
+  through `src/lib/preferences.ts`; never tokens or user data, nothing in
+  `sessionStorage`, nothing secret in URLs (lint rules enforce it). The CSP (`ui.CSP`) allows only this origin
   and Trusted Types: no inline scripts or styles, no `style` props or
   `dangerouslySetInnerHTML` (lint rules), no `data:` assets. All API
-  calls go through the generated client (`frontend/src/api/schema.ts`,
+  calls go through the generated client (`frontend/dashboard/src/api/schema.ts`,
   `make frontend-api`); live views read SSE with `followEvents` (fetch,
   not EventSource). Role rules shown in the UI mirror the server's
-  (`frontend/src/lib/roles.ts`); the server stays the authority. Dashboard
+  (`frontend/dashboard/src/lib/roles.ts`); the server stays the authority. Dashboard
   routes must stay under `ui.Routes` (`/`, `/w/`, `/account`, `/admin`).
   Every page has loading, empty and error states (with the request ID);
-  no emojis anywhere (`scripts/check-text.mjs`). Dependencies are exact
-  versions at least two weeks old, installed with `npm ci`.
+  no emojis anywhere (`frontend/scripts/check-text.mjs`). Dependencies are
+  exact versions at least two weeks old, installed with `npm ci`. The
+  Playwright suite runs on an installation of its own (`e2e/stack.sh`),
+  started and removed by the run. Two control planes never share a
+  registry, bucket or Redis: each deletes what its database does not know.
+- **Design**: pages are built from `frontend/packages/ui` (`@nook/ui`:
+  tokens, type scale, fonts, components) and follow
+  `docs/design/direction.md`. Colors only through the tokens in
+  `packages/ui/src/styles.css`, each defined for light and dark (never
+  the `dark:` variant); the accent only for primary actions, focus rings
+  and links; status colors only for status (the red sign-out button is the one
+  exception). Never purple, indigo or
+  violet, gradients, glows, glassmorphism, emojis or decorative
+  illustrations. Motion uses the tokens (`--ease`, 150 to 250 ms) and
+  `Presence`, `Modal` and `useSlidingIndicator`; it shows state, never
+  decorates, and is off under `prefers-reduced-motion`. Concepts are
+  explained in place with `Help` (`components/help.tsx`). Body text 16px, tables 14px, nothing below 13px; icons
+  only from Lucide through `Icon`. A pattern used twice belongs in
+  `packages/ui`, not in a page.
 - **Spelling**: code and prose use US English (`canceled`); the API and
   database status value is `cancelled`, as specified.
 - **Tests** never sleep to wait; they poll with a deadline or synchronize on
@@ -339,11 +367,16 @@ nook/
 ├── tools/
 │   └── devenv/                # `make env`: creates/updates .env with generated secrets and bcrypt hashes (dev only)
 ├── proto/                     # protobuf/gRPC definitions (nook/agent/v1) + committed generated Go code
-├── frontend/                  # React + TypeScript dashboard (Vite, React Router, TanStack Query, Tailwind):
-│                              #   src/api (generated OpenAPI client, SSE), src/components, src/pages, src/lib;
-│                              #   e2e/ (Playwright against the dev stack), scripts/ (API generation, emoji check)
+├── frontend/                  # npm workspaces (one lockfile); scripts/ (emoji check), shared ESLint/Prettier/TS config
+│   ├── dashboard/             # React + TypeScript dashboard (Vite, React Router, TanStack Query, Tailwind):
+│   │                          #   src/api (generated OpenAPI client, SSE), src/components/shell (sidebar, top bar,
+│   │                          #   command palette), src/pages, src/lib; e2e/ (Playwright on its own installation,
+│   │                          #   stack.sh, visual snapshots), scripts/ (API generation)
+│   └── packages/ui/           # @nook/ui, the design system: tokens and themes (styles.css), self-hosted fonts,
+│                              #   Lucide icons, components (buttons, fields, tables, dialogs, menus, status lamps, ...)
 ├── deploy/
 │   ├── compose/docker-compose.dev.yml   # Postgres, Redis, MinIO, Dex for development
+│   ├── compose/docker-compose.e2e.yml   # the same services as a separate project for the Playwright suite
 │   ├── compose/dex/config.yaml          # Dex dev/test IdP config (static users; shared with integration tests)
 │   ├── compose/registry/config.yml      # CNCF Distribution config (S3 storage, TLS, token auth; shared with integration tests)
 │   ├── compose/registry/gc.sh           # registry blob GC inside a control-plane maintenance window

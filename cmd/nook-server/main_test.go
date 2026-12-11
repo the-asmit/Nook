@@ -50,7 +50,7 @@ func TestInvalidConfigFailsFastWithStructuredProblems(t *testing.T) {
 		"NOOK_HTTP_ADDR":    "not-an-address",
 		// Valid values for the other required settings, so that exactly the
 		// two problems above are reported.
-		"NOOK_PUBLIC_URL":            "http://localhost:8080",
+		"NOOK_PUBLIC_URL":            "http://localhost:3002",
 		"NOOK_OIDC_ISSUER_URL":       "http://localhost:5556/dex",
 		"NOOK_OIDC_CLIENT_ID":        "nook-dev",
 		"NOOK_OIDC_CLIENT_SECRET":    "secret",

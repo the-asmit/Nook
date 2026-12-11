@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -75,7 +76,7 @@ func TestConfigDir(t *testing.T) {
 }
 
 func TestNormalizeServer(t *testing.T) {
-	for _, ok := range []string{"https://nook.example.com", "https://nook.example.com/", "http://localhost:8080", "http://127.0.0.1:8080"} {
+	for _, ok := range []string{"https://nook.example.com", "https://nook.example.com/", "http://localhost:3002", "http://127.0.0.1:3002"} {
 		if _, err := normalizeServer(ok); err != nil {
 			t.Errorf("%q rejected: %v", ok, err)
 		}
@@ -135,5 +136,75 @@ func TestVersionJSON(t *testing.T) {
 func TestOpenBrowserRejectsNonWebURLs(t *testing.T) {
 	if err := OpenBrowser("file:///etc/passwd"); err == nil {
 		t.Fatal("file URL accepted")
+	}
+}
+
+// fakeDeviceServer answers a device login with newToken and records which
+// tokens were revoked through /api/v1/auth/logout.
+func fakeDeviceServer(t *testing.T, newToken string, logoutStatus int) (*httptest.Server, *[]string) {
+	t.Helper()
+	var mu sync.Mutex
+	revoked := []string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/auth/device":
+			_, _ = w.Write([]byte(`{"device_code":"d","user_code":"ABCD-EFGH","verification_uri":"x","verification_uri_complete":"x","interval":0,"expires_in":60}`))
+		case "/api/v1/auth/device/token":
+			_, _ = w.Write([]byte(`{"access_token":"` + newToken + `","token_type":"Bearer","token":{"id":"t","name":"cli","prefix":"p"}}`))
+		case "/api/v1/me":
+			_, _ = w.Write([]byte(`{"user":{"email":"alice@nook.test"}}`))
+		case "/api/v1/auth/logout":
+			mu.Lock()
+			revoked = append(revoked, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+			mu.Unlock()
+			w.WriteHeader(logoutStatus)
+			if logoutStatus >= 300 {
+				_, _ = w.Write([]byte(`{"error":{"code":"unauthenticated","message":"invalid token","request_id":"r"}}`))
+			}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &revoked
+}
+
+func TestLoginRevokesThePreviousToken(t *testing.T) {
+	srv, revoked := fakeDeviceServer(t, "nook_pat_new", http.StatusNoContent)
+	xdg := t.TempDir()
+	if err := saveConfig(filepath.Join(xdg, "nook"), Config{Server: srv.URL, Token: "nook_pat_old"}); err != nil {
+		t.Fatal(err)
+	}
+	code, _, stderr := run(t, map[string]string{"XDG_CONFIG_HOME": xdg}, "login", srv.URL, "--no-browser")
+	if code != exitOK {
+		t.Fatalf("login: code %d stderr %q", code, stderr)
+	}
+	if len(*revoked) != 1 || (*revoked)[0] != "nook_pat_old" {
+		t.Fatalf("revoked %v, want only the old token", *revoked)
+	}
+	cfg, err := loadConfig(filepath.Join(xdg, "nook"))
+	if err != nil || cfg.Token != "nook_pat_new" {
+		t.Fatalf("saved %+v, %v", cfg, err)
+	}
+}
+
+func TestLoginKeepsWorkingWhenTheOldTokenIsGone(t *testing.T) {
+	srv, revoked := fakeDeviceServer(t, "nook_pat_new", http.StatusUnauthorized)
+	xdg := t.TempDir()
+	if err := saveConfig(filepath.Join(xdg, "nook"), Config{Server: srv.URL, Token: "nook_pat_expired"}); err != nil {
+		t.Fatal(err)
+	}
+	code, _, stderr := run(t, map[string]string{"XDG_CONFIG_HOME": xdg}, "login", srv.URL, "--no-browser")
+	if code != exitOK || strings.Contains(stderr, "warning") || len(*revoked) != 1 {
+		t.Fatalf("code %d stderr %q revoked %v", code, stderr, *revoked)
+	}
+}
+
+func TestFirstLoginRevokesNothing(t *testing.T) {
+	srv, revoked := fakeDeviceServer(t, "nook_pat_new", http.StatusNoContent)
+	code, _, stderr := run(t, map[string]string{"XDG_CONFIG_HOME": t.TempDir()}, "login", srv.URL, "--no-browser")
+	if code != exitOK || len(*revoked) != 0 {
+		t.Fatalf("code %d stderr %q revoked %v", code, stderr, *revoked)
 	}
 }

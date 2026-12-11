@@ -9,11 +9,14 @@
 !proto/
 !deploy/docker/nook-db.sh
 !frontend/
-frontend/node_modules/
-frontend/test-results/
-frontend/playwright-report/
-frontend/.playwright/
-frontend/e2e/
+**/node_modules/
+**/.vite/
+**/.playwright/
+**/test-results/
+**/playwright-report/
+frontend/dashboard/e2e/
+# The Playwright config (type-checked with the build) reads its address here.
+!frontend/dashboard/e2e/env.ts
 frontend/**/*.test.ts
 frontend/**/*.test.tsx
 internal/server/ui/bundle/dist/

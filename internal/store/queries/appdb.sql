@@ -64,6 +64,14 @@ RETURNING *;
 -- Whether a server ever ran (and so backups may exist to restore).
 SELECT EXISTS (SELECT 1 FROM app_db_servers WHERE running_at IS NOT NULL);
 
+-- name: CountFailedDBStarts :one
+-- Generations that never ran since the last one that did: consecutive
+-- failed starts, which space out the next attempt (backoff).
+SELECT count(*) FROM app_db_servers
+WHERE running_at IS NULL
+  AND state NOT IN ('starting', 'running', 'stopping')
+  AND generation > COALESCE((SELECT max(generation) FROM app_db_servers WHERE running_at IS NOT NULL), 0);
+
 -- name: DBServerStopped :one
 -- The stopping server shut down cleanly and archived everything.
 UPDATE app_db_servers
@@ -80,6 +88,14 @@ WHERE id = @id AND state IN ('fenced', 'failed');
 UPDATE app_db_servers SET state = 'removed', removed_at = now(), stopped_at = coalesce(stopped_at, now()), updated_at = now()
 WHERE id = @id AND state IN ('fenced', 'failed')
 RETURNING *;
+
+-- name: ListNeverRanDBServers :many
+-- Failed or replaced servers that never ran, on nodes that are up: their
+-- volumes hold nothing (a failed start), so they are removed.
+SELECT s.* FROM app_db_servers s JOIN nodes n ON n.id = s.node_id
+WHERE s.state IN ('failed', 'fenced') AND s.running_at IS NULL AND n.status = 'ready'
+ORDER BY s.generation
+LIMIT @row_limit;
 
 -- name: ListUnstoppedOldDBServers :many
 -- Replaced or failed servers whose container may still run, on nodes

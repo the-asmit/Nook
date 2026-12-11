@@ -4,7 +4,15 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["node_modules", "test-results", "playwright-report", ".playwright", "src/api/schema.ts"] },
+  {
+    ignores: [
+      "**/node_modules",
+      "**/test-results",
+      "**/playwright-report",
+      "**/.playwright",
+      "dashboard/src/api/schema.ts",
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
@@ -15,17 +23,26 @@ export default tseslint.config(
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     rules: {
-      // Credentials stay in the HttpOnly session cookie; nothing is kept in
-      // browser storage (the theme follows the system setting).
+      // Credentials stay in the HttpOnly session cookie and user data stays
+      // on the server. Only UI preferences (theme, sidebar) live in the
+      // browser, and only through dashboard/src/lib/preferences.ts.
       "no-restricted-globals": [
         "error",
-        { name: "localStorage", message: "Nothing is stored in the browser." },
-        { name: "sessionStorage", message: "Nothing is stored in the browser." },
+        { name: "localStorage", message: "Only lib/preferences.ts may use browser storage." },
+        { name: "sessionStorage", message: "Nothing is stored in the browser session." },
       ],
       "no-restricted-properties": [
         "error",
-        { object: "window", property: "localStorage", message: "Nothing is stored in the browser." },
-        { object: "window", property: "sessionStorage", message: "Nothing is stored in the browser." },
+        {
+          object: "window",
+          property: "localStorage",
+          message: "Only lib/preferences.ts may use browser storage.",
+        },
+        {
+          object: "window",
+          property: "sessionStorage",
+          message: "Nothing is stored in the browser session.",
+        },
       ],
       "no-restricted-syntax": [
         "error",
@@ -42,7 +59,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["e2e/**", "scripts/**", "*.config.ts", "eslint.config.js"],
+    files: ["**/e2e/**", "**/scripts/**", "**/*.config.ts", "eslint.config.js"],
     languageOptions: { globals: globals.node },
   },
   // Plain JavaScript files belong to no TypeScript project.
