@@ -130,3 +130,54 @@ func TestWithoutTheDashboard(t *testing.T) {
 		t.Fatal("a dashboard without index.html was accepted")
 	}
 }
+
+// TestUnknownPathsShowTheDashboardsNotFoundPage: a browser loading an
+// unknown page gets the dashboard with status 404 (it renders its own
+// not-found page); API clients and API paths keep the JSON answer.
+func TestUnknownPathsShowTheDashboardsNotFoundPage(t *testing.T) {
+	r := router(t, files(), true)
+	r.NoRoute(r2(t).NotFound(func(c *gin.Context) { c.JSON(http.StatusNotFound, gin.H{"error": "json"}) }))
+	ask := func(method, target string, hdr map[string]string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(context.Background(), method, target, http.NoBody)
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		r.ServeHTTP(w, req)
+		return w
+	}
+	browser := map[string]string{"Sec-Fetch-Mode": "navigate", "Accept": "text/html"}
+	for _, target := range []string{"/profile", "/settings/x"} {
+		if w := ask(http.MethodGet, target, browser); w.Code != http.StatusNotFound || w.Body.String() != index ||
+			w.Header().Get("Content-Security-Policy") != CSP {
+			t.Fatalf("browser GET %s: %d %q", target, w.Code, w.Body.String())
+		}
+	}
+	if w := ask(http.MethodGet, "/profile", map[string]string{"Accept": "text/html"}); w.Body.String() != index {
+		t.Fatalf("a browser without Sec-Fetch headers did not get the page: %q", w.Body.String())
+	}
+	for _, c := range []struct {
+		method, target string
+		hdr            map[string]string
+	}{
+		{http.MethodGet, "/api/v1/nope", browser},
+		{http.MethodGet, "/profile", map[string]string{"Accept": "application/json"}},
+		{http.MethodGet, "/profile", map[string]string{"Sec-Fetch-Mode": "cors", "Accept": "text/html"}},
+		{http.MethodPost, "/profile", browser},
+		{http.MethodGet, "/internal/v1/x", browser},
+	} {
+		if w := ask(c.method, c.target, c.hdr); w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "json") {
+			t.Fatalf("%s %s %v: %d %q", c.method, c.target, c.hdr, w.Code, w.Body.String())
+		}
+	}
+}
+
+// r2 returns a second handler over the same files, for its NotFound.
+func r2(t *testing.T) *Handler {
+	t.Helper()
+	h, err := New(files(), func(*gin.Context) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
