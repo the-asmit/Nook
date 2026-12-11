@@ -43,7 +43,9 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
 export function CommandBlock({ command, label = "Copy command" }: { command: string; label?: string }) {
   return (
     <div className="flex items-start gap-2 rounded-md border border-line bg-log-bg py-1.5 pr-1.5 pl-3 text-log-fg">
-      <code className="min-w-0 flex-1 overflow-x-auto py-1 text-xs leading-5 whitespace-pre">{command}</code>
+      <code className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-1 text-xs leading-5 whitespace-pre">
+        {command}
+      </code>
       <span className="text-log-muted [&_button:hover]:bg-white/10 [&_button:hover]:text-log-fg [&_button]:text-log-muted">
         <CopyButton value={command} label={label} />
       </span>

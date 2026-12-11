@@ -78,7 +78,7 @@ export function Filter<T extends string>({
       ref={root}
       role="group"
       aria-label={label}
-      className="inline-flex max-w-full overflow-x-auto rounded-md border border-line-strong bg-surface p-0.5"
+      className="inline-flex max-w-full overflow-x-auto overflow-y-hidden rounded-md border border-line-strong bg-surface p-0.5"
     >
       {options.map((o) => {
         const selected = o.value === value;
