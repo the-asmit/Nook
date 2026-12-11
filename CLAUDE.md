@@ -58,6 +58,10 @@ Read, in order: this file, `docs/architecture.md`, and the latest file in
     - docs/ is local-only and is never committed.
     - Every stage is built on a branch feat/stage-N-<name> created from main
       and is not merged until the owner approves.
+13. **Development data:** never change dev data with raw SQL, and never
+    delete anything (rows, registry images, storage objects, volumes) except
+    through Nook's API. Reading for diagnosis is fine; any repair goes
+    through the API or is left to the owner.
 
 ## Commands
 
