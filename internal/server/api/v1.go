@@ -172,6 +172,7 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 	admin.GET("/admin/workspaces", h.listWorkspaceUsage)
 	admin.GET("/admin/workspaces/:slug/quota", h.getQuota)
 	admin.PUT("/admin/workspaces/:slug/quota", h.setQuota)
+	admin.PUT("/admin/workspaces/:slug/apps/:app/run-as-root", h.setRunAsRoot)
 
 	admin.GET("/join-tokens", h.listJoinTokens)
 	admin.POST("/join-tokens", h.createJoinToken)

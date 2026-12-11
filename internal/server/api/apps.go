@@ -35,6 +35,9 @@ type AppView struct {
 	// SleepAfter is how long the app may go without requests before it
 	// sleeps ("15m"), or "never".
 	SleepAfter string `json:"sleep_after"`
+	// RunAsRootAllowed reports that an instance admin let the app's image
+	// run as root (other apps' root images are refused at release).
+	RunAsRootAllowed bool `json:"run_as_root_allowed"`
 	// Deployments is how many deployments the app has had.
 	Deployments int32     `json:"deployments"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -46,7 +49,7 @@ func (h *V1) appView(ws string, a *store.App) AppView {
 		ID: a.ID, Slug: a.Slug, Name: a.Name, Port: a.Port, HealthCheckPath: a.HealthCheckPath,
 		MemoryMB: a.MemoryMb, CPUMillicores: a.CpuMillicores, StartupTimeoutSeconds: a.StartupTimeoutSeconds,
 		ReadOnlyRootfs: a.ReadOnlyRootfs, DesiredState: string(a.DesiredState), SleepAfter: apps.FormatSleepAfter(a.SleepAfterSeconds),
-		Deployments: a.NextDeploymentNumber - 1, CreatedAt: a.CreatedAt,
+		Deployments: a.NextDeploymentNumber - 1, CreatedAt: a.CreatedAt, RunAsRootAllowed: a.RunAsRootAllowed,
 	}
 }
 

@@ -18,6 +18,7 @@ import { Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError, type Schemas } from "../../api/client";
 import { StopHelp } from "../../components/help";
 import { StopDialog } from "../../components/StopDialog";
+import { RootWarning } from "./RunAsRoot";
 import type { Role } from "../../lib/roles";
 import { useApp, useDeployments, useWorkspace } from "../../lib/queries";
 import { useRuntime } from "../../lib/runtime";
@@ -152,6 +153,11 @@ export function AppLayout() {
           </>
         }
       />
+      {app.data.run_as_root_allowed ? (
+        <div className="-mt-4 mb-6">
+          <RootWarning app={app.data} />
+        </div>
+      ) : null}
       <TabNav
         label="App sections"
         tabs={[

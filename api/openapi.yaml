@@ -1737,6 +1737,41 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
+  /api/v1/admin/workspaces/{slug}/apps/{app}/run-as-root:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+      - $ref: "#/components/parameters/AppSlug"
+    put:
+      tags: [admin]
+      operationId: setRunAsRoot
+      summary: Let an app's image run as root, or stop letting it (instance administrators)
+      description: |
+        Releases of images whose default user is root (no USER, root or UID
+        0) fail unless this is allowed for the app. Audited as
+        `app.allow_root`; the app shows `run_as_root_allowed`. Takes effect
+        at the app's next release.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [allowed]
+              properties:
+                allowed: { type: boolean }
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/App" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+
   /api/v1/registry/gc-window/open:
     post:
       tags: [registry]
@@ -2369,7 +2404,7 @@ components:
         data: { type: string, contentEncoding: base64, maxLength: 87384 }
     App:
       type: object
-      required: [id, slug, name, port, health_check_path, memory_mb, cpu_millicores, deployments, created_at]
+      required: [id, slug, name, port, health_check_path, memory_mb, cpu_millicores, deployments, run_as_root_allowed, created_at]
       properties:
         id: { type: string, format: uuid }
         slug: { $ref: "#/components/schemas/AppSlug" }
@@ -2385,6 +2420,9 @@ components:
         access_mode: { type: string, enum: [workspace, restricted, public] }
         sleep_after: { type: string, description: 'Idle time before the app sleeps ("15m"), or "never".' }
         deployments: { type: integer, description: Number of deployments so far. }
+        run_as_root_allowed:
+          type: boolean
+          description: An instance admin let this app's image run as root; other apps' root images are refused at release.
         created_at: { type: string, format: date-time }
     AppListItem:
       allOf:

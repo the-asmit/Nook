@@ -57,7 +57,7 @@ func (s *Server) startBuilds(ctx context.Context, st *store.Store, cfg *Config, 
 	}
 	activityOf := func(ctx context.Context) (map[uuid.UUID]time.Time, error) { return activity.Read(ctx, s.redis) }
 	if s.rollout, err = rollout.New(&rollout.Deps{
-		Store: st, Commander: s.hub, Keyring: keyring, Issuer: issuer, RegistryAddr: cfg.Registry.Addr,
+		Store: st, Commander: s.hub, Keyring: keyring, Issuer: issuer, RegistryAddr: cfg.Registry.Addr, Images: regClient,
 		Notes: s.logs, Quotas: s.apps, Wake: queue.Wake, Enqueue: enqueue, Activity: activityOf, Routes: s.routes,
 		Scheduler: cfg.Scheduler, Metrics: reg, Logger: s.logger,
 	}, &cfg.Rollout); err != nil {

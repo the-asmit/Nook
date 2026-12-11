@@ -16,7 +16,7 @@ import (
 func cachedProject(t *testing.T, marker string) string {
 	t.Helper()
 	return project(t, map[string]string{
-		"Dockerfile": "FROM __BASE__\nRUN echo expensive step && sleep 3 && echo done > /step.txt\nCOPY marker.txt /marker.txt\n",
+		"Dockerfile": "FROM __BASE__\nRUN echo expensive step && sleep 3 && echo done > /tmp/step.txt\nCOPY marker.txt /marker.txt\n",
 		"marker.txt": marker + "\n",
 	})
 }

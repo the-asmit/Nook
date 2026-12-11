@@ -190,7 +190,7 @@ func (q *Queries) DeleteGatewayCertificate(ctx context.Context, name string) err
 }
 
 const getAppBySlugs = `-- name: GetAppBySlugs :one
-SELECT a.id, a.workspace_id, a.slug, a.name, a.created_by, a.port, a.health_check_path, a.memory_mb, a.cpu_millicores, a.next_deployment_number, a.created_at, a.deleted_at, a.desired_state, a.desired_state_at, a.current_deployment_id, a.startup_timeout_seconds, a.read_only_rootfs, a.access_mode, a.sleep_after_seconds, a.sleeping_since, a.sleep_reason, a.last_request_at, a.wake_requested_at FROM apps a JOIN workspaces w ON w.id = a.workspace_id
+SELECT a.id, a.workspace_id, a.slug, a.name, a.created_by, a.port, a.health_check_path, a.memory_mb, a.cpu_millicores, a.next_deployment_number, a.created_at, a.deleted_at, a.desired_state, a.desired_state_at, a.current_deployment_id, a.startup_timeout_seconds, a.read_only_rootfs, a.access_mode, a.sleep_after_seconds, a.sleeping_since, a.sleep_reason, a.last_request_at, a.wake_requested_at, a.run_as_root_allowed FROM apps a JOIN workspaces w ON w.id = a.workspace_id
 WHERE w.slug = $1 AND a.slug = $2 AND a.deleted_at IS NULL
 `
 
@@ -227,6 +227,7 @@ func (q *Queries) GetAppBySlugs(ctx context.Context, arg GetAppBySlugsParams) (A
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }
@@ -533,7 +534,7 @@ func (q *Queries) RevokeVisitorSession(ctx context.Context, tokenHash []byte) er
 }
 
 const setAccessMode = `-- name: SetAccessMode :one
-UPDATE apps SET access_mode = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at
+UPDATE apps SET access_mode = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed
 `
 
 type SetAccessModeParams struct {
@@ -568,6 +569,7 @@ func (q *Queries) SetAccessMode(ctx context.Context, arg SetAccessModeParams) (A
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }

@@ -126,7 +126,9 @@ type createResp struct {
 
 // withBase replaces __BASE__ in dir's Dockerfile with a busybox base image
 // pushed into the app's repository, so builds need no internet access
-// (the build token covers that repository).
+// (the build token covers that repository). Like distroless "nonroot"
+// images, it runs as an unprivileged user, so releases are not refused
+// for running as root.
 func (b *buildEnv) withBase(ws, app, dir string) {
 	b.t.Helper()
 	path := filepath.Join(dir, "Dockerfile")
@@ -144,7 +146,7 @@ func (b *buildEnv) withBase(ws, app, dir string) {
 		b.t.Fatal(err)
 	}
 	repo := wsID + "/" + appID
-	ref := shared.storage.Registry.NetworkAddr + "/" + repo + "@" + pushImage(b.t, repo, "base", layer, map[string]any{"Cmd": []string{"sh"}})
+	ref := shared.storage.Registry.NetworkAddr + "/" + repo + "@" + pushImage(b.t, repo, "base", layer, map[string]any{"Cmd": []string{"sh"}, "User": "65532:65532"})
 	if err = os.WriteFile(path, bytes.ReplaceAll(data, []byte("__BASE__"), []byte(ref)), 0o600); err != nil { //nolint:gosec // G703: the test's own project folder.
 		b.t.Fatal(err)
 	}

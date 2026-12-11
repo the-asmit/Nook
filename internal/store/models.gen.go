@@ -789,6 +789,7 @@ type App struct {
 	SleepReason           string
 	LastRequestAt         *time.Time
 	WakeRequestedAt       *time.Time
+	RunAsRootAllowed      bool
 }
 
 type AppAccessGrant struct {

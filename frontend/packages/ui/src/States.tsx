@@ -125,3 +125,21 @@ export function InlineError({ error }: { error: unknown }) {
     </p>
   );
 }
+
+/**
+ * A warning about the state of things (not an error): a token that never
+ * expires, an app allowed to run as root. Flush sits at the top of a
+ * panel, above its content.
+ */
+export function Notice({ children, flush = false }: { children: ReactNode; flush?: boolean }) {
+  return (
+    <div
+      className={`flex gap-3 bg-warn-surface text-sm text-fg ${
+        flush ? "border-b border-line px-5 py-3" : "rounded-lg border border-line px-4 py-3"
+      }`}
+    >
+      <Icon icon={TriangleAlert} className="mt-0.5 text-warn" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}

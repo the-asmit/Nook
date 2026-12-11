@@ -23,9 +23,9 @@ import {
   TextField,
   Th,
   Tr,
-  TriangleAlert,
   useToast,
   RowActions,
+  Notice,
 } from "@nook/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
@@ -203,13 +203,12 @@ export function Account() {
             flush
           >
             {forever > 0 ? (
-              <div className="flex gap-3 border-b border-line bg-warn-surface px-5 py-3 text-sm text-fg">
-                <Icon icon={TriangleAlert} className="mt-0.5 text-warn" />
+              <Notice flush>
                 <p>
                   {forever === 1 ? "One token never expires" : `${forever} tokens never expire`}. If one leaks
                   it works until someone notices, so replace it with one that expires.
                 </p>
-              </div>
+              </Notice>
             ) : null}
             <Table flush label="API tokens">
               <thead>
