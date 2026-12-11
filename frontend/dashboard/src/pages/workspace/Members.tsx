@@ -19,6 +19,7 @@ import {
   Th,
   Tr,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -203,7 +204,7 @@ export function Members() {
                           <Tooltip id={`${tipId}-remove`} text={lastOwnerReason}>
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant="danger-outline"
                               aria-label={self ? "Leave the workspace" : `Remove ${m.user.email}`}
                               aria-disabled="true"
                               aria-describedby={`${tipId}-remove`}
@@ -213,16 +214,19 @@ export function Members() {
                             </Button>
                           </Tooltip>
                         ) : removable ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={self ? "Leave the workspace" : `Remove ${m.user.email}`}
-                            onClick={() => {
-                              setRemoving(m);
-                            }}
-                          >
-                            {self ? "Leave" : "Remove"}
-                          </Button>
+                          <RowActions
+                            name={m.user.email}
+                            actions={[
+                              {
+                                label: self ? "Leave" : "Remove",
+                                accessibleLabel: self ? "Leave the workspace" : `Remove ${m.user.email}`,
+                                danger: true,
+                                onSelect: () => {
+                                  setRemoving(m);
+                                },
+                              },
+                            ]}
+                          />
                         ) : null}
                       </Td>
                     </Tr>

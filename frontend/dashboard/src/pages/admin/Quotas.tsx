@@ -15,6 +15,7 @@ import {
   Th,
   Tr,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useId, useState } from "react";
@@ -149,7 +150,6 @@ function QuotaRow({ row }: { row: Row }) {
           <div className="flex justify-end gap-2">
             <Button
               size="sm"
-              variant="ghost"
               onClick={() => {
                 setForm(initial());
                 save.reset();
@@ -163,17 +163,19 @@ function QuotaRow({ row }: { row: Row }) {
             </Button>
           </div>
         ) : (
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Edit the quota of ${row.name}`}
-            onClick={() => {
-              setForm(initial());
-              setEditing(true);
-            }}
-          >
-            Edit
-          </Button>
+          <RowActions
+            name={row.name}
+            actions={[
+              {
+                label: "Edit",
+                accessibleLabel: `Edit the quota of ${row.name}`,
+                onSelect: () => {
+                  setForm(initial());
+                  setEditing(true);
+                },
+              },
+            ]}
+          />
         )}
       </Td>
     </Tr>

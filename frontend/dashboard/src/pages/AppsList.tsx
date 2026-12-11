@@ -19,10 +19,12 @@ import {
   Th,
   Tr,
 } from "@nook/ui";
+import { Fragment } from "react";
 import { Link, useParams } from "react-router";
 
 import { SleepHelp } from "../components/help";
 import type { Schemas } from "../api/client";
+import { addressParts } from "../lib/address";
 import { useApps, useWorkspace } from "../lib/queries";
 import { useTitle } from "../lib/session";
 import { useFlag } from "../lib/useFlag";
@@ -70,9 +72,14 @@ function Address({ app }: { app: Schemas["AppListItem"] }) {
         href={app.url}
         target="_blank"
         rel="noreferrer"
-        className="min-w-0 py-1 font-mono text-xs break-all text-secondary transition-colors duration-150 hover:text-fg"
+        className="min-w-0 py-1 font-mono text-xs break-words text-secondary transition-colors duration-150 hover:text-fg"
       >
-        {app.url}
+        {addressParts(app.url).map((part, i) => (
+          <Fragment key={i}>
+            {i > 0 ? <wbr /> : null}
+            {part}
+          </Fragment>
+        ))}
         <span className="sr-only"> (opens in a new tab)</span>
       </a>
       <CopyButton value={app.url} label={`Copy the address of ${app.slug}`} />

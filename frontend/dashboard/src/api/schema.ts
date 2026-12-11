@@ -1477,8 +1477,12 @@ export interface components {
       last_login_at: string | null;
     };
     ServerInfo: {
-      /** @description The control plane's release version. */
+      /** @description The control plane's version (`git describe` output). */
       version: string;
+      /** @description The git commit it was built from, or `unknown`. */
+      commit: string;
+      /** @description True when `version` is a release tag (v1.2.3, v1.2.3-rc.1), false for development builds. */
+      release: boolean;
     };
     Me: {
       user: components["schemas"]["User"];

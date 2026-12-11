@@ -232,13 +232,19 @@ func (h *V1) me(c *gin.Context) {
 
 // ServerInfo is what the dashboard shows about the installation.
 type ServerInfo struct {
-	// Version is the control plane's release version.
+	// Version is the control plane's version (`git describe` output).
 	Version string `json:"version"`
+	// Commit is the git commit it was built from, or "unknown".
+	Commit string `json:"commit"`
+	// Release reports whether Version is a release tag rather than a
+	// development build.
+	Release bool `json:"release"`
 }
 
 // server describes the installation to signed-in users.
 func (h *V1) server(c *gin.Context) {
-	c.JSON(http.StatusOK, ServerInfo{Version: version.Get().Version})
+	info := version.Get()
+	c.JSON(http.StatusOK, ServerInfo{Version: info.Version, Commit: info.Commit, Release: info.IsRelease()})
 }
 
 func (h *V1) logout(c *gin.Context) {

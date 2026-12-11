@@ -25,6 +25,7 @@ import {
   Tr,
   TriangleAlert,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
@@ -239,16 +240,18 @@ export function Account() {
                       <RelativeTime at={t.last_used_at} />
                     </Td>
                     <Td className="text-right">
-                      <Button
-                        aria-label={`Revoke ${t.name}`}
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setRevoking(t);
-                        }}
-                      >
-                        Revoke
-                      </Button>
+                      <RowActions
+                        name={t.name}
+                        actions={[
+                          {
+                            label: "Revoke",
+                            danger: true,
+                            onSelect: () => {
+                              setRevoking(t);
+                            },
+                          },
+                        ]}
+                      />
                     </Td>
                   </Tr>
                 ))}

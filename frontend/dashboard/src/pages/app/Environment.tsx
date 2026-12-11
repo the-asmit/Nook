@@ -21,6 +21,7 @@ import {
   Th,
   Tr,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
@@ -247,7 +248,7 @@ export function Environment() {
                     <Td>
                       <code className="text-xs font-medium">{v.key}</code>
                     </Td>
-                    <Td className="max-w-md">
+                    <Td className="max-w-xs 2xl:max-w-md">
                       {v.secret ? (
                         <span className="inline-flex items-center gap-2">
                           <span className="font-mono text-xs text-muted" aria-label="Hidden value">
@@ -267,30 +268,28 @@ export function Environment() {
                       </time>
                     </Td>
                     <Td className="text-right whitespace-nowrap">
-                      <Button
-                        aria-label={`Edit ${v.key}`}
-                        size="sm"
-                        variant="ghost"
-                        disabled={locked}
-                        title={locked ? secrets.reason : undefined}
-                        onClick={() => {
-                          setEditing({ mode: "edit", variable: v });
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        aria-label={`Remove ${v.key}`}
-                        size="sm"
-                        variant="ghost"
-                        disabled={locked}
-                        title={locked ? secrets.reason : undefined}
-                        onClick={() => {
-                          setRemoving(v);
-                        }}
-                      >
-                        Remove
-                      </Button>
+                      <RowActions
+                        name={v.key}
+                        actions={[
+                          {
+                            label: "Edit",
+                            disabled: locked,
+                            disabledReason: secrets.reason,
+                            onSelect: () => {
+                              setEditing({ mode: "edit", variable: v });
+                            },
+                          },
+                          {
+                            label: "Remove",
+                            danger: true,
+                            disabled: locked,
+                            disabledReason: secrets.reason,
+                            onSelect: () => {
+                              setRemoving(v);
+                            },
+                          },
+                        ]}
+                      />
                     </Td>
                   </Tr>
                 );

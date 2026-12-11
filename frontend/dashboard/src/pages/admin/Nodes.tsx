@@ -1,7 +1,6 @@
 import {
   Table,
   Presence,
-  Button,
   buttonClass,
   bytes,
   ConfirmDialog,
@@ -21,6 +20,7 @@ import {
   Th,
   Tr,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -171,50 +171,39 @@ export function Nodes() {
                     <RelativeTime at={n.last_heartbeat_at} />
                   </Td>
                   <Td className="text-right whitespace-nowrap">
-                    <Button
-                      aria-label={`Labels of ${n.name}`}
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setLabeling(n);
-                      }}
-                    >
-                      Labels
-                    </Button>
-                    {n.draining ? (
-                      <Button
-                        aria-label={`Undrain ${n.name}`}
-                        size="sm"
-                        variant="ghost"
-                        loading={undrain.isPending && undrain.variables === n.name}
-                        onClick={() => {
-                          undrain.mutate(n.name);
-                        }}
-                      >
-                        Undrain
-                      </Button>
-                    ) : (
-                      <Button
-                        aria-label={`Drain ${n.name}`}
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setDraining(n);
-                        }}
-                      >
-                        Drain
-                      </Button>
-                    )}
-                    <Button
-                      aria-label={`Remove ${n.name}`}
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setRemoving(n);
-                      }}
-                    >
-                      Remove
-                    </Button>
+                    <RowActions
+                      name={n.name}
+                      actions={[
+                        {
+                          label: "Labels",
+                          accessibleLabel: `Labels of ${n.name}`,
+                          onSelect: () => {
+                            setLabeling(n);
+                          },
+                        },
+                        n.draining
+                          ? {
+                              label: "Undrain",
+                              loading: undrain.isPending && undrain.variables === n.name,
+                              onSelect: () => {
+                                undrain.mutate(n.name);
+                              },
+                            }
+                          : {
+                              label: "Drain",
+                              onSelect: () => {
+                                setDraining(n);
+                              },
+                            },
+                        {
+                          label: "Remove",
+                          danger: true,
+                          onSelect: () => {
+                            setRemoving(n);
+                          },
+                        },
+                      ]}
+                    />
                   </Td>
                 </Tr>
               );

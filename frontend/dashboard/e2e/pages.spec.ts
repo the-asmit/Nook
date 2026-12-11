@@ -144,6 +144,47 @@ test("the account menu switches the theme, and sign out is a button beside it", 
   await expect(page.getByRole("link", { name: /Documentation/ })).toHaveCount(0);
 });
 
+test("the version is in the account menu, not in the sidebar", async ({ page }) => {
+  await page.goto(`/w/${workspace}`);
+  await expect(page.getByRole("navigation").getByText(/^Nook /)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Account/ }).click();
+  // The suite's server is built from the working tree, so it is a dev build.
+  await expect(page.getByRole("menu", { name: "Account" }).getByText(/^dev \([0-9a-f]{7}\)$/)).toBeVisible();
+});
+
+test("row actions: more than two go into one menu, and dialogs start on their first field", async ({
+  page,
+}) => {
+  await page.goto("/admin/nodes");
+  const table = page.getByRole("table", { name: "Nodes" });
+  const more = table.getByRole("button", { name: /^Actions for / }).first();
+  await expect(more).toBeVisible();
+  await expect(table.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  expect(await more.evaluate((el) => getComputedStyle(el).cursor)).toBe("pointer");
+  await more.click();
+  const menu = page.getByRole("menu", { name: /^Actions for / });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Labels", /^(Drain|Undrain)$/, "Remove"]);
+  // The menu is on the top layer: inside the window and not cut off by the table.
+  const box = await menu.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 1440 && box.height > 80).toBe(true);
+  await settle(page);
+  await checkAccessibility(page);
+  await screenshot(page, "row-actions-menu");
+  await menu.getByRole("menuitem", { name: "Labels" }).click();
+  const dialog = page.getByRole("dialog", { name: /^Labels of / });
+  await expect(dialog.getByRole("textbox").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("the app page explains how stopping differs from sleeping", async ({ page }) => {
+  await page.goto(`/w/${workspace}/apps/${app}`);
+  await page.getByRole("button", { name: "About stopping and sleeping" }).click();
+  await expect(page.getByRole("note", { name: "About stopping and sleeping" })).toContainText(
+    "Sleeping is automatic",
+  );
+});
+
 test("inline help explains a concept in place", async ({ page }) => {
   await page.goto(`/w/${workspace}/apps/${app}/access`);
   await page.getByRole("button", { name: "About access modes" }).click();

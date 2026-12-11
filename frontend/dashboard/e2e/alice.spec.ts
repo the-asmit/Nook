@@ -41,7 +41,7 @@ test("the overview shows the live instance", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`${appURL}$`));
   await expect(page.getByRole("heading", { name: new RegExp(app) })).toBeVisible();
   await expect(page.getByText("Healthy", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Stop" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
   await checkAccessibility(page);
   await screenshot(page, "app-overview");
 });
@@ -213,6 +213,8 @@ test("account: create an API token, shown once, and revoke it", async ({ page })
   const name = `pw-token-${Date.now()}`;
   await page.getByRole("button", { name: "Create API token" }).click();
   const create = page.getByRole("dialog", { name: "Create an API token" });
+  // Dialogs start on their first field, not on the close button.
+  await expect(create.getByLabel("Name")).toBeFocused();
   await create.getByLabel("Name").fill(name);
   await create.getByLabel("Expires").selectOption({ label: "In 30 days" });
   await create.getByRole("button", { name: "Create token" }).click();
@@ -224,7 +226,19 @@ test("account: create an API token, shown once, and revoke it", async ({ page })
   await expect(row.getByText(/Expires in/)).toBeVisible();
   await expect(page.getByText(/nook_pat_[a-z2-7]{52}/)).toHaveCount(0);
   await checkAccessibility(page);
-  await row.getByRole("button", { name: `Revoke ${name}` }).click();
+  // Row actions are small outlined buttons; destructive ones in the danger style.
+  const revoke = row.getByRole("button", { name: `Revoke ${name}` });
+  const looks = await revoke.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.className = "text-bad";
+    document.body.append(probe);
+    const bad = getComputedStyle(probe).color;
+    probe.remove();
+    const s = getComputedStyle(el);
+    return { cursor: s.cursor, border: s.borderTopWidth, danger: s.color === bad };
+  });
+  expect(looks).toEqual({ cursor: "pointer", border: "1px", danger: true });
+  await revoke.click();
   await page
     .getByRole("dialog", { name: `Revoke ${name}?` })
     .getByRole("button", { name: "Revoke token" })
