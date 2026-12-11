@@ -12,6 +12,18 @@ import (
 	"uuid"
 )
 
+const countActiveAPITokens = `-- name: CountActiveAPITokens :one
+SELECT count(*) FROM api_tokens
+WHERE user_id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())
+`
+
+func (q *Queries) CountActiveAPITokens(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveAPITokens, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAPIToken = `-- name: CreateAPIToken :one
 INSERT INTO api_tokens (user_id, name, token_hash, prefix, expires_at)
 VALUES ($1, $2, $3, $4, $5)

@@ -18,7 +18,12 @@ info:
     `code` is stable and machine-readable; `message` is for humans.
 
     **Tenant isolation.** A workspace you are not a member of is reported as
-    `404 not_found`, exactly like one that does not exist.
+    `404 not_found`, exactly like one that does not exist, for every route
+    under it and before the request body is looked at.
+
+    **Rate limits.** Each user may make NOOK_API_WRITES_PER_MINUTE
+    (default 600) state-changing requests (anything but GET and HEAD) per
+    minute; more answer `429 rate_limited` with `Retry-After` in seconds.
 
     **Pagination.** List endpoints return `{"items": [...], "next_cursor": ...}`.
     Pass `next_cursor` back as `?cursor=` to get the next page; it is `null`
@@ -249,6 +254,9 @@ paths:
       tags: [workspaces]
       operationId: createWorkspace
       summary: Create a workspace (you become its owner)
+      description: |
+        Answers 409 `too_many_workspaces` when you already own as many team
+        workspaces as NOOK_QUOTA_MAX_OWNED_WORKSPACES allows.
       requestBody:
         required: true
         content:
@@ -421,7 +429,8 @@ paths:
       summary: Invite an email address (admins and owners; owner role needs an owner)
       description: |
         Nook sends no email: the person is admitted to the workspace the next
-        time they sign in with this address.
+        time they sign in with this address. A workspace holds at most 200
+        open invitations (409 `too_many_invitations`).
       requestBody:
         required: true
         content:
@@ -515,6 +524,11 @@ paths:
         "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`too_many_tokens`: you already hold 100 active tokens."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /api/v1/tokens/{token_id}:
     parameters:
@@ -1728,6 +1742,41 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
+  /api/v1/admin/workspaces/{slug}/apps/{app}/run-as-root:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+      - $ref: "#/components/parameters/AppSlug"
+    put:
+      tags: [admin]
+      operationId: setRunAsRoot
+      summary: Let an app's image run as root, or stop letting it (instance administrators)
+      description: |
+        Releases of images whose default user is root (no USER, root or UID
+        0) fail unless this is allowed for the app. Audited as
+        `app.allow_root`; the app shows `run_as_root_allowed`. Takes effect
+        at the app's next release.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [allowed]
+              properties:
+                allowed: { type: boolean }
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/App" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+
   /api/v1/registry/gc-window/open:
     post:
       tags: [registry]
@@ -2129,9 +2178,13 @@ components:
         last_login_at: { type: [string, "null"], format: date-time }
     ServerInfo:
       type: object
-      required: [version]
+      required: [version, commit, release]
       properties:
-        version: { type: string, description: "The control plane's release version." }
+        version: { type: string, description: "The control plane's version (`git describe` output)." }
+        commit: { type: string, description: "The git commit it was built from, or `unknown`." }
+        release:
+          type: boolean
+          description: True when `version` is a release tag (v1.2.3, v1.2.3-rc.1), false for development builds.
     Me:
       type: object
       required: [user, auth_method]
@@ -2356,7 +2409,7 @@ components:
         data: { type: string, contentEncoding: base64, maxLength: 87384 }
     App:
       type: object
-      required: [id, slug, name, port, health_check_path, memory_mb, cpu_millicores, deployments, created_at]
+      required: [id, slug, name, port, health_check_path, memory_mb, cpu_millicores, deployments, run_as_root_allowed, created_at]
       properties:
         id: { type: string, format: uuid }
         slug: { $ref: "#/components/schemas/AppSlug" }
@@ -2372,6 +2425,9 @@ components:
         access_mode: { type: string, enum: [workspace, restricted, public] }
         sleep_after: { type: string, description: 'Idle time before the app sleeps ("15m"), or "never".' }
         deployments: { type: integer, description: Number of deployments so far. }
+        run_as_root_allowed:
+          type: boolean
+          description: An instance admin let this app's image run as root; other apps' root images are refused at release.
         created_at: { type: string, format: date-time }
     AppListItem:
       allOf:

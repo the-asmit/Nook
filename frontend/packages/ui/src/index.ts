@@ -14,6 +14,7 @@ export * from "./Menu";
 export * from "./Modal";
 export * from "./Popover";
 export * from "./Presence";
+export * from "./RowActions";
 export * from "./SecretReveal";
 export * from "./States";
 export * from "./Status";

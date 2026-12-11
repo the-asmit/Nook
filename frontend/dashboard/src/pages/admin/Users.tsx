@@ -1,7 +1,6 @@
 import {
   Table,
   Presence,
-  Button,
   ConfirmDialog,
   ErrorState,
   LoadMore,
@@ -15,6 +14,7 @@ import {
   Th,
   Tr,
   useToast,
+  RowActions,
 } from "@nook/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -107,16 +107,18 @@ export function Users() {
                   {u.id === me.user.id ? (
                     <span className="text-sm text-muted">You</span>
                   ) : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`${u.disabled_at ? "Enable" : "Disable"} ${u.email}`}
-                      onClick={() => {
-                        setChanging(u);
-                      }}
-                    >
-                      {u.disabled_at ? "Enable" : "Disable"}
-                    </Button>
+                    <RowActions
+                      name={u.email}
+                      actions={[
+                        {
+                          label: u.disabled_at ? "Enable" : "Disable",
+                          danger: !u.disabled_at,
+                          onSelect: () => {
+                            setChanging(u);
+                          },
+                        },
+                      ]}
+                    />
                   )}
                 </Td>
               </Tr>

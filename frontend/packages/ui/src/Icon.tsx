@@ -26,6 +26,7 @@ export {
   ChevronsUpDown,
   Copy,
   Database,
+  Ellipsis,
   Gauge,
   HardDrive,
   LayoutGrid,

@@ -43,6 +43,11 @@ type Quotas interface {
 	MemoryQuotaMB(ctx context.Context, q *store.Queries, workspaceID uuid.UUID) (int64, error)
 }
 
+// Images reads an image's default user from the registry (registry.Client).
+type Images interface {
+	ImageUser(ctx context.Context, repo, digest string) (string, error)
+}
+
 // Deps are the controller's collaborators.
 type Deps struct {
 	Store     *store.Store
@@ -51,8 +56,10 @@ type Deps struct {
 	Issuer    *registry.Issuer
 	// RegistryAddr is the registry host:port nodes pull from.
 	RegistryAddr string
-	Notes        Notes
-	Quotas       Quotas
+	// Images tells whether a release's image runs as root.
+	Images Images
+	Notes  Notes
+	Quotas Quotas
 	// Wake asks a deployment's owner to look at it again.
 	Wake func(ctx context.Context, deploymentID uuid.UUID)
 	// Routes announces that an app's route (where it is served) changed.
@@ -123,6 +130,12 @@ func (c *Controller) stepBuilt(ctx context.Context, dep *store.Deployment, app *
 		c.Notes.Note(ctx, dep.ID, "", "the app is stopped; this deployment is released when it is started (nook apps start)")
 		c.Notes.End(ctx, dep.ID, store.DeploymentStatusBuilt)
 		return true, nil
+	}
+	if !app.RunAsRootAllowed {
+		refused, err := c.refuseRoot(ctx, dep, app)
+		if refused || err != nil {
+			return refused, err
+		}
 	}
 	var started store.Deployment
 	err := c.Store.InTx(ctx, func(q *store.Queries) error {

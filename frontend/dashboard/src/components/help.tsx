@@ -14,6 +14,17 @@ export function SleepHelp() {
   );
 }
 
+/** How stopping an app differs from it sleeping on its own. */
+export function StopHelp() {
+  return (
+    <Help topic="stopping and sleeping">
+      Stop turns the app off until someone presses Start: visitors see an error page, and visiting does not
+      start it. Sleeping is automatic: an app nobody has visited for a while stops to free memory, and the
+      next visit starts it again. Both keep its deployments and settings.
+    </Help>
+  );
+}
+
 /** Who gets in under each access mode. */
 export function AccessHelp() {
   return (

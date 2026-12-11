@@ -17,6 +17,7 @@ import { client, unwrap } from "../../api/client";
 import { keys } from "../../lib/queries";
 import { can } from "../../lib/roles";
 import { useAppContext } from "./AppLayout";
+import { RunAsRootPanel } from "./RunAsRoot";
 
 /** Resources, health check and sleep; deleting the app. */
 export function AppSettings() {
@@ -144,6 +145,8 @@ export function AppSettings() {
           </div>
         </form>
       </Panel>
+
+      <RunAsRootPanel ws={ws} app={app} />
 
       <Panel
         tone="danger"

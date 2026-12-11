@@ -250,6 +250,18 @@ LEFT JOIN app_instances inst ON inst.id = (
 )
 LEFT JOIN deployments latest ON latest.app_id = a.id AND latest.number = a.next_deployment_number - 1
 LEFT JOIN users creator ON creator.id = latest.created_by
-WHERE a.workspace_id = @workspace_id AND a.deleted_at IS NULL AND a.slug > @after_slug
-ORDER BY a.slug
+WHERE a.workspace_id = @workspace_id AND a.deleted_at IS NULL
+  AND a.slug COLLATE natural_order > @after_slug
+ORDER BY a.slug COLLATE natural_order
 LIMIT @row_limit;
+
+-- name: SetRunAsRootAllowed :one
+UPDATE apps SET run_as_root_allowed = @allowed
+WHERE id = @id AND deleted_at IS NULL
+RETURNING *;
+
+-- name: FailBuilt :one
+-- A built deployment that may not be released (its image runs as root).
+UPDATE deployments SET status = 'failed', failed_at = now(), failure_reason = @reason
+WHERE id = @id AND status = 'built'
+RETURNING *;

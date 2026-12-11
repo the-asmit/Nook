@@ -21,7 +21,9 @@ export function PageHeader({
 }) {
   return (
     <header className="mb-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-      <div className="min-w-0 flex-1">
+      {/* At least 18rem before the actions wrap below, so on a phone the
+          description keeps the full width instead of a narrow column. */}
+      <div className="min-w-0 flex-[1_1_18rem]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-xl font-medium text-fg">{title}</h1>
           {meta}

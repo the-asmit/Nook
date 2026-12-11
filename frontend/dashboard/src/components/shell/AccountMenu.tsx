@@ -2,6 +2,7 @@ import { Icon, LogOut, Menu, Monitor, Moon, Sun } from "@nook/ui";
 
 import { usePreference } from "../../lib/preferences";
 import { signOut, useSession } from "../../lib/session";
+import { useServerInfo, versionLabel } from "../../lib/version";
 
 /** Two letters for the avatar fallback: "Alice Smith" becomes "AS". */
 export function initials(name: string, email: string): string {
@@ -9,9 +10,13 @@ export function initials(name: string, email: string): string {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-/** The signed-in user: profile and theme, with signing out beside it. */
+/**
+ * The signed-in user: profile, theme and the installation's version, with
+ * signing out beside it.
+ */
 export function AccountMenu({ collapsed }: { collapsed: boolean }) {
   const me = useSession();
+  const server = useServerInfo();
   const [theme, setTheme] = usePreference("theme");
   const avatar = me.user.avatar_url.startsWith("https://") ? me.user.avatar_url : "";
   return (
@@ -42,6 +47,15 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
                 setTheme(value === "light" || value === "dark" ? value : "system");
               },
             },
+            ...(server.data
+              ? [
+                  { kind: "separator" as const },
+                  {
+                    kind: "heading" as const,
+                    label: versionLabel(server.data),
+                  },
+                ]
+              : []),
           ]}
           button={
             <>

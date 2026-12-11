@@ -158,7 +158,11 @@ export interface paths {
     /** Workspaces you belong to, ordered by slug */
     get: operations["listWorkspaces"];
     put?: never;
-    /** Create a workspace (you become its owner) */
+    /**
+     * Create a workspace (you become its owner)
+     * @description Answers 409 `too_many_workspaces` when you already own as many team
+     *     workspaces as NOOK_QUOTA_MAX_OWNED_WORKSPACES allows.
+     */
     post: operations["createWorkspace"];
     delete?: never;
     options?: never;
@@ -251,7 +255,8 @@ export interface paths {
     /**
      * Invite an email address (admins and owners; owner role needs an owner)
      * @description Nook sends no email: the person is admitted to the workspace the next
-     *     time they sign in with this address.
+     *     time they sign in with this address. A workspace holds at most 200
+     *     open invitations (409 `too_many_invitations`).
      */
     post: operations["createInvitation"];
     delete?: never;
@@ -1240,6 +1245,32 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/workspaces/{slug}/apps/{app}/run-as-root": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        slug: components["parameters"]["Slug"];
+        app: components["parameters"]["AppSlug"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Let an app's image run as root, or stop letting it (instance administrators)
+     * @description Releases of images whose default user is root (no USER, root or UID
+     *     0) fail unless this is allowed for the app. Audited as
+     *     `app.allow_root`; the app shows `run_as_root_allowed`. Takes effect
+     *     at the app's next release.
+     */
+    put: operations["setRunAsRoot"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/registry/gc-window/open": {
     parameters: {
       query?: never;
@@ -1472,8 +1503,12 @@ export interface components {
       last_login_at: string | null;
     };
     ServerInfo: {
-      /** @description The control plane's release version. */
+      /** @description The control plane's version (`git describe` output). */
       version: string;
+      /** @description The git commit it was built from, or `unknown`. */
+      commit: string;
+      /** @description True when `version` is a release tag (v1.2.3, v1.2.3-rc.1), false for development builds. */
+      release: boolean;
     };
     Me: {
       user: components["schemas"]["User"];
@@ -1724,6 +1759,8 @@ export interface components {
       sleep_after?: string;
       /** @description Number of deployments so far. */
       deployments: number;
+      /** @description An instance admin let this app's image run as root; other apps' root images are refused at release. */
+      run_as_root_allowed: boolean;
       /** Format: date-time */
       created_at: string;
     };
@@ -2767,6 +2804,15 @@ export interface operations {
       400: components["responses"]["Invalid"];
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
+      /** @description `too_many_tokens`: you already hold 100 active tokens. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
     };
   };
   revokeToken: {
@@ -4223,6 +4269,40 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Quota"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      415: components["responses"]["UnsupportedMediaType"];
+    };
+  };
+  setRunAsRoot: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        slug: components["parameters"]["Slug"];
+        app: components["parameters"]["AppSlug"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          allowed: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description The app. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["App"];
         };
       };
       400: components["responses"]["Invalid"];

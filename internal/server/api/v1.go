@@ -49,6 +49,9 @@ type V1Deps struct {
 	Workspaces *workspace.Service
 	Devices    *device.Service
 	Limiter    *ratelimit.Limiter
+	// WritesPerMinute limits each user's state-changing API requests
+	// (anything but GET and HEAD), across all control-plane instances.
+	WritesPerMinute int
 	// VerificationURL is where people approve device codes (public URL + /device).
 	VerificationURL string
 	Admin           *identity.Admin
@@ -92,28 +95,32 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 	v1.POST("/auth/device", h.deviceStart)
 	v1.POST("/auth/device/token", h.deviceToken)
 
-	authed := v1.Group("", h.Auth.RequireAPI())
+	authed := v1.Group("", h.Auth.RequireAPI(), h.limitWrites)
 	authed.GET("/me", h.me)
 	authed.GET("/server", h.server)
 	authed.POST("/auth/logout", h.logout)
 
 	authed.GET("/workspaces", h.listWorkspaces)
 	authed.POST("/workspaces", h.createWorkspace)
-	authed.GET("/workspaces/:slug", h.getWorkspace)
-	authed.PATCH("/workspaces/:slug", h.updateWorkspace)
-	authed.DELETE("/workspaces/:slug", h.deleteWorkspace)
+	// Everything under a workspace answers 404 to non-members before a
+	// handler looks at the request, so no answer depends on the workspace
+	// existing (see requireMember).
+	ws := authed.Group("/workspaces/:slug", h.requireMember)
+	ws.GET("", h.getWorkspace)
+	ws.PATCH("", h.updateWorkspace)
+	ws.DELETE("", h.deleteWorkspace)
 
-	authed.GET("/workspaces/:slug/members", h.listMembers)
-	authed.PATCH("/workspaces/:slug/members/:user_id", h.updateMember)
-	authed.DELETE("/workspaces/:slug/members/:user_id", h.removeMember)
+	ws.GET("/members", h.listMembers)
+	ws.PATCH("/members/:user_id", h.updateMember)
+	ws.DELETE("/members/:user_id", h.removeMember)
 
-	authed.GET("/workspaces/:slug/invitations", h.listInvitations)
-	authed.POST("/workspaces/:slug/invitations", h.createInvitation)
-	authed.DELETE("/workspaces/:slug/invitations/:invitation_id", h.revokeInvitation)
+	ws.GET("/invitations", h.listInvitations)
+	ws.POST("/invitations", h.createInvitation)
+	ws.DELETE("/invitations/:invitation_id", h.revokeInvitation)
 
-	authed.GET("/workspaces/:slug/databases", h.listWorkspaceDatabases)
+	ws.GET("/databases", h.listWorkspaceDatabases)
 
-	appRoutes := authed.Group("/workspaces/:slug/apps")
+	appRoutes := ws.Group("/apps")
 	appRoutes.GET("", h.listApps)
 	appRoutes.POST("", h.createApp)
 	appRoutes.GET("/:app", h.getApp)
@@ -172,6 +179,7 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 	admin.GET("/admin/workspaces", h.listWorkspaceUsage)
 	admin.GET("/admin/workspaces/:slug/quota", h.getQuota)
 	admin.PUT("/admin/workspaces/:slug/quota", h.setQuota)
+	admin.PUT("/admin/workspaces/:slug/apps/:app/run-as-root", h.setRunAsRoot)
 
 	admin.GET("/join-tokens", h.listJoinTokens)
 	admin.POST("/join-tokens", h.createJoinToken)
@@ -201,7 +209,26 @@ func actor(c *gin.Context) workspace.Actor {
 // allow applies a per-IP rate limit and writes the 429 itself when the
 // limit is exceeded.
 func (h *V1) allow(c *gin.Context, rule ratelimit.Rule) bool {
-	key := c.ClientIP()
+	return h.allowKey(c, rule, c.ClientIP())
+}
+
+// limitWrites applies the per-user limit on state-changing requests of
+// signed-in users (after authentication, so the key is the user).
+func (h *V1) limitWrites(c *gin.Context) {
+	if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
+		c.Next()
+		return
+	}
+	rule := ratelimit.Rule{Name: "api_writes", Limit: h.WritesPerMinute, Window: time.Minute}
+	if !h.allowKey(c, rule, principal(c).User.ID.String()) {
+		return
+	}
+	c.Next()
+}
+
+// allowKey applies rule to key and writes the 429, with Retry-After, itself
+// when the limit is exceeded.
+func (h *V1) allowKey(c *gin.Context, rule ratelimit.Rule, key string) bool {
 	res, err := h.Limiter.Allow(c.Request.Context(), rule, key)
 	if err != nil {
 		writeError(c, h.Logger, err)
@@ -232,13 +259,19 @@ func (h *V1) me(c *gin.Context) {
 
 // ServerInfo is what the dashboard shows about the installation.
 type ServerInfo struct {
-	// Version is the control plane's release version.
+	// Version is the control plane's version (`git describe` output).
 	Version string `json:"version"`
+	// Commit is the git commit it was built from, or "unknown".
+	Commit string `json:"commit"`
+	// Release reports whether Version is a release tag rather than a
+	// development build.
+	Release bool `json:"release"`
 }
 
 // server describes the installation to signed-in users.
 func (h *V1) server(c *gin.Context) {
-	c.JSON(http.StatusOK, ServerInfo{Version: version.Get().Version})
+	info := version.Get()
+	c.JSON(http.StatusOK, ServerInfo{Version: info.Version, Commit: info.Commit, Release: info.IsRelease()})
 }
 
 func (h *V1) logout(c *gin.Context) {

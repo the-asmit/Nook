@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { ConfirmDialog } from "./Dialog";
+import { ConfirmDialog, Dialog } from "./Dialog";
 
 describe("ConfirmDialog", () => {
   it("starts on Cancel, so Enter does not confirm by accident", () => {
@@ -66,5 +66,35 @@ describe("ConfirmDialog", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     screen.getByRole("dialog").dispatchEvent(new Event("cancel", { cancelable: true }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Dialog", () => {
+  it("starts on its first field, not on the close button", () => {
+    render(
+      <Dialog title="Labels of node-1" onClose={vi.fn()} footer={<button type="button">Save</button>}>
+        <label>
+          Key <input />
+        </label>
+        <label>
+          Value <input />
+        </label>
+      </Dialog>,
+    );
+    expect(screen.getByLabelText("Key")).toHaveFocus();
+  });
+
+  it("starts on its first action when it has no fields", () => {
+    render(
+      <Dialog title="Join command" onClose={vi.fn()} footer={<button type="button">Done</button>}>
+        <p>Run this on the machine.</p>
+      </Dialog>,
+    );
+    expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
+  });
+
+  it("starts on the dialog itself when there is nothing else", () => {
+    render(<Dialog title="About" onClose={vi.fn()} />);
+    expect(screen.getByRole("dialog", { name: "About" })).toHaveFocus();
   });
 });

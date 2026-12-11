@@ -8,7 +8,7 @@ test.use({ storageState: stateOf("alice") });
  * images committed next to this file (update them with
  * `make test-e2e-ui ARGS=--update-snapshots` after a deliberate change).
  * Whatever changes from run to run (times, addresses, generated names,
- * counts and the version) is masked, so the comparison sees the design,
+ * and counts) is masked, so the comparison sees the design,
  * not the data.
  */
 const pages = [
@@ -34,7 +34,6 @@ for (const p of pages) {
           page.locator("main .font-mono"),
           page.locator("main a[target=_blank]"),
           page.locator("main [role=group] .tabular-nums"),
-          page.getByTitle(/^Nook /),
         ],
       });
     });

@@ -144,6 +144,47 @@ test("the account menu switches the theme, and sign out is a button beside it", 
   await expect(page.getByRole("link", { name: /Documentation/ })).toHaveCount(0);
 });
 
+test("the version is in the account menu, not in the sidebar", async ({ page }) => {
+  await page.goto(`/w/${workspace}`);
+  await expect(page.getByRole("navigation").getByText(/^Nook /)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Account/ }).click();
+  // The suite's server is built from the working tree, so it is a dev build.
+  await expect(page.getByRole("menu", { name: "Account" }).getByText(/^dev \([0-9a-f]{7}\)$/)).toBeVisible();
+});
+
+test("row actions: more than two go into one menu, and dialogs start on their first field", async ({
+  page,
+}) => {
+  await page.goto("/admin/nodes");
+  const table = page.getByRole("table", { name: "Nodes" });
+  const more = table.getByRole("button", { name: /^Actions for / }).first();
+  await expect(more).toBeVisible();
+  await expect(table.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  expect(await more.evaluate((el) => getComputedStyle(el).cursor)).toBe("pointer");
+  await more.click();
+  const menu = page.getByRole("menu", { name: /^Actions for / });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Labels", /^(Drain|Undrain)$/, "Remove"]);
+  // The menu is on the top layer: inside the window and not cut off by the table.
+  const box = await menu.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 1440 && box.height > 80).toBe(true);
+  await settle(page);
+  await checkAccessibility(page);
+  await screenshot(page, "row-actions-menu");
+  await menu.getByRole("menuitem", { name: "Labels" }).click();
+  const dialog = page.getByRole("dialog", { name: /^Labels of / });
+  await expect(dialog.getByRole("textbox").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("the app page explains how stopping differs from sleeping", async ({ page }) => {
+  await page.goto(`/w/${workspace}/apps/${app}`);
+  await page.getByRole("button", { name: "About stopping and sleeping" }).click();
+  await expect(page.getByRole("note", { name: "About stopping and sleeping" })).toContainText(
+    "Sleeping is automatic",
+  );
+});
+
 test("inline help explains a concept in place", async ({ page }) => {
   await page.goto(`/w/${workspace}/apps/${app}/access`);
   await page.getByRole("button", { name: "About access modes" }).click();
@@ -297,4 +338,49 @@ test("the header does not shift between pages that scroll and pages that do not"
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter)).toBe(
     "stable",
   );
+});
+
+test("on a phone, a dialog opened from the navigation drawer closes the drawer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/w/${workspace}`);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: /^Workspace/ }).click();
+  await page.getByRole("menuitem", { name: "Create a workspace" }).click();
+  const create = page.getByRole("dialog", { name: "Create a workspace" });
+  await expect(create).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  await expect(create.getByLabel("Name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(create).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
+});
+
+test("the run-as-root setting is shown in the app's settings, off by default", async ({ page }) => {
+  await page.goto(`/w/${workspace}/apps/${app}/settings`);
+  await expect(page.getByRole("heading", { name: "Run as root" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Allow root" })).toBeEnabled();
+  await expect(page.getByText(/This app may run as root/)).toHaveCount(0);
+});
+
+test.describe("failing requests", () => {
+  test.use({ allowedConsoleErrors: [/status of 500/] });
+
+  test("a failing request says it is still trying before it shows the error", async ({ page }) => {
+    await page.route(`**/api/v1/workspaces/${workspace}/apps/${app}/env**`, (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "internal", message: "internal error", request_id: "E2E500" },
+        }),
+      }),
+    );
+    await page.goto(`/w/${workspace}/apps/${app}/environment`);
+    const note = page.getByRole("status").getByText(/^Still trying\.\.\./);
+    await expect(note).toBeVisible();
+    await expect(page.getByText("E2E500")).toBeVisible();
+    await expect(note).toHaveCount(0);
+  });
 });
