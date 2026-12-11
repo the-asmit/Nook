@@ -8,9 +8,11 @@ import { expect, type Page, test as base } from "@playwright/test";
  * Every test fails on a console error, which is also how Chrome reports a
  * Content-Security-Policy violation (an inline script or style, say).
  */
-export const test = base.extend<{ consoleErrors: string[] }>({
+export const test = base.extend<{ consoleErrors: string[]; allowedConsoleErrors: RegExp[] }>({
+  /** Console errors a test expects, such as Chrome's line for a page that loads as a 404. */
+  allowedConsoleErrors: [[], { option: true }],
   consoleErrors: [
-    async ({ page }, use) => {
+    async ({ page, allowedConsoleErrors }, use) => {
       const errors: string[] = [];
       page.on("console", (m) => {
         if (m.type() !== "error") return;
@@ -18,7 +20,8 @@ export const test = base.extend<{ consoleErrors: string[] }>({
         // the page explains), and Chrome aborts requests when Docker adds
         // a network to the machine (the client retries).
         const noDatabase = m.text().includes("404") && m.location().url.endsWith("/database");
-        if (!noDatabase && !m.text().includes("ERR_NETWORK_CHANGED")) errors.push(m.text());
+        const allowed = allowedConsoleErrors.some((re) => re.test(m.text()));
+        if (!noDatabase && !allowed && !m.text().includes("ERR_NETWORK_CHANGED")) errors.push(m.text());
       });
       page.on("pageerror", (e) => errors.push(e.message));
       await use(errors);

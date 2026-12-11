@@ -75,7 +75,7 @@ test("admin overview: nodes, apps and memory at a glance", async ({ page }) => {
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(page.getByText("All 1 node ready")).toBeVisible();
-  await expect(page.getByRole("img", { name: /reserved and .* released by sleeping apps/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^.+ of .+ reserved$/ })).toBeVisible();
   await expect(page.getByText(/became ready/).first()).toBeVisible();
   await checkAccessibility(page);
   await screenshot(page, "admin-overview");
@@ -199,6 +199,15 @@ test("every page meets WCAG AA in both themes", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     // The skeletons are gone once the page's own data is in.
     await expect(page.locator("main [role=status][aria-label^=Loading]")).toHaveCount(0);
+    // Tables grow with the page: only the log viewer scrolls on its own
+    // (closed popovers are not part of the page).
+    const scrollers = await page.evaluate(
+      () =>
+        Array.from(document.querySelectorAll("main *"))
+          .filter((e) => !e.closest("[role=log]") && !e.hasAttribute("popover"))
+          .filter((e) => ["auto", "scroll"].includes(getComputedStyle(e).overflowY)).length,
+    );
+    expect(scrollers, `${path}: elements that scroll on their own`).toBe(0);
     await checkAccessibility(page);
     await screenshot(page, `page-${path.slice(1).replace(/\W+/g, "-")}`);
   }
@@ -222,4 +231,70 @@ test("a device login is approved in the browser, the way nook login asks for it"
   expect(token.ok()).toBe(true);
   const { access_token: secret } = (await token.json()) as { access_token: string };
   expect(secret).toMatch(/^nook_pat_[a-z2-7]{52}$/);
+});
+
+test.describe("unknown pages", () => {
+  // A page that loads with status 404 is reported in the console by Chrome.
+  test.use({ allowedConsoleErrors: [/status of 404/] });
+
+  test("unknown pages show the dashboard's not-found page; API paths answer JSON", async ({ page }) => {
+    const res = await page.goto("/profile");
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "There is nothing here" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveText("Not found");
+    await page.goto("/admin/database-server");
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveText(/Admin\s*Not found/);
+    const api = await page.request.get("/api/v1/no-such-thing");
+    expect(api.status()).toBe(404);
+    expect(((await api.json()) as { error: { code: string } }).error.code).toBe("not_found");
+  });
+});
+
+test("the only owner can neither leave nor give up the role, in the UI or the API", async ({ page }) => {
+  await page.goto(`/w/${workspace}/members`);
+  const leave = page.getByRole("button", { name: "Leave the workspace" });
+  await expect(leave).toHaveAttribute("aria-disabled", "true");
+  await leave.hover();
+  await expect(page.getByRole("tooltip", { name: /at least one owner/ })).toBeVisible();
+  await leave.click({ force: true });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: /Role of alice/ })).toBeDisabled();
+
+  const me = (await (await page.request.get("/api/v1/me")).json()) as {
+    csrf_token: string;
+    user: { id: string };
+  };
+  const headers = { "X-CSRF-Token": me.csrf_token, Origin: new URL(page.url()).origin };
+  const base = `/api/v1/workspaces/${workspace}/members/${me.user.id}`;
+  const demote = await page.request.patch(base, { headers, data: { role: "admin" } });
+  const leaveApi = await page.request.delete(base, { headers });
+  expect([demote.status(), leaveApi.status()]).toEqual([409, 409]);
+  await page.reload();
+  await expect(page.getByRole("row", { name: /alice/ }).getByRole("combobox")).toHaveValue("owner");
+});
+
+test("a personal workspace has no danger zone", async ({ page }) => {
+  const list = (await (await page.request.get("/api/v1/workspaces")).json()) as {
+    items: { slug: string; personal: boolean }[];
+  };
+  const personal = list.items.find((w) => w.personal);
+  expect(personal).toBeDefined();
+  await page.goto(`/w/${personal?.slug ?? ""}/settings`);
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByText("Danger zone")).toHaveCount(0);
+  await page.goto(`/w/${workspace}/settings`);
+  await expect(page.getByText("Danger zone")).toBeVisible();
+});
+
+test("the header does not shift between pages that scroll and pages that do not", async ({ page }) => {
+  const searchX = async () => (await page.getByRole("button", { name: "Search" }).boundingBox())?.x;
+  await page.goto(`/w/${workspace}/databases`);
+  await expect(page.getByRole("heading", { name: "Databases" })).toBeVisible();
+  const short = await searchX();
+  await page.goto("/admin");
+  await expect(page.getByText("Recent events")).toBeVisible();
+  expect(await searchX()).toBe(short);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter)).toBe(
+    "stable",
+  );
 });
