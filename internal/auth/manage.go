@@ -18,6 +18,10 @@ import (
 // MaxTokenLifetime caps the expiry users can choose for a token.
 const MaxTokenLifetime = 366 * 24 * time.Hour
 
+// MaxActiveTokens caps how many unexpired, unrevoked tokens one user can
+// hold, so a script gone wrong cannot fill the table.
+const MaxActiveTokens = 100
+
 // NormalizeTokenName validates a token's display name.
 func NormalizeTokenName(name string) (string, error) {
 	name = strings.TrimSpace(name)
@@ -52,6 +56,17 @@ func (t *APITokens) CreateForUser(ctx context.Context, userID uuid.UUID, ip *net
 		tok store.ApiToken
 	)
 	err = t.store.InTx(ctx, func(q *store.Queries) error {
+		// The user row lock makes concurrent creates count one another.
+		if _, lockErr := q.LockUser(ctx, userID); lockErr != nil {
+			return fmt.Errorf("lock user: %w", lockErr)
+		}
+		n, countErr := q.CountActiveAPITokens(ctx, userID)
+		if countErr != nil {
+			return fmt.Errorf("count api tokens: %w", countErr)
+		}
+		if n >= MaxActiveTokens {
+			return apperr.Conflict("too_many_tokens", "you already have %d active tokens; revoke one first", MaxActiveTokens)
+		}
 		raw, tok, err = t.Create(ctx, q, userID, name, expires)
 		if err != nil {
 			return err

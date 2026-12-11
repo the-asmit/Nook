@@ -158,7 +158,11 @@ export interface paths {
     /** Workspaces you belong to, ordered by slug */
     get: operations["listWorkspaces"];
     put?: never;
-    /** Create a workspace (you become its owner) */
+    /**
+     * Create a workspace (you become its owner)
+     * @description Answers 409 `too_many_workspaces` when you already own as many team
+     *     workspaces as NOOK_QUOTA_MAX_OWNED_WORKSPACES allows.
+     */
     post: operations["createWorkspace"];
     delete?: never;
     options?: never;
@@ -251,7 +255,8 @@ export interface paths {
     /**
      * Invite an email address (admins and owners; owner role needs an owner)
      * @description Nook sends no email: the person is admitted to the workspace the next
-     *     time they sign in with this address.
+     *     time they sign in with this address. A workspace holds at most 200
+     *     open invitations (409 `too_many_invitations`).
      */
     post: operations["createInvitation"];
     delete?: never;
@@ -2767,6 +2772,15 @@ export interface operations {
       400: components["responses"]["Invalid"];
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
+      /** @description `too_many_tokens`: you already hold 100 active tokens. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
     };
   };
   revokeToken: {

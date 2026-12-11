@@ -41,11 +41,12 @@ func Resolve(ctx context.Context, q *store.Queries, actor Actor, slug string) (V
 type Service struct {
 	store         *store.Store
 	invitationTTL time.Duration
+	maxOwned      int64
 }
 
 // NewService returns a workspace service.
-func NewService(s *store.Store, invitationTTL time.Duration) *Service {
-	return &Service{store: s, invitationTTL: invitationTTL}
+func NewService(s *store.Store, invitationTTL time.Duration, maxOwned int) *Service {
+	return &Service{store: s, invitationTTL: invitationTTL, maxOwned: int64(maxOwned)}
 }
 
 // errNotFound is the single answer for "missing" and "not yours".
@@ -107,6 +108,20 @@ func (s *Service) Create(ctx context.Context, actor Actor, name, slug string) (V
 		}
 		if taken {
 			return apperr.Conflict("slug_taken", "the slug %q is already in use", slug)
+		}
+		// Quotas are per workspace, so without this cap one user could
+		// multiply theirs by creating workspaces. The user row lock makes
+		// concurrent creates count one another.
+		if _, lockErr := q.LockUser(ctx, actor.UserID); lockErr != nil {
+			return fmt.Errorf("lock user: %w", lockErr)
+		}
+		owned, err := q.CountOwnedTeamWorkspaces(ctx, actor.UserID)
+		if err != nil {
+			return fmt.Errorf("count owned workspaces: %w", err)
+		}
+		if owned >= s.maxOwned {
+			return apperr.Conflict("too_many_workspaces",
+				"you already own %d workspaces, the most this installation allows", s.maxOwned)
 		}
 		ws, err := createOwned(ctx, q, actor, name, slug, nil)
 		if err != nil {

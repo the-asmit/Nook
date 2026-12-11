@@ -28,3 +28,7 @@ SELECT EXISTS (
 UPDATE invitations SET accepted_at = now()
 WHERE email = @email AND accepted_at IS NULL AND expires_at > now()
 RETURNING *;
+
+-- name: CountOpenInvitations :one
+SELECT count(*) FROM invitations
+WHERE workspace_id = @workspace_id AND accepted_at IS NULL AND expires_at > now();

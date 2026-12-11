@@ -12,6 +12,19 @@ import (
 	"uuid"
 )
 
+const countOwnedTeamWorkspaces = `-- name: CountOwnedTeamWorkspaces :one
+SELECT count(*) FROM memberships m JOIN workspaces w ON w.id = m.workspace_id
+WHERE m.user_id = $1 AND m.role = 'owner' AND w.personal_owner_id IS NULL
+`
+
+// Team workspaces (not personal ones) the user owns.
+func (q *Queries) CountOwnedTeamWorkspaces(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countOwnedTeamWorkspaces, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUserMemberships = `-- name: CountUserMemberships :one
 SELECT count(*) FROM memberships WHERE user_id = $1
 `

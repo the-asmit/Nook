@@ -249,6 +249,9 @@ paths:
       tags: [workspaces]
       operationId: createWorkspace
       summary: Create a workspace (you become its owner)
+      description: |
+        Answers 409 `too_many_workspaces` when you already own as many team
+        workspaces as NOOK_QUOTA_MAX_OWNED_WORKSPACES allows.
       requestBody:
         required: true
         content:
@@ -421,7 +424,8 @@ paths:
       summary: Invite an email address (admins and owners; owner role needs an owner)
       description: |
         Nook sends no email: the person is admitted to the workspace the next
-        time they sign in with this address.
+        time they sign in with this address. A workspace holds at most 200
+        open invitations (409 `too_many_invitations`).
       requestBody:
         required: true
         content:
@@ -515,6 +519,11 @@ paths:
         "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`too_many_tokens`: you already hold 100 active tokens."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /api/v1/tokens/{token_id}:
     parameters:
