@@ -122,12 +122,20 @@ export default async function globalSetup() {
     const { token: secret, metadata } = (await token.json()) as { token: string; metadata: { id: string } };
     try {
       deploy(secret);
+    } catch (err) {
+      // The CLI only says the deployment did not go live; the build log says why.
+      const log = await alice.get(`/api/v1/workspaces/${workspace}/apps/${app}/deployments/1/build-log`);
+      console.error(
+        `build log of the setup deployment:\n${(await log.text()).split("\n").slice(-40).join("\n")}`,
+      );
+      throw err;
     } finally {
       await alice.delete(`/api/v1/tokens/${metadata.id}`);
     }
     await alice.dispose();
   } catch (err) {
-    stack("down");
+    // NOOK_E2E_KEEP=1 keeps a failed setup's installation to look into.
+    if (process.env["NOOK_E2E_KEEP"] !== "1") stack("down");
     throw err;
   } finally {
     await browser.close();
