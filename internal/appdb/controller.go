@@ -165,6 +165,12 @@ func (c *Controller) decide(ctx context.Context, db DB) ([]followUp, error) {
 		after = append(after, func(ctx context.Context, _ With) { _ = c.sendStop(ctx, &s, false, false) })
 	}
 
+	clean, err := c.planNeverRan(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	after = append(after, clean...)
+
 	h, err := q.CurrentDBServerHealth(ctx)
 	switch {
 	case store.IsNotFound(err):

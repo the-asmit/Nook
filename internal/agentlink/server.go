@@ -78,7 +78,7 @@ type DatabaseEvents interface {
 	DatabaseBackupFinished(ctx context.Context, nodeID uuid.UUID, m *agentv1.DatabaseBackupFinished) error
 	DatabaseDumpFinished(ctx context.Context, nodeID uuid.UUID, m *agentv1.DatabaseDumpFinished) error
 	// AgentConnected reconciles the node's database server containers.
-	AgentConnected(ctx context.Context, nodeID uuid.UUID, reports []*agentv1.DatabaseReport)
+	AgentConnected(ctx context.Context, nodeID uuid.UUID, reports []*agentv1.DatabaseReport, volumes []string)
 	// CurrentEndpoint is the server app containers may reach (nil: none).
 	CurrentEndpoint(ctx context.Context) *agentv1.DatabaseEndpoint
 }

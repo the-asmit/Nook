@@ -185,10 +185,12 @@ func (c *Controller) sendUpload(ctx context.Context, d *store.AppDbDump, nodeID 
 // agent reports: replaced servers are stopped (fencing; their volumes stay
 // until an admin removes them), removed ones deleted, and the current
 // server is started again if its container stopped or vanished meanwhile.
-func (c *Controller) AgentConnected(ctx context.Context, nodeID uuid.UUID, reports []*agentv1.DatabaseReport) {
+// The volumes of servers that never ran are removed (volumesConnected).
+func (c *Controller) AgentConnected(ctx context.Context, nodeID uuid.UUID, reports []*agentv1.DatabaseReport, volumes []string) {
 	if !c.cfg.Enabled() {
 		return
 	}
+	defer c.volumesConnected(ctx, nodeID, volumes)
 	seen := map[uuid.UUID]*agentv1.DatabaseReport{}
 	for _, r := range reports {
 		srv, ours, err := c.serverOn(ctx, nodeID, r.GetServerId())

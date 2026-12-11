@@ -512,7 +512,7 @@ func (a *Agent) connectOnce(ctx context.Context) error {
 	info.AdvertiseAddress = a.cfg.AdvertiseAddr
 	info.BuildsUnavailableReason = *a.buildsUnavailable.Load()
 	a.databases.describe(info)
-	hello := &agentv1.Hello{Info: info, ActiveBuildIds: a.builder.activeIDs(), Instances: a.instances.reports(ctx), Databases: a.databases.reports(ctx)}
+	hello := &agentv1.Hello{Info: info, ActiveBuildIds: a.builder.activeIDs(), Instances: a.instances.reports(ctx), Databases: a.databases.reports(ctx), DatabaseVolumes: a.databases.volumes(ctx)}
 	if err = stream.Send(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_Hello{Hello: hello}}); err != nil {
 		return streamStatus(stream, err)
 	}
