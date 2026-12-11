@@ -133,19 +133,12 @@ export function WorkspaceSettings() {
           </div>
         </Panel>
 
-        <section aria-labelledby="danger-zone" className="space-y-3">
-          <h2 id="danger-zone" className="text-base font-medium text-fg">
-            Danger zone
-          </h2>
-          <Panel tone="danger">
-            {workspace.personal ? (
-              <div>
-                <p className="text-base font-medium text-fg">Delete workspace</p>
-                <p className="mt-1 text-sm text-secondary">
-                  Your personal workspace stays as long as your account exists, so it cannot be deleted.
-                </p>
-              </div>
-            ) : (
+        {workspace.personal ? null : (
+          <section aria-labelledby="danger-zone" className="space-y-3">
+            <h2 id="danger-zone" className="text-base font-medium text-fg">
+              Danger zone
+            </h2>
+            <Panel tone="danger">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-medium text-fg">Delete workspace</p>
@@ -169,9 +162,9 @@ export function WorkspaceSettings() {
                   Delete workspace
                 </Button>
               </div>
-            )}
-          </Panel>
-        </section>
+            </Panel>
+          </section>
+        )}
       </div>
       <Presence>
         {confirmDelete ? (

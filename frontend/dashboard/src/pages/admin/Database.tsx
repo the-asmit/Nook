@@ -33,9 +33,17 @@ const states: Record<Server["state"], Status> = {
   starting: { label: "Starting", tone: "busy" },
   running: { label: "Running", tone: "ok" },
   stopping: { label: "Stopping", tone: "busy" },
-  fenced: { label: "Fenced", tone: "off", detail: "Replaced by a newer generation; apps cannot reach it" },
+  fenced: { label: "Fenced", tone: "off", detail: "Replaced by a newer start; apps cannot reach it" },
   removed: { label: "Removed", tone: "off" },
   failed: { label: "Failed", tone: "fail" },
+};
+
+/** Why the current server started, in words. */
+const started: Record<Server["cause"], string> = {
+  first: "The first app database was created",
+  failover: "Its previous node stopped answering",
+  planned: "An admin moved it to this node",
+  retry: "A start failed and was retried",
 };
 
 const causes: Record<Server["cause"], string> = {
@@ -51,12 +59,12 @@ export function every(interval: string): string {
   return words.startsWith("1 ") && !words.includes(" ", 2) ? `Every ${words.slice(2)}` : `Every ${words}`;
 }
 
-/** Generations that no longer matter day to day. */
+/** Earlier starts that no longer matter day to day. */
 function past(g: Server): boolean {
   return g.state === "fenced" || g.state === "removed";
 }
 
-/** The app database server: archiving, backups, generations, planned failover. */
+/** The app database server: archiving, backups, history, planned failover. */
 export function AdminDatabase() {
   const queryClient = useQueryClient();
   const notify = useToast();
@@ -142,7 +150,7 @@ export function AdminDatabase() {
             <Details
               items={[
                 ["Node", current.node],
-                ["Generation", `${current.generation}, ${causes[current.cause].toLowerCase()}`],
+                ["Started because", started[current.cause]],
                 [
                   "Address",
                   current.address && current.port ? (
@@ -223,8 +231,8 @@ export function AdminDatabase() {
         ) : null}
 
         <Panel
-          title="Generations"
-          description="Each failover or move starts a new generation from the archive; the older one is fenced"
+          title="History"
+          description="Every start of the server, newest first: after a failover or a move a new one restores from the backups, and the old one is fenced off"
           actions={
             older.length > 0 ? (
               <Button
@@ -243,13 +251,12 @@ export function AdminDatabase() {
         >
           {generations.length === 0 ? (
             <p className="px-5 py-5 text-base text-secondary">
-              No live generation. Show the history to see older ones.
+              No server runs now. Show the history to see earlier ones.
             </p>
           ) : (
-            <Table flush label="Server generations">
+            <Table flush label="Server history">
               <thead>
                 <tr>
-                  <Th>Generation</Th>
                   <Th>State</Th>
                   <Th>Node</Th>
                   <Th>Cause</Th>
@@ -259,7 +266,6 @@ export function AdminDatabase() {
               <tbody>
                 {generations.map((g) => (
                   <Tr key={g.id}>
-                    <Td>{g.generation}</Td>
                     <Td className="whitespace-nowrap">
                       <StatusLabel status={states[g.state]} />
                     </Td>

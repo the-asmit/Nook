@@ -75,25 +75,31 @@ function Card({
 
 const mb = 1024 * 1024;
 
-/** Reserved and released memory against what the live nodes have. */
+/** Reserved memory against what the live nodes have. */
 function MemoryBar({ memory }: { memory: Overview["memory"] }) {
   const total = memory.total_bytes / mb;
   const reserved = Math.min(memory.reserved_mb, total);
-  const freed = Math.min(memory.freed_by_sleeping_mb, Math.max(total - reserved, 0));
-  const pct = (v: number) => (total > 0 ? (v / total) * 100 : 0);
+  const pct = total > 0 ? (reserved / total) * 100 : 0;
   return (
     <svg
       role="img"
-      aria-label={`${bytes(memory.reserved_mb * mb)} reserved and ${bytes(memory.freed_by_sleeping_mb * mb)} released by sleeping apps, of ${bytes(memory.total_bytes)}`}
+      aria-label={`${bytes(memory.reserved_mb * mb)} of ${bytes(memory.total_bytes)} reserved`}
       className="block h-2 w-full overflow-hidden rounded-full"
       viewBox="0 0 100 2"
       preserveAspectRatio="none"
     >
       <rect width="100" height="2" className="fill-raised" />
-      <rect width={pct(reserved)} height="2" className="fill-fg" />
-      <rect x={pct(reserved)} width={pct(freed)} height="2" className="fill-sleep" />
+      {pct > 0 ? <rect width={pct} height="2" className="fill-fg" /> : null}
     </svg>
   );
+}
+
+/** "0%", "<1%" for a sliver, otherwise the whole percent. */
+export function percentReserved(reservedMB: number, totalBytes: number): string {
+  const total = totalBytes / mb;
+  if (total <= 0 || reservedMB <= 0) return "0%";
+  const pct = (Math.min(reservedMB, total) / total) * 100;
+  return pct < 1 ? "<1%" : `${Math.round(pct)}%`;
 }
 
 /** "hello-go moved to worker-2 after its node died", "worker-1 became dead". */
@@ -160,7 +166,6 @@ export function AdminOverview() {
     );
   }
   const o = overview.data;
-  const total = o.memory.total_bytes / mb;
   return (
     <>
       {header(<StatusLabel status={clusterHealth(o)} />)}
@@ -197,7 +202,7 @@ export function AdminOverview() {
         </Card>
         <Card
           title="Memory reserved"
-          figure={total > 0 ? `${Math.round((Math.min(o.memory.reserved_mb, total) / total) * 100)}%` : "0%"}
+          figure={percentReserved(o.memory.reserved_mb, o.memory.total_bytes)}
           unit={`of ${bytes(o.memory.total_bytes)}`}
         >
           <MemoryBar memory={o.memory} />
@@ -211,7 +216,8 @@ export function AdminOverview() {
             </li>
             <li className="flex items-center justify-between gap-3 py-1.5">
               <span className="flex items-center gap-2 text-secondary">
-                <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-sleep" />
+                {/* Not drawn in the bar (it is free memory); aligned with the line above. */}
+                <span aria-hidden="true" className="size-2.5" />
                 Released by {o.memory.sleeping_apps} sleeping {o.memory.sleeping_apps === 1 ? "app" : "apps"}
               </span>
               <span className="text-fg tabular-nums">{bytes(o.memory.freed_by_sleeping_mb * mb)}</span>

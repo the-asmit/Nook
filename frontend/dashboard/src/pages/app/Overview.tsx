@@ -13,6 +13,7 @@ import {
   relativeTime,
   Tooltip,
 } from "@nook/ui";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { SleepHelp } from "../../components/help";
@@ -97,10 +98,15 @@ function History({ deployments, live }: { deployments: Schemas["Deployment"][]; 
   );
 }
 
+/** Instance details that only describe a running container. */
+const liveOnly = new Set(["Internal address", "Started", "Last healthy"]);
+
 /** What runs, where, how it is doing, and how the app is configured. */
 export function Overview() {
   const { app, deployments } = useAppContext();
   const inst = app.instance;
+  // A sleeping or stopped container has no address or times worth showing.
+  const parked = inst?.state === "sleeping" || inst?.state === "stopped";
   const sleepAfter = app.sleep_after ?? "15m";
   return (
     <div className="space-y-6">
@@ -118,33 +124,45 @@ export function Overview() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <Panel title="Instance" description="The container serving the live deployment">
+          <Panel
+            title="Instance"
+            description={
+              parked
+                ? "The container is stopped; the next visit starts it again"
+                : "The container serving the live deployment"
+            }
+          >
             {inst ? (
               <Details
                 columns={2}
-                items={[
-                  ["State", <StatusLabel key="s" status={instanceStatus(inst.state)} />],
+                items={(
                   [
-                    "Node",
-                    <span key="n" className="font-mono text-sm">
-                      {inst.node}
-                    </span>,
-                  ],
-                  [
-                    "Internal address",
-                    inst.host_port ? (
-                      <span key="p" className="font-mono text-sm">{`${inst.address}:${inst.host_port}`}</span>
-                    ) : null,
-                  ],
-                  [
-                    "Restarts",
-                    <span key="r" className="tabular-nums">
-                      {inst.restart_count}
-                    </span>,
-                  ],
-                  ["Started", <RelativeTime key="st" at={inst.started_at} />],
-                  ["Last healthy", <RelativeTime key="h" at={inst.last_healthy_at} />],
-                ]}
+                    ["State", <StatusLabel key="s" status={instanceStatus(inst.state)} />],
+                    [
+                      "Node",
+                      <span key="n" className="font-mono text-sm">
+                        {inst.node}
+                      </span>,
+                    ],
+                    [
+                      "Internal address",
+                      inst.host_port ? (
+                        <span
+                          key="p"
+                          className="font-mono text-sm"
+                        >{`${inst.address}:${inst.host_port}`}</span>
+                      ) : null,
+                    ],
+                    [
+                      "Restarts",
+                      <span key="r" className="tabular-nums">
+                        {inst.restart_count}
+                      </span>,
+                    ],
+                    ["Started", <RelativeTime key="st" at={inst.started_at} />],
+                    ["Last healthy", <RelativeTime key="h" at={inst.last_healthy_at} />],
+                  ] as [string, ReactNode][]
+                ).filter(([label]) => !parked || !liveOnly.has(label))}
               />
             ) : (
               <p className="text-base text-secondary">

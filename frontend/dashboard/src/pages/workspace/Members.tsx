@@ -1,4 +1,5 @@
 import {
+  Tooltip,
   Table,
   Presence,
   Button,
@@ -33,6 +34,9 @@ import { InviteDialog, OpenInvitations } from "./Invitations";
 import { useWorkspaceContext } from "./WorkspaceLayout";
 
 const roles: Role[] = ["member", "admin", "owner"];
+
+/** Why the only owner can neither leave nor change their role. */
+export const lastOwnerReason = "A workspace needs at least one owner. Make another member an owner first.";
 
 /** Which roles the viewer may give a member who currently has `current`. */
 export function assignableRoles(viewer: Role, current: Role): Role[] {
@@ -95,6 +99,7 @@ export function Members() {
     notify(`Removed ${m.user.email}`);
   };
 
+  const owners = members.items.filter((m) => m.role === "owner").length;
   return (
     <>
       <PageHeader
@@ -145,6 +150,9 @@ export function Members() {
                   const self = m.user.id === me.user.id;
                   const options = assignableRoles(workspace.role, m.role);
                   const removable = self || (options.length > 0 && manage.allowed);
+                  // The server refuses too: a workspace keeps at least one owner.
+                  const lastOwner = m.role === "owner" && owners === 1 && !members.hasNextPage;
+                  const tipId = `last-owner-${m.user.id}`;
                   return (
                     <Tr key={m.user.id}>
                       <Td>
@@ -155,7 +163,19 @@ export function Members() {
                         {m.user.name ? <div className="mt-0.5 text-sm text-muted">{m.user.email}</div> : null}
                       </Td>
                       <Td>
-                        {options.length > 0 ? (
+                        {options.length > 0 && lastOwner ? (
+                          <Tooltip id={`${tipId}-role`} text={lastOwnerReason}>
+                            <select
+                              aria-label={`Role of ${m.user.email}`}
+                              aria-describedby={`${tipId}-role`}
+                              value={m.role}
+                              disabled
+                              className="h-8 cursor-not-allowed rounded-md border border-line-strong bg-surface px-2 text-sm text-fg opacity-60"
+                            >
+                              <option value={m.role}>{roleLabel(m.role)}</option>
+                            </select>
+                          </Tooltip>
+                        ) : options.length > 0 ? (
                           <select
                             aria-label={`Role of ${m.user.email}`}
                             value={m.role}
@@ -179,7 +199,20 @@ export function Members() {
                         <RelativeTime at={m.joined_at} />
                       </Td>
                       <Td className="text-right">
-                        {removable ? (
+                        {removable && lastOwner ? (
+                          <Tooltip id={`${tipId}-remove`} text={lastOwnerReason}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={self ? "Leave the workspace" : `Remove ${m.user.email}`}
+                              aria-disabled="true"
+                              aria-describedby={`${tipId}-remove`}
+                              className="cursor-not-allowed opacity-50"
+                            >
+                              {self ? "Leave" : "Remove"}
+                            </Button>
+                          </Tooltip>
+                        ) : removable ? (
                           <Button
                             size="sm"
                             variant="ghost"
