@@ -32,3 +32,7 @@ RETURNING *;
 
 -- name: RevokeUserAPITokens :execrows
 UPDATE api_tokens SET revoked_at = now() WHERE user_id = @user_id AND revoked_at IS NULL;
+
+-- name: CountActiveAPITokens :one
+SELECT count(*) FROM api_tokens
+WHERE user_id = @user_id AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now());

@@ -35,7 +35,7 @@ func (s *Server) mountApplication(ctx context.Context, router *gin.Engine, cfg *
 	sessions := auth.NewSessions(st, cfg.Auth)
 	tokens := auth.NewAPITokens(st)
 	authenticator := auth.NewAuthenticator(sessions, tokens, site, s.logger)
-	workspaces := workspace.NewService(st, cfg.InvitationTTL)
+	workspaces := workspace.NewService(st, cfg.InvitationTTL, cfg.MaxOwnedWorkspaces)
 	devices := device.NewService(st, tokens, cfg.Device)
 	limiter := ratelimit.New(s.redis)
 

@@ -11,6 +11,11 @@ import (
 	"github.com/the-asmit/nook/internal/store"
 )
 
+// MaxOpenInvitations caps the open invitations of one workspace. Every
+// open invitation lets someone sign in to the installation, so the list
+// must stay short enough for its admins to review.
+const MaxOpenInvitations = 200
+
 // Invite creates an invitation for email to join with role. Admins invite
 // members and admins; only owners can invite owners. Nook does not send
 // email: the invitee is admitted the next time they sign in with that
@@ -41,6 +46,17 @@ func (s *Service) Invite(ctx context.Context, actor Actor, slug, email string, r
 		}
 		if member {
 			return apperr.Conflict("already_member", "%s is already a member", email)
+		}
+		if _, lockErr := q.LockWorkspace(ctx, v.Workspace.ID); lockErr != nil {
+			return fmt.Errorf("lock workspace: %w", lockErr)
+		}
+		open, err := q.CountOpenInvitations(ctx, v.Workspace.ID)
+		if err != nil {
+			return fmt.Errorf("count invitations: %w", err)
+		}
+		if open >= MaxOpenInvitations {
+			return apperr.Conflict("too_many_invitations",
+				"this workspace already has %d open invitations; revoke some first", MaxOpenInvitations)
 		}
 		err = q.DeleteExpiredOpenInvitation(ctx, store.DeleteExpiredOpenInvitationParams{
 			WorkspaceID: v.Workspace.ID, Email: email,
