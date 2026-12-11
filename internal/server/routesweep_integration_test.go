@@ -161,7 +161,6 @@ func TestEveryRouteEnforcesAccess(t *testing.T) {
 	}
 	absent["slug"], absent["app"], absent["token_id"] = "elsewhere", "nothing", "0193a4f0-0000-7000-8000-000000000003"
 	csrf := alice.csrf()
-	notFound := 0
 
 	for _, op := range specOperations(t) {
 		path := fill(op.path, params)
@@ -189,19 +188,22 @@ func TestEveryRouteEnforcesAccess(t *testing.T) {
 		switch {
 		case adminOnly(op.path):
 			expectStatus(t, e.as(bob, op.method, path, body), http.StatusForbidden, name+" as a non-admin")
-		case strings.HasPrefix(op.path, "/api/v1/workspaces/{slug}"), op.path == "/api/v1/tokens/{token_id}":
-			// Someone else's workspace (or token) must look exactly like
-			// one that does not exist: same status, same error code, and
-			// never a success or a 403 that would confirm it is there.
+		case strings.HasPrefix(op.path, "/api/v1/workspaces/{slug}"):
+			// Someone else's workspace answers 404 to every route and body,
+			// before any validation: exactly what a missing one answers.
+			for _, path := range []string{path, fill(op.path, absent)} {
+				res := e.as(bob, op.method, path, body)
+				if res.status != http.StatusNotFound || errorCodeOf(res) != "not_found" {
+					t.Errorf("%s %s from outside: %d %s, want 404 not_found", op.method, path, res.status, res.body)
+				}
+			}
+		case op.path == "/api/v1/tokens/{token_id}":
+			// Revoking is idempotent: another user's token looks like a
+			// missing one (and stays valid, checked below).
 			theirs := e.as(bob, op.method, path, body)
 			missing := e.as(bob, op.method, fill(op.path, absent), body)
-			if theirs.status < 300 && op.path != "/api/v1/tokens/{token_id}" || theirs.status == http.StatusForbidden ||
-				theirs.status != missing.status || errorCodeOf(theirs) != errorCodeOf(missing) {
-				t.Errorf("%s from outside: %d %s, but %d %s for one that does not exist", name,
-					theirs.status, theirs.body, missing.status, missing.body)
-			}
-			if theirs.status == http.StatusNotFound {
-				notFound++
+			if theirs.status != missing.status || theirs.status >= 300 {
+				t.Errorf("%s: %d for another user's token, %d for a missing one", name, theirs.status, missing.status)
 			}
 		}
 
@@ -218,13 +220,6 @@ func TestEveryRouteEnforcesAccess(t *testing.T) {
 				}
 			}
 		}
-	}
-
-	// Most of them answer 404 outright; the rest reject the request for a
-	// reason that does not depend on the workspace (such as app databases
-	// not being set up on this installation).
-	if notFound < 35 {
-		t.Errorf("only %d workspace routes answered 404 from outside", notFound)
 	}
 
 	// Nothing above changed alice's things: her token and workspace remain.
