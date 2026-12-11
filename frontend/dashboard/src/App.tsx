@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider } from "react-rou
 
 import { ApiError } from "./api/client";
 import { Shell } from "./components/shell/Shell";
+import { loadAdminPages } from "./lib/lazyPages";
 import { useMe, useWorkspaces } from "./lib/queries";
 import { SessionProvider } from "./lib/session";
 import { AdminLayout } from "./pages/admin/AdminLayout";
@@ -53,8 +54,7 @@ function Home() {
   return <Navigate to={`/w/${target.slug}`} replace />;
 }
 
-// Only instance admins need these pages, so they load on first use.
-const admin = () => import("./pages/admin");
+const admin = loadAdminPages;
 
 const router = createBrowserRouter([
   {
