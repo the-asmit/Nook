@@ -203,3 +203,23 @@ test("every page meets WCAG AA in both themes", async ({ page }) => {
     await screenshot(page, `page-${path.slice(1).replace(/\W+/g, "-")}`);
   }
 });
+
+test("a device login is approved in the browser, the way nook login asks for it", async ({ page }) => {
+  // What `nook login` does first: ask for a code, then poll for the token.
+  const start = await page.request.post("/api/v1/auth/device", { data: { client_name: "Playwright" } });
+  expect(start.ok()).toBe(true);
+  const { user_code: code, device_code: deviceCode } = (await start.json()) as {
+    user_code: string;
+    device_code: string;
+  };
+  await page.goto(`/device?user_code=${encodeURIComponent(code)}`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Approve this device?" })).toBeVisible();
+  await expect(page.getByText(code, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByRole("heading", { name: "Device approved" })).toBeVisible();
+  const token = await page.request.post("/api/v1/auth/device/token", { data: { device_code: deviceCode } });
+  expect(token.ok()).toBe(true);
+  const { access_token: secret } = (await token.json()) as { access_token: string };
+  expect(secret).toMatch(/^nook_pat_[a-z2-7]{52}$/);
+});
