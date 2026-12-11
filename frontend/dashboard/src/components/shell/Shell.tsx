@@ -41,20 +41,22 @@ const workspacePages: Record<string, string> = {
   settings: "Settings",
 };
 
-/** Where the page sits: workspace, section, app, tab. */
+const notFound: [Crumb] = [{ label: "Not found" }];
+
+/** Where the page sits: workspace, section, app, tab; "Not found" for paths the dashboard does not have. */
 function useCrumbs(): Crumb[] {
   const { pathname } = useLocation();
   const { ws, app } = useParams();
   const workspaces = useWorkspaces();
   const parts = pathname.split("/").filter(Boolean);
-  if (parts[0] === "account") return [{ label: "Account" }];
+  if (parts[0] === "account") return parts.length === 1 ? [{ label: "Account" }] : notFound;
   if (parts[0] === "admin") {
     const page = parts[1];
-    return page
-      ? [{ label: "Admin", to: "/admin" }, { label: adminPages[page] ?? page }]
-      : [{ label: "Admin" }];
+    if (!page) return [{ label: "Admin" }];
+    const label = adminPages[page];
+    return [{ label: "Admin", to: "/admin" }, label && parts.length === 2 ? { label } : notFound[0]];
   }
-  if (parts[0] !== "w" || !ws) return [];
+  if (parts[0] !== "w" || !ws) return parts.length === 0 ? [] : notFound;
   const name = workspaces.items.find((w) => w.slug === ws)?.name ?? ws;
   const base = `/w/${ws}`;
   const crumbs: Crumb[] = [{ label: name, to: base }];
@@ -62,13 +64,16 @@ function useCrumbs(): Crumb[] {
     crumbs.push({ label: "Apps", to: base }, { label: app, to: `${base}/apps/${app}` });
     const tab = parts[4];
     if (tab) {
-      crumbs.push({ label: appTabs[tab] ?? tab, to: `${base}/apps/${app}/${tab}` });
+      const label = appTabs[tab];
+      if (!label || (parts[5] && tab !== "deployments") || parts.length > 6) return [...crumbs, ...notFound];
+      crumbs.push({ label, to: `${base}/apps/${app}/${tab}` });
       if (parts[5]) crumbs.push({ label: `#${parts[5]}` });
     } else {
       crumbs.push({ label: "Overview" });
     }
   } else {
-    crumbs.push({ label: workspacePages[parts[2] ?? ""] ?? "Apps" });
+    const label = parts[2] === undefined ? "Apps" : parts.length === 3 ? workspacePages[parts[2]] : undefined;
+    crumbs.push(label ? { label } : notFound[0]);
   }
   return crumbs;
 }

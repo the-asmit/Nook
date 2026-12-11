@@ -102,7 +102,35 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.HEAD(StaticPrefix+"*file", h.static)
 }
 
+// NotFound answers paths no route matched: a browser loading a page gets
+// the dashboard (status 404), which shows its own not-found page; API
+// paths, other methods and non-browser clients get fallback (JSON).
+func (h *Handler) NotFound(fallback gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		r := c.Request
+		p := r.URL.Path
+		api := strings.HasPrefix(p, "/api/") || p == "/api" || strings.HasPrefix(p, "/internal/") || strings.HasPrefix(p, StaticPrefix)
+		if api || (r.Method != http.MethodGet && r.Method != http.MethodHead) || !acceptsHTML(r) {
+			fallback(c)
+			return
+		}
+		h.serve(c, http.StatusNotFound)
+	}
+}
+
+// acceptsHTML reports whether a request is a browser loading a page.
+func acceptsHTML(r *http.Request) bool {
+	if mode := r.Header.Get("Sec-Fetch-Mode"); mode != "" {
+		return mode == "navigate"
+	}
+	return strings.Contains(r.Header.Get("Accept"), "text/html")
+}
+
 func (h *Handler) page(c *gin.Context) {
+	h.serve(c, http.StatusOK)
+}
+
+func (h *Handler) serve(c *gin.Context, status int) {
 	if h.files == nil {
 		c.Header("Cache-Control", "no-store")
 		c.Data(http.StatusServiceUnavailable, "text/plain; charset=utf-8", []byte(NotBuiltMessage))
@@ -114,7 +142,7 @@ func (h *Handler) page(c *gin.Context) {
 	c.Header("Content-Security-Policy", CSP)
 	// Always revalidated, so a new release's hashed files load at once.
 	c.Header("Cache-Control", "no-cache")
-	c.Data(http.StatusOK, "text/html; charset=utf-8", h.index)
+	c.Data(status, "text/html; charset=utf-8", h.index)
 }
 
 // static serves a hashed file. Names change with their content, so they
