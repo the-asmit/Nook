@@ -52,7 +52,10 @@ const (
 	ActionAppStart           = "app.start"
 	// ActionAppEvict: an idle app was put to sleep to make room for another
 	// (no actor: the scheduler decided).
-	ActionAppEvict           = "app.evict"
+	ActionAppEvict = "app.evict"
+	// ActionAppAllowRoot: an instance admin allowed (or stopped allowing)
+	// an app's image to run as root.
+	ActionAppAllowRoot       = "app.allow_root"
 	ActionEnvSet             = "env.set"
 	ActionEnvUnset           = "env.unset"
 	ActionDeploymentRollback = "deployment.rollback"

@@ -244,3 +244,70 @@ func closeBody(resp *http.Response) {
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 	_ = resp.Body.Close()
 }
+
+// imageManifest is the part of an image manifest, or of an image index
+// (manifest list), that Nook reads.
+type imageManifest struct {
+	Config *struct {
+		Digest string `json:"digest"`
+	} `json:"config"`
+	Manifests []indexEntry `json:"manifests"`
+}
+
+// indexEntry is one manifest an image index points to.
+type indexEntry struct {
+	Digest   string `json:"digest"`
+	Platform *struct {
+		OS string `json:"os"`
+	} `json:"platform"`
+	Annotations map[string]string `json:"annotations"`
+}
+
+// runnable picks the index entry of an image (BuildKit adds attestation
+// manifests with the platform unknown/unknown next to it).
+func runnable(entries []indexEntry) (string, bool) {
+	for _, m := range entries {
+		if m.Annotations["vnd.docker.reference.type"] == "attestation-manifest" {
+			continue
+		}
+		if m.Platform != nil && m.Platform.OS == "unknown" {
+			continue
+		}
+		if ValidDigest(m.Digest) {
+			return m.Digest, true
+		}
+	}
+	return "", false
+}
+
+// ImageUser returns the user an image's containers run as by default (its
+// config's User, "" when the image does not set one).
+func (c *Client) ImageUser(ctx context.Context, repo, digest string) (string, error) {
+	access := RepositoryAccess(repo, ActionPull)
+	var m imageManifest
+	if err := c.getJSON(ctx, "/v2/"+repo+"/manifests/"+digest, &m, access); err != nil {
+		return "", err
+	}
+	if m.Config == nil {
+		d, ok := runnable(m.Manifests)
+		if !ok {
+			return "", fmt.Errorf("image %s@%s has no runnable manifest", repo, digest)
+		}
+		m = imageManifest{}
+		if err := c.getJSON(ctx, "/v2/"+repo+"/manifests/"+d, &m, access); err != nil {
+			return "", err
+		}
+	}
+	if m.Config == nil || !ValidDigest(m.Config.Digest) {
+		return "", fmt.Errorf("image %s@%s has no config", repo, digest)
+	}
+	var cfg struct {
+		Config struct {
+			User string `json:"User"`
+		} `json:"config"`
+	}
+	if err := c.getJSON(ctx, "/v2/"+repo+"/blobs/"+m.Config.Digest, &cfg, access); err != nil {
+		return "", err
+	}
+	return cfg.Config.User, nil
+}

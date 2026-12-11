@@ -134,7 +134,14 @@ func appsURL(ws string) string { return "/api/v1/workspaces/" + ws + "/apps" }
 func (r *runtimeEnv) release(ws, slug string) int32 {
 	r.t.Helper()
 	wsID, appID := r.appIDs(ws, slug)
-	digest := pushTestApp(r.t, apps.RepositoryName(wsID, appID))
+	return r.releaseImage(ws, slug, pushTestApp(r.t, apps.RepositoryName(wsID, appID)))
+}
+
+// releaseImage records a built deployment of an image already in the
+// app's repository and queues it, returning its number.
+func (r *runtimeEnv) releaseImage(ws, slug, digest string) int32 {
+	r.t.Helper()
+	_, appID := r.appIDs(ws, slug)
 	ctx := context.Background()
 	var id uuid.UUID
 	var n int32

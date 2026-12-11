@@ -641,7 +641,7 @@ UPDATE apps
 SET sleeping_since = now(), sleep_reason = $1, last_request_at = $2, wake_requested_at = NULL
 WHERE id = $3 AND sleeping_since IS NULL AND deleted_at IS NULL AND desired_state = 'running'
   AND current_deployment_id = $4
-RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at
+RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed
 `
 
 type SleepAppParams struct {
@@ -686,6 +686,7 @@ func (q *Queries) SleepApp(ctx context.Context, arg SleepAppParams) (App, error)
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }
@@ -778,7 +779,7 @@ const wakeApp = `-- name: WakeApp :one
 UPDATE apps
 SET sleeping_since = NULL, sleep_reason = '', wake_requested_at = now()
 WHERE id = $1 AND sleeping_since IS NOT NULL AND deleted_at IS NULL
-RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at
+RETURNING id, workspace_id, slug, name, created_by, port, health_check_path, memory_mb, cpu_millicores, next_deployment_number, created_at, deleted_at, desired_state, desired_state_at, current_deployment_id, startup_timeout_seconds, read_only_rootfs, access_mode, sleep_after_seconds, sleeping_since, sleep_reason, last_request_at, wake_requested_at, run_as_root_allowed
 `
 
 // The compare-and-set that makes exactly one wake happen, however many
@@ -810,6 +811,7 @@ func (q *Queries) WakeApp(ctx context.Context, id uuid.UUID) (App, error) {
 		&i.SleepReason,
 		&i.LastRequestAt,
 		&i.WakeRequestedAt,
+		&i.RunAsRootAllowed,
 	)
 	return i, err
 }

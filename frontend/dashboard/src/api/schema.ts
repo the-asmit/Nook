@@ -1245,6 +1245,32 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/workspaces/{slug}/apps/{app}/run-as-root": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        slug: components["parameters"]["Slug"];
+        app: components["parameters"]["AppSlug"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Let an app's image run as root, or stop letting it (instance administrators)
+     * @description Releases of images whose default user is root (no USER, root or UID
+     *     0) fail unless this is allowed for the app. Audited as
+     *     `app.allow_root`; the app shows `run_as_root_allowed`. Takes effect
+     *     at the app's next release.
+     */
+    put: operations["setRunAsRoot"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/registry/gc-window/open": {
     parameters: {
       query?: never;
@@ -1733,6 +1759,8 @@ export interface components {
       sleep_after?: string;
       /** @description Number of deployments so far. */
       deployments: number;
+      /** @description An instance admin let this app's image run as root; other apps' root images are refused at release. */
+      run_as_root_allowed: boolean;
       /** Format: date-time */
       created_at: string;
     };
@@ -4241,6 +4269,40 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Quota"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      415: components["responses"]["UnsupportedMediaType"];
+    };
+  };
+  setRunAsRoot: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        slug: components["parameters"]["Slug"];
+        app: components["parameters"]["AppSlug"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          allowed: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description The app. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["App"];
         };
       };
       400: components["responses"]["Invalid"];

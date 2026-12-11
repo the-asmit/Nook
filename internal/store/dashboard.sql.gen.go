@@ -147,7 +147,7 @@ func (q *Queries) ListRecentRelocations(ctx context.Context, rowLimit int32) ([]
 }
 
 const listWorkspaceDatabases = `-- name: ListWorkspaceDatabases :many
-SELECT a.id, a.workspace_id, a.slug, a.name, a.created_by, a.port, a.health_check_path, a.memory_mb, a.cpu_millicores, a.next_deployment_number, a.created_at, a.deleted_at, a.desired_state, a.desired_state_at, a.current_deployment_id, a.startup_timeout_seconds, a.read_only_rootfs, a.access_mode, a.sleep_after_seconds, a.sleeping_since, a.sleep_reason, a.last_request_at, a.wake_requested_at, d.app_id, d.workspace_id, d.name, d.state, d.password, d.password_key_version, d.connection_limit, d.server_generation, d.size_bytes, d.connections, d.last_error, d.created_by, d.created_at, d.ready_at, d.password_rotated_at, d.updated_at
+SELECT a.id, a.workspace_id, a.slug, a.name, a.created_by, a.port, a.health_check_path, a.memory_mb, a.cpu_millicores, a.next_deployment_number, a.created_at, a.deleted_at, a.desired_state, a.desired_state_at, a.current_deployment_id, a.startup_timeout_seconds, a.read_only_rootfs, a.access_mode, a.sleep_after_seconds, a.sleeping_since, a.sleep_reason, a.last_request_at, a.wake_requested_at, a.run_as_root_allowed, d.app_id, d.workspace_id, d.name, d.state, d.password, d.password_key_version, d.connection_limit, d.server_generation, d.size_bytes, d.connections, d.last_error, d.created_by, d.created_at, d.ready_at, d.password_rotated_at, d.updated_at
 FROM app_databases d
 JOIN apps a ON a.id = d.app_id
 WHERE a.workspace_id = $1 AND a.deleted_at IS NULL
@@ -193,6 +193,7 @@ func (q *Queries) ListWorkspaceDatabases(ctx context.Context, workspaceID uuid.U
 			&i.App.SleepReason,
 			&i.App.LastRequestAt,
 			&i.App.WakeRequestedAt,
+			&i.App.RunAsRootAllowed,
 			&i.AppDatabase.AppID,
 			&i.AppDatabase.WorkspaceID,
 			&i.AppDatabase.Name,
