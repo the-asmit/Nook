@@ -151,7 +151,7 @@ SELECT a.id, a.workspace_id, a.slug, a.name, a.created_by, a.port, a.health_chec
 FROM app_databases d
 JOIN apps a ON a.id = d.app_id
 WHERE a.workspace_id = $1 AND a.deleted_at IS NULL
-ORDER BY a.slug
+ORDER BY a.slug COLLATE natural_order
 `
 
 type ListWorkspaceDatabasesRow struct {
