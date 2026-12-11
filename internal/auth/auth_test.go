@@ -23,7 +23,7 @@ func TestMain(m *testing.M) {
 
 var (
 	httpsSite = NewSite(&url.URL{Scheme: "https", Host: "nook.example.com"})
-	devSite   = NewSite(&url.URL{Scheme: "http", Host: "localhost:8080"})
+	devSite   = NewSite(&url.URL{Scheme: "http", Host: "localhost:3002"})
 )
 
 func TestCookieNamesAndAttributes(t *testing.T) {

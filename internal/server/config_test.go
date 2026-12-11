@@ -16,7 +16,7 @@ import (
 func devEnviron() map[string]string {
 	return map[string]string{
 		"NOOK_ENV":                   "development",
-		"NOOK_PUBLIC_URL":            "http://localhost:8080",
+		"NOOK_PUBLIC_URL":            "http://localhost:3002",
 		"NOOK_POSTGRES_URL":          "postgres://nook:pw@127.0.0.1:5432/nook?sslmode=disable",
 		"NOOK_REDIS_URL":             "redis://:pw@127.0.0.1:6379/0",
 		"NOOK_OIDC_ISSUER_URL":       "http://localhost:5556/dex",
@@ -72,7 +72,7 @@ func TestLoadDevelopmentDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() = %v", err)
 	}
-	if cfg.HTTP.Addr != ":8080" || cfg.Log.Level != "info" || cfg.Postgres.MaxConns != 10 || cfg.Redis.PoolSize != 10 {
+	if cfg.HTTP.Addr != ":3002" || cfg.Log.Level != "info" || cfg.Postgres.MaxConns != 10 || cfg.Redis.PoolSize != 10 {
 		t.Fatalf("defaults not applied: %+v", cfg)
 	}
 }
@@ -195,15 +195,15 @@ func TestOptInDoesNotRelaxOtherTLSRules(t *testing.T) {
 
 func TestPublicURLRules(t *testing.T) {
 	cases := map[string]bool{
-		"http://localhost:8080":         true,
-		"http://127.0.0.1:8080/":        true,
+		"http://localhost:3002":         true,
+		"http://127.0.0.1:3002/":        true,
 		"https://nook.example.com":      true,
 		"http://nook.example.com":       false, // plain HTTP only for loopback
 		"https://nook.example.com/sub":  false,
 		"https://u:p@nook.example.com":  false,
 		"https://nook.example.com/?a=1": false,
 		"ftp://nook.example.com":        false,
-		"localhost:8080":                false,
+		"localhost:3002":                false,
 	}
 	for url, ok := range cases {
 		env := devEnviron()

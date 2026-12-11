@@ -140,6 +140,10 @@ message Hello {
   // those that are no longer current (fencing) and starts the current one
   // if it is not running.
   repeated DatabaseReport databases = 4;
+  // Server IDs of the app database volumes (nook-db-<id>) on the node's
+  // Docker engine, with or without a container. The control plane removes
+  // those of servers that never ran (a failed start leaves an empty one).
+  repeated string database_volumes = 5;
 }
 
 message ConnectAccepted {

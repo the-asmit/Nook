@@ -73,7 +73,7 @@ func apiRoutes(t *testing.T) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	site := auth.NewSite(&url.URL{Scheme: "http", Host: "localhost:8080"})
+	site := auth.NewSite(&url.URL{Scheme: "http", Host: "localhost:3002"})
 	RegisterV1(r, &V1Deps{Logger: logger, Auth: auth.NewAuthenticator(nil, nil, site, logger)})
 	RegisterInternal(r, &InternalDeps{Logger: logger})
 

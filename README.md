@@ -70,8 +70,11 @@ Nook is built in stages. So far:
    build and runtime logs, deployments and rollback, environment
    variables (secrets masked), access, databases, workspace members,
    API tokens, and the admin pages (nodes, join tokens, users, quotas,
-   the database server). It is a React app in `frontend/`, embedded into
-   `nook-server`, using the same session and CSRF protection as the API.
+   the database server, an installation overview), with a command
+   palette (Ctrl+K or Cmd+K) and light and dark themes. It is a React app
+   in `frontend/dashboard`, built from the design system in
+   `frontend/packages/ui`, embedded into `nook-server`, and uses the same
+   session and CSRF protection as the API.
 
 ## Prerequisites
 
@@ -95,25 +98,28 @@ globally.
 
 ```sh
 make dev-up          # creates/updates .env, starts Postgres, Redis, MinIO and Dex
-make run-server      # builds the dashboard and nook-server, runs it on http://localhost:8080
+make run-server      # builds the dashboard and nook-server, runs it on http://localhost:3002
 ```
+
+Addresses are fixed: dashboard and API <http://localhost:3002>, gateway
+`:8090`, Vite dev server `:5173` (it fails rather than picking another).
 
 `make build` (and so `make run-server`) builds the dashboard first; a
 plain `go build` of `nook-server` without it still works, but its
 dashboard pages only say how to include it. For quick dashboard work,
-`cd frontend && npm run dev` serves it on <http://localhost:5173> with hot
+`cd frontend/dashboard && npm run dev` serves it on <http://localhost:5173> with hot
 reload, proxying the API to the running `nook-server` (sign in on
-:8080 first; the session cookie is shared).
+:3002 first; the session cookie is shared).
 
 In another terminal:
 
 ```sh
-curl -i http://127.0.0.1:8080/healthz   # liveness: is the process up?
-curl -i http://127.0.0.1:8080/readyz    # readiness: are Postgres and Redis reachable?
-curl -s http://127.0.0.1:8080/metrics | grep '^nook_'
+curl -i http://127.0.0.1:3002/healthz   # liveness: is the process up?
+curl -i http://127.0.0.1:3002/readyz    # readiness: are Postgres and Redis reachable?
+curl -s http://127.0.0.1:3002/metrics | grep '^nook_'
 ```
 
-Open <http://localhost:8080>, the dashboard, and sign in through Dex, the
+Open <http://localhost:3002>, the dashboard, and sign in through Dex, the
 development identity provider. Its three test users have random passwords in `.env`:
 
 | User | Password variable | Can sign in? |
@@ -125,7 +131,7 @@ development identity provider. Its three test users have random passwords in `.e
 Then use the CLI (it opens your browser to approve the login):
 
 ```sh
-go run ./cmd/nook login http://localhost:8080
+go run ./cmd/nook login http://localhost:3002
 go run ./cmd/nook whoami
 go run ./cmd/nook workspace create acme --name "Acme"
 go run ./cmd/nook token create --name ci     # for scripts; shown once
@@ -208,7 +214,7 @@ make test               # unit tests with the race detector
 make test-integration   # + integration tests against real Postgres/Redis (Docker; no internet needed)
 make test-e2e-internet  # end-to-end tests that need the internet (CI: nightly and on version tags)
 make frontend-check     # dashboard: lint, types, component tests, build, generated API client
-make test-e2e-ui        # dashboard end-to-end tests in Chromium against the dev stack (frontend/e2e/README.md)
+make test-e2e-ui        # dashboard end-to-end tests in Chromium on their own installation (frontend/dashboard/e2e/README.md)
 make frontend-api       # regenerate the dashboard's API client after changing api/openapi.yaml
 make lint               # golangci-lint
 make vuln               # govulncheck

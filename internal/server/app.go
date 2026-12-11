@@ -29,7 +29,7 @@ import (
 
 // mountApplication wires the services into the JSON API, the HTML pages
 // and the agent-facing gRPC endpoint.
-func (s *Server) mountApplication(ctx context.Context, router gin.IRouter, cfg *Config, reg prometheus.Registerer) error {
+func (s *Server) mountApplication(ctx context.Context, router *gin.Engine, cfg *Config, reg prometheus.Registerer) error {
 	st := store.NewStore(s.pool)
 	site := auth.NewSite(cfg.PublicURLParsed())
 	sessions := auth.NewSessions(st, cfg.Auth)
@@ -81,6 +81,9 @@ func (s *Server) mountApplication(ctx context.Context, router gin.IRouter, cfg *
 		return err
 	}
 	dashboard.Register(router)
+	// Unknown paths: the dashboard's not-found page for browsers, the JSON
+	// error for everything else.
+	router.NoRoute(dashboard.NotFound(api.NotFound))
 	base := cfg.AppsBase()
 	// The auth host has its own redirect URL, registered with the
 	// identity provider next to the control plane's.

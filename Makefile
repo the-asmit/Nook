@@ -170,27 +170,29 @@ frontend: frontend-deps ## Build the dashboard into internal/server/ui/bundle/di
 	cd frontend && npm run build
 
 .PHONY: frontend-api
-frontend-api: frontend-deps ## Regenerate frontend/src/api/schema.ts from api/openapi.yaml (committed)
+frontend-api: frontend-deps ## Regenerate frontend/dashboard/src/api/schema.ts from api/openapi.yaml (committed)
 	cd frontend && npm run api
 
 .PHONY: frontend-api-check
 frontend-api-check: frontend-api ## Fail if the generated API client is stale (used by CI)
-	@git diff --exit-code -- frontend/src/api/schema.ts || { echo "frontend/src/api/schema.ts is stale: run make frontend-api and commit it" >&2; exit 1; }
+	@git diff --exit-code -- frontend/dashboard/src/api/schema.ts || { echo "frontend/dashboard/src/api/schema.ts is stale: run make frontend-api and commit it" >&2; exit 1; }
 
 .PHONY: frontend-lint
-frontend-lint: frontend-deps ## Lint, format-check and type-check the dashboard
+frontend-lint: frontend-deps ## Lint, format-check and type-check the dashboard and the design package
 	cd frontend && npm run lint && npm run typecheck
 
 .PHONY: frontend-test
-frontend-test: frontend-deps ## Run the dashboard's unit and component tests (Vitest)
+frontend-test: frontend-deps ## Run the unit and component tests of the dashboard and the design package (Vitest)
 	cd frontend && npm test
 
 .PHONY: frontend-check
 frontend-check: frontend-lint frontend-test frontend frontend-api-check ## Everything CI checks for the dashboard
 
 .PHONY: test-e2e-ui
-test-e2e-ui: frontend-deps ## Run the dashboard's Playwright tests against the running dev stack (see frontend/e2e/README.md)
-	cd frontend && npm run e2e
+test-e2e-ui: build ## Run the dashboard's Playwright tests on an installation of their own next to the dev stack (frontend/dashboard/e2e/README.md; ARGS=--update-snapshots)
+	@# Playwright's teardown stops the installation; the trap covers a crash or Ctrl+C.
+	trap '[ "$$NOOK_E2E_KEEP" = 1 ] || frontend/dashboard/e2e/stack.sh down' EXIT; \
+		(cd frontend && npm run e2e -- $(ARGS))
 
 .PHONY: proto
 proto: $(BUF) $(PROTOC_PLUGINS) ## Regenerate the gRPC/protobuf Go code in proto/ (committed)
@@ -328,7 +330,8 @@ tools: $(GOLANGCI_LINT) $(GOVULNCHECK) $(GOOSE) $(SQLC) $(GORELEASER) $(BUF) $(P
 
 .PHONY: clean
 clean: ## Remove build output, release archives, installed tools and the dashboard build
-	rm -rf $(BIN_DIR) dist internal/server/ui/bundle/dist frontend/node_modules frontend/test-results frontend/playwright-report
+	rm -rf $(BIN_DIR) dist internal/server/ui/bundle/dist frontend/node_modules frontend/*/node_modules frontend/packages/*/node_modules \
+		frontend/dashboard/test-results frontend/dashboard/playwright-report
 
 # Tool installation. go install builds each tool with the local Go
 # toolchain, which guarantees it understands this module's Go version.

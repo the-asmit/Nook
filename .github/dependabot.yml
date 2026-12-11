@@ -10,8 +10,9 @@ updates:
       go-dependencies:
         patterns: ["*"]
 
-  # The dashboard (frontend/package.json, exact versions, npm ci from the
-  # lockfile). New releases wait two weeks before they are proposed.
+  # The dashboard and the design package (npm workspaces under frontend/,
+  # one lockfile, exact versions). New releases wait two weeks before they
+  # are proposed.
   - package-ecosystem: npm
     directory: /frontend
     schedule:

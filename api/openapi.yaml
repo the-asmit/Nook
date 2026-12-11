@@ -27,7 +27,7 @@ info:
     **Idempotent deletes.** Deleting a member, invitation or token that is
     already gone returns `204`. Malformed IDs return `404`.
 servers:
-  - url: http://localhost:8080
+  - url: http://localhost:3002
     description: Local development (make run-server)
 security:
   - bearerToken: []
@@ -127,6 +127,19 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/server:
+    get:
+      tags: [auth]
+      operationId: getServer
+      summary: The installation's version
+      responses:
+        "200":
+          description: About this Nook installation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServerInfo" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
 
   /api/v1/auth/logout:
@@ -866,6 +879,27 @@ paths:
         "204": { description: "Revoked, or already gone." }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/workspaces/{slug}/databases:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    get:
+      tags: [databases]
+      operationId: listWorkspaceDatabases
+      summary: The databases of the workspace's apps (any member)
+      description: Each with its size, connections and the server's archiving and backups.
+      responses:
+        "200":
+          description: The databases, ordered by app.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Database" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/workspaces/{slug}/apps:
@@ -1609,6 +1643,46 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/admin/overview:
+    get:
+      tags: [admin]
+      operationId: getAdminOverview
+      summary: The installation at a glance (instance admins)
+      description: |
+        Nodes by state, apps by what they are doing, memory reserved and
+        released by sleeping apps, the app database server's state, and the
+        latest node state changes and app relocations (failover, drain).
+      responses:
+        "200":
+          description: The overview.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOverview" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/workspaces:
+    get:
+      tags: [admin]
+      operationId: listWorkspaceUsage
+      summary: Every workspace with its quota and usage (instance admins)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of workspaces, ordered by slug.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/WorkspaceUsage" } }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /api/v1/admin/workspaces/{slug}/quota:
     parameters:
       - $ref: "#/components/parameters/Slug"
@@ -2053,6 +2127,11 @@ components:
         is_instance_admin: { type: boolean }
         created_at: { type: string, format: date-time }
         last_login_at: { type: [string, "null"], format: date-time }
+    ServerInfo:
+      type: object
+      required: [version]
+      properties:
+        version: { type: string, description: "The control plane's release version." }
     Me:
       type: object
       required: [user, auth_method]
@@ -2491,6 +2570,73 @@ components:
         retention: { type: string }
         current: { $ref: "#/components/schemas/DatabaseServer" }
         servers: { type: array, items: { $ref: "#/components/schemas/DatabaseServer" } }
+    WorkspaceUsage:
+      type: object
+      required: [slug, name, personal, created_at, members, quota, usage]
+      properties:
+        slug: { $ref: "#/components/schemas/Slug" }
+        name: { type: string }
+        personal: { type: boolean }
+        created_at: { type: string, format: date-time }
+        members: { type: integer, format: int64 }
+        quota: { $ref: "#/components/schemas/Quota" }
+        usage:
+          type: object
+          required: [apps, memory_mb, databases, builds]
+          properties:
+            apps: { type: integer, format: int64 }
+            memory_mb: { type: integer, format: int64, description: Memory the workspace's running instances reserve. }
+            databases: { type: integer, format: int64 }
+            builds: { type: integer, format: int64, description: Builds running now. }
+    AdminOverview:
+      type: object
+      required: [nodes, apps, memory, database_server, events]
+      properties:
+        nodes:
+          type: object
+          required: [total, ready, draining, suspect, dead, joining]
+          properties:
+            total: { type: integer, format: int64 }
+            ready: { type: integer, format: int64 }
+            draining: { type: integer, format: int64 }
+            suspect: { type: integer, format: int64 }
+            dead: { type: integer, format: int64 }
+            joining: { type: integer, format: int64 }
+        apps:
+          type: object
+          required: [total, running, sleeping, crashed, stopped]
+          properties:
+            total: { type: integer, format: int64 }
+            running: { type: integer, format: int64 }
+            sleeping: { type: integer, format: int64 }
+            crashed: { type: integer, format: int64 }
+            stopped: { type: integer, format: int64 }
+        memory:
+          type: object
+          required: [total_bytes, reserved_mb, freed_by_sleeping_mb, sleeping_apps]
+          properties:
+            total_bytes: { type: integer, format: int64, description: The live nodes' memory. }
+            reserved_mb: { type: integer, format: int64, description: What running instances reserve. }
+            freed_by_sleeping_mb: { type: integer, format: int64, description: What sleeping apps released. }
+            sleeping_apps: { type: integer, format: int64 }
+        database_server:
+          type: string
+          description: The app database server's state, empty when none runs.
+        events:
+          type: array
+          description: The latest node state changes and app relocations, newest first.
+          items:
+            type: object
+            required: [at, kind, node]
+            properties:
+              at: { type: string, format: date-time }
+              kind: { type: string, enum: [node, failover, drain] }
+              node: { type: string }
+              from: { type: string }
+              to: { type: string }
+              reason: { type: string }
+              app: { type: string }
+              workspace: { type: string }
     Quota:
       type: object
       required: [max_apps, max_concurrent_builds, max_memory_mb, default]

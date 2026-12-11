@@ -57,6 +57,11 @@ func ConfigureGin(env config.Environment, logger *slog.Logger) {
 	}
 }
 
+// NotFound is the JSON answer for paths no route matches.
+func NotFound(c *gin.Context) {
+	httpserver.AbortWithError(c, http.StatusNotFound, "not_found", "no such endpoint")
+}
+
 // NewRouter builds the HTTP handler for the control plane.
 func NewRouter(d *Deps) (*gin.Engine, error) {
 	if d == nil || d.Logger == nil || d.Registry == nil {
@@ -88,9 +93,7 @@ func NewRouter(d *Deps) (*gin.Engine, error) {
 		httpserver.RequestTimeout(d.HTTP.RequestTimeout, d.StreamingRoutes...),
 	)
 
-	r.NoRoute(func(c *gin.Context) {
-		httpserver.AbortWithError(c, http.StatusNotFound, "not_found", "no such endpoint")
-	})
+	r.NoRoute(NotFound)
 	r.NoMethod(func(c *gin.Context) {
 		httpserver.AbortWithError(c, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed for this endpoint")
 	})
