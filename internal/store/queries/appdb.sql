@@ -89,6 +89,14 @@ UPDATE app_db_servers SET state = 'removed', removed_at = now(), stopped_at = co
 WHERE id = @id AND state IN ('fenced', 'failed')
 RETURNING *;
 
+-- name: ListNeverRanDBServers :many
+-- Failed or replaced servers that never ran, on nodes that are up: their
+-- volumes hold nothing (a failed start), so they are removed.
+SELECT s.* FROM app_db_servers s JOIN nodes n ON n.id = s.node_id
+WHERE s.state IN ('failed', 'fenced') AND s.running_at IS NULL AND n.status = 'ready'
+ORDER BY s.generation
+LIMIT @row_limit;
+
 -- name: ListUnstoppedOldDBServers :many
 -- Replaced or failed servers whose container may still run, on nodes
 -- whose agents can be told to stop it (fencing).

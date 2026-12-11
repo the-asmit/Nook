@@ -1530,6 +1530,76 @@ func (q *Queries) ListExpiredDBDumps(ctx context.Context, rowLimit int32) ([]App
 	return items, nil
 }
 
+const listNeverRanDBServers = `-- name: ListNeverRanDBServers :many
+SELECT s.id, s.generation, s.state, s.mode, s.cause, s.cause_at, s.node_id, s.node_name, s.address, s.port, s.memory_mb, s.superuser_password, s.password_key_version, s.backup_key_version, s.start_sent_at, s.running_at, s.tls_expires_at, s.last_error, s.checked_at, s.archived_count, s.last_archived_wal, s.last_archived_at, s.archive_failed_count, s.last_failed_wal, s.last_failed_at, s.databases_size_bytes, s.connections, s.backup_started_at, s.last_backup_at, s.last_backup_name, s.last_backup_error, s.move_to_node_id, s.stop_requested_at, s.stop_sent_at, s.final_wal, s.stopped_at, s.fenced_at, s.removed_at, s.created_at, s.updated_at FROM app_db_servers s JOIN nodes n ON n.id = s.node_id
+WHERE s.state IN ('failed', 'fenced') AND s.running_at IS NULL AND n.status = 'ready'
+ORDER BY s.generation
+LIMIT $1
+`
+
+// Failed or replaced servers that never ran, on nodes that are up: their
+// volumes hold nothing (a failed start), so they are removed.
+func (q *Queries) ListNeverRanDBServers(ctx context.Context, rowLimit int32) ([]AppDbServer, error) {
+	rows, err := q.db.Query(ctx, listNeverRanDBServers, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AppDbServer{}
+	for rows.Next() {
+		var i AppDbServer
+		if err := rows.Scan(
+			&i.ID,
+			&i.Generation,
+			&i.State,
+			&i.Mode,
+			&i.Cause,
+			&i.CauseAt,
+			&i.NodeID,
+			&i.NodeName,
+			&i.Address,
+			&i.Port,
+			&i.MemoryMb,
+			&i.SuperuserPassword,
+			&i.PasswordKeyVersion,
+			&i.BackupKeyVersion,
+			&i.StartSentAt,
+			&i.RunningAt,
+			&i.TlsExpiresAt,
+			&i.LastError,
+			&i.CheckedAt,
+			&i.ArchivedCount,
+			&i.LastArchivedWal,
+			&i.LastArchivedAt,
+			&i.ArchiveFailedCount,
+			&i.LastFailedWal,
+			&i.LastFailedAt,
+			&i.DatabasesSizeBytes,
+			&i.Connections,
+			&i.BackupStartedAt,
+			&i.LastBackupAt,
+			&i.LastBackupName,
+			&i.LastBackupError,
+			&i.MoveToNodeID,
+			&i.StopRequestedAt,
+			&i.StopSentAt,
+			&i.FinalWal,
+			&i.StoppedAt,
+			&i.FencedAt,
+			&i.RemovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnstoppedOldDBServers = `-- name: ListUnstoppedOldDBServers :many
 SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at FROM app_db_servers s
 WHERE s.state IN ('fenced', 'failed') AND s.stopped_at IS NULL

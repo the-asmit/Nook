@@ -1069,9 +1069,13 @@ type Hello struct {
 	// App database server containers on the node. The control plane stops
 	// those that are no longer current (fencing) and starts the current one
 	// if it is not running.
-	Databases     []*DatabaseReport `protobuf:"bytes,4,rep,name=databases,proto3" json:"databases,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Databases []*DatabaseReport `protobuf:"bytes,4,rep,name=databases,proto3" json:"databases,omitempty"`
+	// Server IDs of the app database volumes (nook-db-<id>) on the node's
+	// Docker engine, with or without a container. The control plane removes
+	// those of servers that never ran (a failed start leaves an empty one).
+	DatabaseVolumes []string `protobuf:"bytes,5,rep,name=database_volumes,json=databaseVolumes,proto3" json:"database_volumes,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Hello) Reset() {
@@ -1128,6 +1132,13 @@ func (x *Hello) GetInstances() []*InstanceReport {
 func (x *Hello) GetDatabases() []*DatabaseReport {
 	if x != nil {
 		return x.Databases
+	}
+	return nil
+}
+
+func (x *Hello) GetDatabaseVolumes() []string {
+	if x != nil {
+		return x.DatabaseVolumes
 	}
 	return nil
 }
@@ -4134,12 +4145,13 @@ const file_nook_agent_v1_node_service_proto_rawDesc = "" +
 	"\x0fConnectResponse\x12<\n" +
 	"\baccepted\x18\x01 \x01(\v2\x1e.nook.agent.v1.ConnectAcceptedH\x00R\baccepted\x122\n" +
 	"\acommand\x18\x02 \x01(\v2\x16.nook.agent.v1.CommandH\x00R\acommandB\t\n" +
-	"\amessage\"\xd8\x01\n" +
+	"\amessage\"\x83\x02\n" +
 	"\x05Hello\x12+\n" +
 	"\x04info\x18\x01 \x01(\v2\x17.nook.agent.v1.NodeInfoR\x04info\x12(\n" +
 	"\x10active_build_ids\x18\x02 \x03(\tR\x0eactiveBuildIds\x12;\n" +
 	"\tinstances\x18\x03 \x03(\v2\x1d.nook.agent.v1.InstanceReportR\tinstances\x12;\n" +
-	"\tdatabases\x18\x04 \x03(\v2\x1d.nook.agent.v1.DatabaseReportR\tdatabases\"\xfe\x01\n" +
+	"\tdatabases\x18\x04 \x03(\v2\x1d.nook.agent.v1.DatabaseReportR\tdatabases\x12)\n" +
+	"\x10database_volumes\x18\x05 \x03(\tR\x0fdatabaseVolumes\"\xfe\x01\n" +
 	"\x0fConnectAccepted\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12H\n" +
 	"\x12heartbeat_interval\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x11heartbeatInterval\x12:\n" +
