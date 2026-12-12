@@ -5,6 +5,7 @@ package testinfra
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -40,6 +41,18 @@ done
 echo "routing $NOOK_MODE with $ipt: $NOOK_BRIDGES"
 `
 
+// routeScript puts a host route for $NOOK_ADDR onto bridge $NOOK_BRIDGE
+// (metric 0, ahead of routes with the same key), or removes it again.
+// Only the route on that bridge is ever touched.
+const routeScript = `set -u
+ip route del "$NOOK_ADDR/32" dev "$NOOK_BRIDGE" metric 0 2>/dev/null
+if [ "$NOOK_MODE" = add ]; then
+  ip route prepend "$NOOK_ADDR/32" dev "$NOOK_BRIDGE" metric 0 || exit 1
+  ip route get "$NOOK_ADDR"
+fi
+exit 0
+`
+
 // AllowRouting makes the bridges of networks behave like a routed network:
 // a native Docker engine (Docker 28 and later) drops traffic between
 // bridge networks, which stand-ins for other hosts (a LAN, the registry,
@@ -57,57 +70,16 @@ func AllowRouting(ctx context.Context, networks ...string) (func(), error) {
 	defer cancel()
 	var bridges []string
 	for _, name := range networks {
-		nw, err := d.NetworkInspect(ctx, name, client.NetworkInspectOptions{})
+		br, err := bridgeName(ctx, d, name)
 		if err != nil {
 			_ = d.Close()
-			return nil, fmt.Errorf("inspect network %s: %w", name, err)
-		}
-		br := nw.Network.Options["com.docker.network.bridge.name"]
-		if br == "" {
-			br = "br-" + nw.Network.ID[:12] // Docker's name for a user-defined bridge
+			return nil, err
 		}
 		bridges = append(bridges, br)
 	}
 	run := func(ctx context.Context, mode string) error {
-		if err := EnsureImage(ctx, IPTablesImage); err != nil {
-			return err
-		}
-		created, err := d.ContainerCreate(ctx, client.ContainerCreateOptions{
-			Config: &container.Config{
-				Image: IPTablesImage, User: "0:0", Entrypoint: []string{"/bin/sh", "-c", routingScript},
-				Env: []string{"NOOK_MODE=" + mode, "NOOK_BRIDGES=" + strings.Join(bridges, " ")},
-			},
-			HostConfig: &container.HostConfig{
-				NetworkMode: "host", CapDrop: []string{"ALL"}, CapAdd: []string{"NET_ADMIN", "NET_RAW"},
-				SecurityOpt: []string{"no-new-privileges:true"}, ReadonlyRootfs: true,
-			},
-		})
-		if err != nil {
-			return fmt.Errorf("create the routing helper: %w", err)
-		}
-		defer func() {
-			_, _ = d.ContainerRemove(context.WithoutCancel(ctx), created.ID, client.ContainerRemoveOptions{Force: true})
-		}()
-		wait := d.ContainerWait(ctx, created.ID, client.ContainerWaitOptions{Condition: container.WaitConditionNextExit})
-		if _, err := d.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
-			return fmt.Errorf("start the routing helper: %w", err)
-		}
-		var code int64
-		select {
-		case res := <-wait.Result:
-			code = res.StatusCode
-		case err := <-wait.Error:
-			return fmt.Errorf("wait for the routing helper: %w", err)
-		}
-		if code != 0 {
-			var out strings.Builder
-			if logs, err := d.ContainerLogs(ctx, created.ID, client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true}); err == nil {
-				_, _ = stdcopy.StdCopy(&out, &out, logs)
-				_ = logs.Close()
-			}
-			return fmt.Errorf("routing helper exited %d: %s", code, strings.TrimSpace(out.String()))
-		}
-		return nil
+		return runHostHelper(ctx, d, IPTablesImage, routingScript,
+			[]string{"NOOK_MODE=" + mode, "NOOK_BRIDGES=" + strings.Join(bridges, " ")})
 	}
 	if err := run(ctx, "add"); err != nil {
 		_ = d.Close()
@@ -120,4 +92,99 @@ func AllowRouting(ctx context.Context, networks ...string) (func(), error) {
 		_ = run(ctx, "remove")
 		_ = d.Close()
 	}, nil
+}
+
+// RouteToNetwork sends the host's traffic for addr to the bridge of
+// network, ahead of any route the host already has for it. A stand-in at
+// addr otherwise loses to a more specific host route: cloud VMs route the
+// metadata address 169.254.169.254/32 to their real metadata service
+// (Azure, and so GitHub's Azure runners, through DHCP), which beats the
+// stand-in network's own subnet route. The returned function removes the
+// route (removing the network does too).
+func RouteToNetwork(ctx context.Context, network string, addr netip.Addr) (func(), error) {
+	if !addr.Is4() {
+		return nil, fmt.Errorf("route to %s: only IPv4 addresses are supported", addr)
+	}
+	d, err := client.New(client.FromEnv)
+	if err != nil {
+		return nil, fmt.Errorf("docker client: %w", err)
+	}
+	parent := ctx
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	br, err := bridgeName(ctx, d, network)
+	if err != nil {
+		_ = d.Close()
+		return nil, err
+	}
+	run := func(ctx context.Context, mode string) error {
+		return runHostHelper(ctx, d, BusyboxImage, routeScript,
+			[]string{"NOOK_MODE=" + mode, "NOOK_BRIDGE=" + br, "NOOK_ADDR=" + addr.String()})
+	}
+	if err := run(ctx, "add"); err != nil {
+		_ = d.Close()
+		return nil, fmt.Errorf("route %s to network %s: %w", addr, network, err)
+	}
+	return func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 2*time.Minute)
+		defer cancel()
+		_ = run(ctx, "remove")
+		_ = d.Close()
+	}, nil
+}
+
+// bridgeName returns the Linux bridge of a Docker bridge network.
+func bridgeName(ctx context.Context, d *client.Client, network string) (string, error) {
+	nw, err := d.NetworkInspect(ctx, network, client.NetworkInspectOptions{})
+	if err != nil {
+		return "", fmt.Errorf("inspect network %s: %w", network, err)
+	}
+	if br := nw.Network.Options["com.docker.network.bridge.name"]; br != "" {
+		return br, nil
+	}
+	return "br-" + nw.Network.ID[:12], nil // Docker's name for a user-defined bridge
+}
+
+// runHostHelper runs script with sh in a throwaway container of image in
+// the host's network namespace, with NET_ADMIN and NET_RAW only, and fails
+// with its output unless it exits 0.
+func runHostHelper(ctx context.Context, d *client.Client, image, script string, env []string) error {
+	if err := EnsureImage(ctx, image); err != nil {
+		return err
+	}
+	created, err := d.ContainerCreate(ctx, client.ContainerCreateOptions{
+		Config: &container.Config{
+			Image: image, User: "0:0", Entrypoint: []string{"/bin/sh", "-c", script}, Env: env,
+		},
+		HostConfig: &container.HostConfig{
+			NetworkMode: "host", CapDrop: []string{"ALL"}, CapAdd: []string{"NET_ADMIN", "NET_RAW"},
+			SecurityOpt: []string{"no-new-privileges:true"}, ReadonlyRootfs: true,
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("create the host network helper: %w", err)
+	}
+	defer func() {
+		_, _ = d.ContainerRemove(context.WithoutCancel(ctx), created.ID, client.ContainerRemoveOptions{Force: true})
+	}()
+	wait := d.ContainerWait(ctx, created.ID, client.ContainerWaitOptions{Condition: container.WaitConditionNextExit})
+	if _, err := d.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
+		return fmt.Errorf("start the host network helper: %w", err)
+	}
+	var code int64
+	select {
+	case res := <-wait.Result:
+		code = res.StatusCode
+	case err := <-wait.Error:
+		return fmt.Errorf("wait for the host network helper: %w", err)
+	}
+	if code != 0 {
+		var out strings.Builder
+		if logs, err := d.ContainerLogs(ctx, created.ID, client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true}); err == nil {
+			_, _ = stdcopy.StdCopy(&out, &out, logs)
+			_ = logs.Close()
+		}
+		return fmt.Errorf("host network helper exited %d: %s", code, strings.TrimSpace(out.String()))
+	}
+	return nil
 }
