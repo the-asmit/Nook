@@ -252,7 +252,9 @@ SHARD ?= 1/1
 
 .PHONY: test-integration-packages
 test-integration-packages: ## Run unit + integration tests of every package except internal/server
-	go test $(INTEGRATION_FLAGS) -timeout=25m $$(go list ./... | grep -v '^$(MODULE)/internal/server$$')
+	@# List with the tag too: packages made only of integration-tagged
+	@# files (internal/testinfra) are invisible to a plain `go list`.
+	go test $(INTEGRATION_FLAGS) -timeout=25m $$(go list -tags=integration ./... | grep -v '^$(MODULE)/internal/server$$')
 
 .PHONY: test-integration-server
 test-integration-server: ## Run internal/server's unit + integration tests, shard SHARD=k/n of them
