@@ -124,7 +124,7 @@ func (d *databases) backup(cmd *agentv1.BackupDatabaseCommand) error {
 		return errBusy
 	}
 	retain := cmd.GetRetainAfter().AsTime().UTC().Format(time.RFC3339)
-	d.wg.Go(func() {
+	go func() {
 		defer d.release(key)
 		res := &agentv1.DatabaseBackupFinished{ServerId: id}
 		name, err := d.runBackup(ctx, id, retain)
@@ -136,7 +136,7 @@ func (d *databases) backup(cmd *agentv1.BackupDatabaseCommand) error {
 			d.logger.Info("base backup finished", "server", id, "backup", name)
 		}
 		d.outbox.push(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_DatabaseBackupFinished{DatabaseBackupFinished: res}})
-	})
+	}()
 	return nil
 }
 
@@ -184,7 +184,7 @@ func (d *databases) dump(cmd *agentv1.DumpDatabaseCommand) error {
 	if !ok {
 		return errBusy
 	}
-	d.wg.Go(func() {
+	go func() {
 		defer d.release(cmd.GetDumpId())
 		res := &agentv1.DatabaseDumpFinished{DumpId: cmd.GetDumpId(), Stage: agentv1.DumpStage_DUMP_STAGE_DUMPED}
 		size, sum, err := d.runDump(ctx, cmd)
@@ -194,7 +194,7 @@ func (d *databases) dump(cmd *agentv1.DumpDatabaseCommand) error {
 			res.Ok, res.SizeBytes, res.Sha256 = true, size, sum
 		}
 		d.outbox.push(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_DatabaseDumpFinished{DatabaseDumpFinished: res}})
-	})
+	}()
 	return nil
 }
 
@@ -259,7 +259,7 @@ func (d *databases) upload(cmd *agentv1.UploadDumpCommand) error {
 	if !ok {
 		return errBusy
 	}
-	d.wg.Go(func() {
+	go func() {
 		defer d.release(cmd.GetDumpId())
 		res := &agentv1.DatabaseDumpFinished{DumpId: cmd.GetDumpId(), Stage: agentv1.DumpStage_DUMP_STAGE_UPLOADED}
 		if err := d.runUpload(ctx, cmd); err != nil {
@@ -269,7 +269,7 @@ func (d *databases) upload(cmd *agentv1.UploadDumpCommand) error {
 		}
 		d.removeDump(cmd.GetDumpId())
 		d.outbox.push(&agentv1.ConnectRequest{Message: &agentv1.ConnectRequest_DatabaseDumpFinished{DatabaseDumpFinished: res}})
-	})
+	}()
 	return nil
 }
 

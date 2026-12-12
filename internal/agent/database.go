@@ -103,13 +103,19 @@ func (d *databases) claim(id, op string) (context.Context, bool) {
 		return nil, false
 	}
 	d.busy[id] = op
+	// Counted under the lock close takes before it waits: an operation
+	// is either refused or waited for, and never added while close
+	// already waits on a zero count (a race on the WaitGroup).
+	d.wg.Add(1)
 	return d.ctx, true
 }
 
+// release ends an operation claim started.
 func (d *databases) release(id string) {
 	d.mu.Lock()
 	delete(d.busy, id)
 	d.mu.Unlock()
+	d.wg.Done()
 }
 
 func validateStartDatabase(cmd *agentv1.StartDatabaseCommand) error {
@@ -148,10 +154,10 @@ func (d *databases) start(cmd *agentv1.StartDatabaseCommand) error {
 	d.mu.Lock()
 	delete(d.stopping, cmd.GetServerId())
 	d.mu.Unlock()
-	d.wg.Go(func() {
+	go func() {
 		defer d.release(cmd.GetServerId())
 		d.run(ctx, cmd)
-	})
+	}()
 	return nil
 }
 
@@ -340,7 +346,7 @@ func (d *databases) stop(cmd *agentv1.StopDatabaseCommand) error {
 	if !ok {
 		return errors.New("an operation on this database server is in progress; try again")
 	}
-	d.wg.Go(func() {
+	go func() {
 		defer d.release(id)
 		finalWAL, err := d.stopServer(ctx, id, cmd.GetFinalArchive(), cmd.GetRemove())
 		if err != nil {
@@ -350,7 +356,7 @@ func (d *databases) stop(cmd *agentv1.StopDatabaseCommand) error {
 		}
 		d.logger.Info("app database server stopped", "server", id, "final_wal", finalWAL, "removed", cmd.GetRemove())
 		d.report(&agentv1.DatabaseStatus{ServerId: id, State: agentv1.DatabaseState_DATABASE_STATE_STOPPED, FinalWal: finalWAL})
-	})
+	}()
 	return nil
 }
 
