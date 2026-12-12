@@ -61,11 +61,19 @@ func TestAppDatabaseFailoverAfterNodeDeath(t *testing.T) {
 	d, before := dbFailoverEnv(t)
 	gen1 := d.servers()[0]
 	su := d.superuser()
-	wal, _ := lastArchived(t, su)
-	eventually(t, dbArchiveTimeout+15*time.Second, "the notes to be archived", func() bool {
-		w, _ := lastArchived(t, su)
-		return w != wal
+	// Archived data is never lost: complete the notes' segment and wait
+	// until it is archived.
+	notes := switchWAL(t, su)
+	eventually(t, dbArchiveTimeout+15*time.Second, "the notes' segment "+notes+" to be archived", func() bool {
+		return archivedThrough(t, su, notes)
 	})
+	// Without a switch, a commit is archived within archive_timeout (the
+	// RPO), so it survives too.
+	if out := d.appQuery(d.ws, "notes", "INSERT INTO notes (body) VALUES ('three') RETURNING 'x'"); strings.HasPrefix(out, "error") && !strings.Contains(out, "no rows") {
+		t.Fatalf("insert: %s", out)
+	}
+	took := waitArchivedWithinRPO(t, su, currentWALFile(t, su), time.Now())
+	t.Logf("a commit was archived %s after it (archive_timeout %s)", took.Round(100*time.Millisecond), dbArchiveTimeout)
 	// Written after the last archive: may be lost (RPO = archive_timeout).
 	_ = d.appQuery(d.ws, "notes", "INSERT INTO notes (body) VALUES ('maybe') RETURNING 'x'")
 
@@ -97,7 +105,7 @@ func TestAppDatabaseFailoverAfterNodeDeath(t *testing.T) {
 		t.Fatal("DATABASE_URL did not change")
 	}
 	out := d.appQuery(d.ws, "notes", "SELECT string_agg(body, ',' ORDER BY id) FROM notes WHERE body <> 'maybe'")
-	if out != "ok one,two" {
+	if out != "ok one,two,three" {
 		t.Fatalf("archived rows after the restore: %s", out)
 	}
 	// The old server still runs on the dead node, but apps cannot reach
@@ -119,7 +127,7 @@ func TestAppDatabaseFailoverAfterNodeDeath(t *testing.T) {
 	if !volumeExists(t, "nook-db-"+gen1.ID.String()) {
 		t.Fatal("the old server's volume must stay until an admin removes it")
 	}
-	if out := d.appQuery(d.ws, "notes", "SELECT count(*)::text FROM notes WHERE body <> 'maybe'"); out != "ok 2" {
+	if out := d.appQuery(d.ws, "notes", "SELECT count(*)::text FROM notes WHERE body <> 'maybe'"); out != "ok 3" {
 		t.Fatalf("after the node returned: %s", out)
 	}
 	expectStatus(t, d.as(d.alice, http.MethodDelete, "/api/v1/admin/database/servers/"+gen2.ID.String(), nil), http.StatusConflict, "remove the current server")

@@ -86,21 +86,12 @@ func TestAppDatabaseLifecycle(t *testing.T) {
 	// Archiving: a write is in the object store within archive_timeout
 	// (plus the monitor's look), encrypted.
 	su := d.superuser()
-	walBefore, _ := lastArchived(t, su)
 	if out := d.appQuery(d.ws, "alpha", "INSERT INTO notes (body) VALUES ('archived') RETURNING id::text"); out != "ok 2" {
 		t.Fatalf("insert: %s", out)
 	}
 	wrote := time.Now()
-	var wal string
-	eventually(t, dbArchiveTimeout+15*time.Second, "the write to be archived", func() bool {
-		var at *time.Time
-		wal, at = lastArchived(t, su)
-		return wal != walBefore && at != nil && at.After(wrote.Add(-time.Second))
-	})
-	took := time.Since(wrote)
-	if took > dbArchiveTimeout+5*time.Second {
-		t.Fatalf("archived after %s; archive_timeout is %s", took, dbArchiveTimeout)
-	}
+	wal := currentWALFile(t, su)
+	took := waitArchivedWithinRPO(t, su, wal, wrote)
 	t.Logf("a write was archived %s after it committed (archive_timeout %s)", took.Round(100*time.Millisecond), dbArchiveTimeout)
 	objects := minioObjects(t, d.prefix)
 	walKey := d.prefix + "/wal_005/" + wal + ".lz4"
