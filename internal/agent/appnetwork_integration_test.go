@@ -22,16 +22,7 @@ import (
 // again instead of being left without a container, which over time
 // exhausts the engine's address pools.
 func TestFailedStartLeavesNoAppNetwork(t *testing.T) {
-	d, err := newDocker()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = d.close() })
-	m := &instances{
-		docker: d, logger: slog.New(slog.NewTextHandler(io.Discard, nil)), nodeID: func() string { return "n1" },
-		advertise: netip.MustParseAddr("127.0.0.1"), publish: netip.MustParseAddr("127.0.0.1"),
-		m: map[string]*instance{}, logs: map[string]context.CancelFunc{},
-	}
+	m, d := testInstances(t)
 	appID := uuid.NewV7().String()
 	name, _ := appNetwork(appID)
 	t.Cleanup(func() { _, _ = d.client.NetworkRemove(context.Background(), name, client.NetworkRemoveOptions{}) })
@@ -43,4 +34,42 @@ func TestFailedStartLeavesNoAppNetwork(t *testing.T) {
 	if _, err := d.client.NetworkInspect(t.Context(), name, client.NetworkInspectOptions{}); err == nil {
 		t.Fatalf("the network %s outlived the failed start", name)
 	}
+}
+
+// TestCanceledStartLeavesNoAppNetwork: a start canceled while it creates
+// the network (the agent stops) may still have created it, since the
+// request can reach the engine before the cancellation; the failed start
+// removes it. The network made beforehand stands in for that case.
+func TestCanceledStartLeavesNoAppNetwork(t *testing.T) {
+	m, d := testInstances(t)
+	appID := uuid.NewV7().String()
+	name, _ := appNetwork(appID)
+	if _, err := m.ensureAppNetwork(t.Context(), appID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = d.client.NetworkRemove(context.Background(), name, client.NetworkRemoveOptions{}) })
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	cmd := &agentv1.StartInstanceCommand{InstanceId: uuid.NewV7().String(), AppId: appID, Port: 8080}
+	if _, err := m.createOrReuse(ctx, cmd, "nook-test-missing@sha256:"+strings.Repeat("0", 64)); err == nil {
+		t.Fatal("a canceled start succeeded")
+	}
+	if _, err := d.client.NetworkInspect(t.Context(), name, client.NetworkInspectOptions{}); err == nil {
+		t.Fatalf("the network %s outlived the canceled start", name)
+	}
+}
+
+// testInstances is an instance manager on the local engine.
+func testInstances(t *testing.T) (*instances, *docker) {
+	t.Helper()
+	d, err := newDocker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.close() })
+	return &instances{
+		docker: d, logger: slog.New(slog.NewTextHandler(io.Discard, nil)), nodeID: func() string { return "n1" },
+		advertise: netip.MustParseAddr("127.0.0.1"), publish: netip.MustParseAddr("127.0.0.1"),
+		m: map[string]*instance{}, logs: map[string]context.CancelFunc{},
+	}, d
 }
