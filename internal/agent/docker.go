@@ -148,7 +148,9 @@ func (d *docker) ensureImage(ctx context.Context, ref string) error {
 }
 
 // runOnce runs a short-lived container to completion and returns its exit
-// code and combined output (at most 64 KiB). The container is removed.
+// code and combined output (at most 64 KiB). The container is removed with
+// its anonymous volumes: an image that declares a VOLUME (BuildKit's, for
+// the start-up check) would otherwise leave one behind on every run.
 func (d *docker) runOnce(ctx context.Context, spec client.ContainerCreateOptions) (int64, string, error) {
 	created, err := d.client.ContainerCreate(ctx, spec)
 	if err != nil {
@@ -157,7 +159,7 @@ func (d *docker) runOnce(ctx context.Context, spec client.ContainerCreateOptions
 	defer func() {
 		rmCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 		defer cancel()
-		_, _ = d.client.ContainerRemove(rmCtx, created.ID, client.ContainerRemoveOptions{Force: true})
+		_, _ = d.client.ContainerRemove(rmCtx, created.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	}()
 	wait := d.client.ContainerWait(ctx, created.ID, client.ContainerWaitOptions{Condition: container.WaitConditionNextExit})
 	if _, startErr := d.client.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); startErr != nil {

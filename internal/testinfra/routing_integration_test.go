@@ -109,7 +109,7 @@ func runHTTPStandIn(t *testing.T, d *client.Client, nw string, addr netip.Addr) 
 	t.Cleanup(func() {
 		rmCtx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		_, _ = d.ContainerRemove(rmCtx, created.ID, client.ContainerRemoveOptions{Force: true})
+		_, _ = d.ContainerRemove(rmCtx, created.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	})
 	if _, err := d.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func probe(t *testing.T, d *client.Client, url string, nw ...string) bool {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = d.ContainerRemove(context.WithoutCancel(ctx), created.ID, client.ContainerRemoveOptions{Force: true})
+		_, _ = d.ContainerRemove(context.WithoutCancel(ctx), created.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	}()
 	wait := d.ContainerWait(ctx, created.ID, client.ContainerWaitOptions{Condition: container.WaitConditionNextExit})
 	if _, err := d.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
