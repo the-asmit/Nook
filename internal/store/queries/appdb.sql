@@ -97,6 +97,18 @@ WHERE s.state IN ('failed', 'fenced') AND s.running_at IS NULL AND n.status = 'r
 ORDER BY s.generation
 LIMIT @row_limit;
 
+-- name: ListExpiredDBServerVolumes :many
+-- Replaced or failed servers that ran and are stopped, on nodes that are
+-- up, replaced before @replaced_before (when the next generation was
+-- created), once a newer generation has a completed base backup.
+SELECT s.* FROM app_db_servers s JOIN nodes n ON n.id = s.node_id
+WHERE s.state IN ('failed', 'fenced') AND s.running_at IS NOT NULL AND s.stopped_at IS NOT NULL
+  AND n.status = 'ready'
+  AND (SELECT min(r.cause_at) FROM app_db_servers r WHERE r.generation > s.generation) < @replaced_before
+  AND EXISTS (SELECT 1 FROM app_db_servers b WHERE b.generation > s.generation AND b.last_backup_at IS NOT NULL)
+ORDER BY s.generation
+LIMIT @row_limit;
+
 -- name: ListUnstoppedOldDBServers :many
 -- Replaced or failed servers whose container may still run, on nodes
 -- whose agents can be told to stop it (fencing).
