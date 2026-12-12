@@ -59,6 +59,10 @@ var (
 
 func dbName(serverID string) string { return dbNamePrefix + serverID }
 
+// errDatabaseBusy means the same operation on the server (or the same
+// dump) is already running; commands report it as BUSY.
+var errDatabaseBusy = errors.New("an operation on this database server is in progress; try again")
+
 // dbBridge names the Linux bridge of the database network.
 func dbBridge(name string) string {
 	if name == defaultDBNetwork {
@@ -344,7 +348,7 @@ func (d *databases) stop(cmd *agentv1.StopDatabaseCommand) error {
 	d.mu.Unlock()
 	ctx, ok := d.claim(id, "stop")
 	if !ok {
-		return errors.New("an operation on this database server is in progress; try again")
+		return errDatabaseBusy
 	}
 	go func() {
 		defer d.release(id)

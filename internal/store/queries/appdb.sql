@@ -124,10 +124,25 @@ WHERE id = @id;
 
 -- name: DBServerBackupStarted :one
 -- Claims the next base backup (none may be running, or the last claim is
--- stale).
-UPDATE app_db_servers SET backup_started_at = now(), updated_at = now()
+-- stale). The claim is unconfirmed until the agent takes the command.
+UPDATE app_db_servers SET backup_started_at = @now, backup_confirmed_at = NULL, updated_at = now()
 WHERE id = @id AND state = 'running' AND (backup_started_at IS NULL OR backup_started_at < @stale_before)
 RETURNING *;
+
+-- name: DBServerBackupReclaim :one
+-- Takes back a claim nobody confirmed since before @unconfirmed_before (the
+-- leader that sent it lost leadership while sending), to send it again;
+-- the new claim time spaces the attempts.
+UPDATE app_db_servers SET backup_started_at = @now, updated_at = now()
+WHERE id = @id AND state = 'running' AND backup_confirmed_at IS NULL
+  AND backup_started_at IS NOT NULL AND backup_started_at < @unconfirmed_before
+RETURNING *;
+
+-- name: DBServerBackupConfirmed :exec
+-- The agent took the command of the claim made at @started_at (or already
+-- runs the backup); the backup's end clears the claim.
+UPDATE app_db_servers SET backup_confirmed_at = now(), updated_at = now()
+WHERE id = @id AND backup_started_at = @started_at AND backup_confirmed_at IS NULL;
 
 -- name: AnyDBServerBackup :one
 -- Whether a base backup exists to restore from: every generation backs up
@@ -136,7 +151,7 @@ SELECT EXISTS (SELECT 1 FROM app_db_servers WHERE last_backup_at IS NOT NULL)::b
 
 -- name: DBServerBackupFinished :exec
 UPDATE app_db_servers
-SET backup_started_at = NULL,
+SET backup_started_at = NULL, backup_confirmed_at = NULL,
     last_backup_at = CASE WHEN @ok::boolean THEN now() ELSE last_backup_at END,
     last_backup_name = CASE WHEN @ok::boolean THEN @backup_name::text ELSE last_backup_name END,
     last_backup_error = @backup_error, updated_at = now()

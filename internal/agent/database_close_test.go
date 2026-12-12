@@ -6,6 +6,10 @@ import (
 	"strconv"
 	"sync/atomic"
 	"testing"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	agentv1 "github.com/the-asmit/nook/proto/nook/agent/v1"
 )
 
 // TestClosingWaitsForEveryClaimedOperation: close refuses new operations
@@ -45,5 +49,30 @@ func TestClosingWaitsForEveryClaimedOperation(t *testing.T) {
 		if _, ok := d.claim("late", "op"); ok {
 			t.Fatal("an operation was claimed after close")
 		}
+	}
+}
+
+// TestDuplicateBackupIsBusy: a backup command for a server whose backup
+// already runs (sent again by a new leader) answers BUSY, which the
+// control plane takes as confirmation, not FAILED.
+func TestDuplicateBackupIsBusy(t *testing.T) {
+	m, err := newAgentMetrics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := "01a26a3c-2de6-7a22-9c87-d4513d81c7aa"
+	a := &Agent{metrics: m, databases: &databases{
+		ctx: context.Background(), busy: map[string]string{"backup:" + id: "backup"}, stopping: map[string]bool{},
+	}}
+	cmd := &agentv1.Command{CommandId: "c1", Kind: &agentv1.Command_BackupDatabase{BackupDatabase: &agentv1.BackupDatabaseCommand{
+		ServerId: id, RetainAfter: timestamppb.Now(),
+	}}}
+	res := a.execute(context.Background(), cmd)
+	if res.GetError().GetCode() != agentv1.CommandErrorCode_COMMAND_ERROR_CODE_BUSY {
+		t.Fatalf("result %v, want BUSY", res)
+	}
+	cmd.Kind = &agentv1.Command_BackupDatabase{BackupDatabase: &agentv1.BackupDatabaseCommand{ServerId: "bad"}}
+	if res := a.execute(context.Background(), cmd); res.GetError().GetCode() != agentv1.CommandErrorCode_COMMAND_ERROR_CODE_FAILED {
+		t.Fatalf("invalid command: %v, want FAILED", res)
 	}
 }

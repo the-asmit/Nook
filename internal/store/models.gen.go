@@ -874,6 +874,7 @@ type AppDbServer struct {
 	RemovedAt          *time.Time
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	BackupConfirmedAt  *time.Time
 }
 
 type AppEnv struct {

@@ -76,8 +76,12 @@ const (
 	// resendAfter: commands for a starting or stopping server are sent
 	// again after this long (agents ignore repeats while busy).
 	resendAfter = time.Minute
-	// backupStale: a backup claimed longer ago is considered lost.
+	// backupStale: a confirmed backup claimed longer ago is considered
+	// lost (its agent never reported the end).
 	backupStale = 13 * time.Hour
+	// backupConfirmAfter: an unconfirmed claim this old is sent again; its
+	// leader lost leadership while sending it.
+	backupConfirmAfter = time.Minute
 	// tlsTTL and tlsRenewBefore govern the server's certificate.
 	tlsTTL         = 90 * 24 * time.Hour
 	tlsRenewBefore = 30 * 24 * time.Hour
@@ -257,14 +261,12 @@ func (c *Controller) planRunning(ctx context.Context, q *store.Queries, srv *sto
 			}
 		})
 	}
-	if srv.LastBackupAt == nil || c.now().Sub(*srv.LastBackupAt) >= c.cfg.BackupInterval {
-		claimed, claimErr := q.DBServerBackupStarted(ctx, store.DBServerBackupStartedParams{ID: srv.ID, StaleBefore: ptr(c.now().Add(-backupStale))})
-		switch {
-		case claimErr == nil:
-			after = append(after, func(ctx context.Context, with With) { c.sendBackup(ctx, with, &claimed) })
-		case !store.IsNotFound(claimErr):
-			return nil, nil, fmt.Errorf("claim backup: %w", claimErr)
-		}
+	backup, err := c.planBackup(ctx, q, srv)
+	if err != nil {
+		return nil, nil, err
+	}
+	if backup != nil {
+		after = append(after, backup)
 	}
 	c.mu.Lock()
 	monitor := c.now().Sub(c.lastMonitor) >= c.cfg.MonitorInterval
