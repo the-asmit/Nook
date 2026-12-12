@@ -36,7 +36,7 @@ func TestReservedPortsStayReserved(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil { //nolint:gosec // G115: a file descriptor
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
 			t.Errorf("port %d: its reservation could be taken again", port)
 		}
 		_ = f.Close()

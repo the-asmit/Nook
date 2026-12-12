@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -43,13 +44,18 @@ func ReservePort() (int, error) {
 	if err := checkBelowEphemeral(); err != nil {
 		return 0, err
 	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return 0, fmt.Errorf("port reservations: %w", err)
+	}
+	defer func() { _ = root.Close() }()
 	for range 200 {
 		port := reservedLow + rand.IntN(reservedHigh-reservedLow) //nolint:gosec // a port number, not a secret
-		f, err := os.OpenFile(filepath.Join(dir, strconv.Itoa(port)+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
+		f, err := root.OpenFile(strconv.Itoa(port)+".lock", os.O_CREATE|os.O_RDWR, 0o600)
 		if err != nil {
 			return 0, fmt.Errorf("port reservation: %w", err)
 		}
-		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil { //nolint:gosec // G115: a file descriptor
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 			_ = f.Close()
 			continue // another test process holds it
 		}
@@ -77,8 +83,11 @@ func bindable(port int) bool {
 // range overlaps the reserved one, where the guarantee would not hold.
 func checkBelowEphemeral() error {
 	data, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_port_range")
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil // not Linux: the defaults elsewhere start higher
+	}
+	if err != nil {
+		return fmt.Errorf("read the ephemeral port range: %w", err)
 	}
 	var lo, hi int
 	if _, err := fmt.Sscanf(string(data), "%d %d", &lo, &hi); err != nil {
