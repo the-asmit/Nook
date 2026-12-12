@@ -349,15 +349,58 @@ func (d *dbEnv) logDatabaseContainers() {
 	}
 }
 
-// lastArchived is the server's last archived segment and when.
-func lastArchived(t *testing.T, conn *pgx.Conn) (string, *time.Time) {
+// archiveLatency bounds the archiver's own work (encrypt and upload a
+// segment) on top of archive_timeout.
+const archiveLatency = 5 * time.Second
+
+// currentWALFile is the segment holding everything written so far, so
+// any transaction committed before the call.
+func currentWALFile(t *testing.T, conn *pgx.Conn) string {
 	t.Helper()
-	var wal string
-	var at *time.Time
-	if err := conn.QueryRow(context.Background(), `SELECT coalesce(last_archived_wal, ''), last_archived_time FROM pg_stat_archiver`).Scan(&wal, &at); err != nil {
+	var file string
+	if err := conn.QueryRow(context.Background(), `SELECT pg_walfile_name(pg_current_wal_lsn())`).Scan(&file); err != nil {
 		t.Fatal(err)
 	}
-	return wal, at
+	return file
+}
+
+// switchWAL completes the current segment and returns its name.
+func switchWAL(t *testing.T, conn *pgx.Conn) string {
+	t.Helper()
+	var file string
+	if err := conn.QueryRow(context.Background(), `SELECT pg_walfile_name(pg_switch_wal())`).Scan(&file); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+// archivedThrough reports whether WAL segment file (so everything before
+// it) is archived. pg_stat_archiver's last archived name also changes for
+// a base backup's history file (<segment>.<offset>.backup), which says
+// nothing about later WAL, so only segment names count; the segment's
+// .done status covers the time after something else was archived.
+func archivedThrough(t *testing.T, conn *pgx.Conn, file string) bool {
+	t.Helper()
+	var last string
+	var done bool
+	if err := conn.QueryRow(context.Background(), `SELECT coalesce((SELECT last_archived_wal FROM pg_stat_archiver), ''),
+		EXISTS (SELECT 1 FROM pg_ls_archive_statusdir() WHERE name = $1 || '.done')`, file).Scan(&last, &done); err != nil {
+		t.Fatal(err)
+	}
+	return done || (len(last) == len(file) && last >= file)
+}
+
+// waitArchivedWithinRPO waits until a commit made at committed, in
+// segment file, is archived, and fails unless that took at most
+// archive_timeout (the RPO) plus the archiver's own latency.
+func waitArchivedWithinRPO(t *testing.T, conn *pgx.Conn, file string, committed time.Time) time.Duration {
+	t.Helper()
+	eventually(t, dbArchiveTimeout+15*time.Second, "segment "+file+" to be archived", func() bool { return archivedThrough(t, conn, file) })
+	took := time.Since(committed)
+	if took > dbArchiveTimeout+archiveLatency {
+		t.Fatalf("a commit was archived %s after it; archive_timeout (the RPO) is %s", took, dbArchiveTimeout)
+	}
+	return took
 }
 
 // minioObjects lists object names under a prefix of the "nook" bucket.
