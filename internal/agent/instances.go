@@ -216,10 +216,10 @@ func (m *instances) createOrReuse(ctx context.Context, cmd *agentv1.StartInstanc
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
 	netName, err := m.ensureAppNetwork(ctx, cmd.GetAppId())
-	if err != nil {
-		return "", err
+	var spec client.ContainerCreateOptions
+	if err == nil {
+		spec, err = m.appContainerSpec(cmd, ref, netName)
 	}
-	spec, err := m.appContainerSpec(cmd, ref, netName)
 	if err == nil {
 		createCtx, cancel := context.WithTimeout(ctx, dockerTimeout)
 		defer cancel()
@@ -230,8 +230,9 @@ func (m *instances) createOrReuse(ctx context.Context, cmd *agentv1.StartInstanc
 		err = fmt.Errorf("create container: %w", err)
 	}
 	// Without a container the network may serve nothing (a failed or
-	// canceled start, as when the agent stops): remove it unless another
-	// container of the app uses it.
+	// canceled start, as when the agent stops). It may exist even when
+	// creating it reported an error: a canceled request can still reach
+	// the engine. Remove it unless another container of the app uses it.
 	m.removeAppNetwork(context.WithoutCancel(ctx), cmd.GetAppId())
 	return "", err
 }
