@@ -84,17 +84,17 @@ func runIntegration(m *testing.M) int {
 	}
 	defer func() { _ = testcontainers.TerminateContainer(rd) }()
 
-	serverPort, err := testinfra.FreePort()
+	serverPort, err := testinfra.ReservePort()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	dexPort, err := testinfra.FreePort()
+	dexPort, err := testinfra.ReservePort()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	gatewayPort, err := testinfra.FreePort()
+	gatewayPort, err := testinfra.ReservePort()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

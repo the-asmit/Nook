@@ -76,7 +76,7 @@ func startDBEnv(t *testing.T, overrides map[string]string) *dbEnv {
 // newAgentOverrides configure an agent to host the server on its own port.
 func (d *dbEnv) newAgentOverrides(t *testing.T) map[string]string {
 	t.Helper()
-	port, err := testinfra.FreePort()
+	port, err := testinfra.ReservePort()
 	if err != nil {
 		t.Fatal(err)
 	}
