@@ -59,6 +59,25 @@ func TestCanceledStartLeavesNoAppNetwork(t *testing.T) {
 	}
 }
 
+// TestNetworkCreationIsNotCanceled: creating the app's network finishes
+// even when the start was canceled, so the start knows whether it exists
+// (a canceled request can otherwise create it after the start gave up,
+// out of reach of the cleanup).
+func TestNetworkCreationIsNotCanceled(t *testing.T) {
+	m, d := testInstances(t)
+	appID := uuid.NewV7().String()
+	name, _ := appNetwork(appID)
+	t.Cleanup(func() { _, _ = d.client.NetworkRemove(context.Background(), name, client.NetworkRemoveOptions{}) })
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := m.ensureAppNetwork(ctx, appID); err != nil {
+		t.Fatalf("create the network for a canceled start: %v", err)
+	}
+	if _, err := d.client.NetworkInspect(t.Context(), name, client.NetworkInspectOptions{}); err != nil {
+		t.Fatalf("the network was not created: %v", err)
+	}
+}
+
 // testInstances is an instance manager on the local engine.
 func testInstances(t *testing.T) (*instances, *docker) {
 	t.Helper()
