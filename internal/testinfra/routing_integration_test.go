@@ -26,9 +26,11 @@ func TestRouteToNetworkBeatsAMoreSpecificHostRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
-	addr := netip.MustParseAddr("198.51.100.77")
-	standIn := testNetwork(t, d, "nook-test-route-standin", "198.51.100.64/26")
-	elsewhere := testNetwork(t, d, "nook-test-route-elsewhere", "198.51.100.128/26")
+	// TEST-NET-1: no other integration test uses it, so packages running
+	// in parallel never ask Docker for overlapping subnets.
+	addr := netip.MustParseAddr("192.0.2.10")
+	standIn := testNetwork(t, d, "nook-test-route-standin", "192.0.2.0/26")
+	elsewhere := testNetwork(t, d, "nook-test-route-elsewhere", "192.0.2.128/26")
 	unroute, err := AllowRouting(ctx, standIn)
 	if err != nil {
 		t.Fatal(err)
