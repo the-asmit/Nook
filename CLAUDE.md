@@ -241,7 +241,9 @@ service ports, only while it runs.
   (`backup_key_version`); keep that version in the keyring. Every server
   state change is a compare-and-set; apps may reach only the current
   endpoint (agent firewall), and a replaced server is stopped, never
-  reused (its volume stays until an admin removes it).
+  reused; its volume stays until an admin removes it or, for a server
+  that ran, until `NOOK_APPDB_VOLUME_RETENTION` after it was replaced once
+  a newer server has a base backup (the leader removes it, audited).
 - **Dashboard** (`frontend/dashboard`, served by `internal/server/ui`):
   same origin as the API, the session cookie and the CSRF token from
   `GET /api/v1/me` (kept in memory) on every mutating request. Only UI

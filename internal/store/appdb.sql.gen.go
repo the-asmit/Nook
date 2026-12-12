@@ -1626,6 +1626,86 @@ func (q *Queries) ListExpiredDBDumps(ctx context.Context, rowLimit int32) ([]App
 	return items, nil
 }
 
+const listExpiredDBServerVolumes = `-- name: ListExpiredDBServerVolumes :many
+SELECT s.id, s.generation, s.state, s.mode, s.cause, s.cause_at, s.node_id, s.node_name, s.address, s.port, s.memory_mb, s.superuser_password, s.password_key_version, s.backup_key_version, s.start_sent_at, s.running_at, s.tls_expires_at, s.last_error, s.checked_at, s.archived_count, s.last_archived_wal, s.last_archived_at, s.archive_failed_count, s.last_failed_wal, s.last_failed_at, s.databases_size_bytes, s.connections, s.backup_started_at, s.last_backup_at, s.last_backup_name, s.last_backup_error, s.move_to_node_id, s.stop_requested_at, s.stop_sent_at, s.final_wal, s.stopped_at, s.fenced_at, s.removed_at, s.created_at, s.updated_at, s.backup_confirmed_at FROM app_db_servers s JOIN nodes n ON n.id = s.node_id
+WHERE s.state IN ('failed', 'fenced') AND s.running_at IS NOT NULL AND s.stopped_at IS NOT NULL
+  AND n.status = 'ready'
+  AND (SELECT min(r.cause_at) FROM app_db_servers r WHERE r.generation > s.generation) < $1
+  AND EXISTS (SELECT 1 FROM app_db_servers b WHERE b.generation > s.generation AND b.last_backup_at IS NOT NULL)
+ORDER BY s.generation
+LIMIT $2
+`
+
+type ListExpiredDBServerVolumesParams struct {
+	ReplacedBefore time.Time
+	RowLimit       int32
+}
+
+// Replaced or failed servers that ran and are stopped, on nodes that are
+// up, replaced before @replaced_before (when the next generation was
+// created), once a newer generation has a completed base backup.
+func (q *Queries) ListExpiredDBServerVolumes(ctx context.Context, arg ListExpiredDBServerVolumesParams) ([]AppDbServer, error) {
+	rows, err := q.db.Query(ctx, listExpiredDBServerVolumes, arg.ReplacedBefore, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AppDbServer{}
+	for rows.Next() {
+		var i AppDbServer
+		if err := rows.Scan(
+			&i.ID,
+			&i.Generation,
+			&i.State,
+			&i.Mode,
+			&i.Cause,
+			&i.CauseAt,
+			&i.NodeID,
+			&i.NodeName,
+			&i.Address,
+			&i.Port,
+			&i.MemoryMb,
+			&i.SuperuserPassword,
+			&i.PasswordKeyVersion,
+			&i.BackupKeyVersion,
+			&i.StartSentAt,
+			&i.RunningAt,
+			&i.TlsExpiresAt,
+			&i.LastError,
+			&i.CheckedAt,
+			&i.ArchivedCount,
+			&i.LastArchivedWal,
+			&i.LastArchivedAt,
+			&i.ArchiveFailedCount,
+			&i.LastFailedWal,
+			&i.LastFailedAt,
+			&i.DatabasesSizeBytes,
+			&i.Connections,
+			&i.BackupStartedAt,
+			&i.LastBackupAt,
+			&i.LastBackupName,
+			&i.LastBackupError,
+			&i.MoveToNodeID,
+			&i.StopRequestedAt,
+			&i.StopSentAt,
+			&i.FinalWal,
+			&i.StoppedAt,
+			&i.FencedAt,
+			&i.RemovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.BackupConfirmedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNeverRanDBServers = `-- name: ListNeverRanDBServers :many
 SELECT s.id, s.generation, s.state, s.mode, s.cause, s.cause_at, s.node_id, s.node_name, s.address, s.port, s.memory_mb, s.superuser_password, s.password_key_version, s.backup_key_version, s.start_sent_at, s.running_at, s.tls_expires_at, s.last_error, s.checked_at, s.archived_count, s.last_archived_wal, s.last_archived_at, s.archive_failed_count, s.last_failed_wal, s.last_failed_at, s.databases_size_bytes, s.connections, s.backup_started_at, s.last_backup_at, s.last_backup_name, s.last_backup_error, s.move_to_node_id, s.stop_requested_at, s.stop_sent_at, s.final_wal, s.stopped_at, s.fenced_at, s.removed_at, s.created_at, s.updated_at, s.backup_confirmed_at FROM app_db_servers s JOIN nodes n ON n.id = s.node_id
 WHERE s.state IN ('failed', 'fenced') AND s.running_at IS NULL AND n.status = 'ready'

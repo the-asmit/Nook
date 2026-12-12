@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Schemas } from "../../api/client";
 import { withArticle } from "../workspace/Settings";
 import { every } from "./Database";
+import { clockTime, historyRows } from "./databaseHistory";
 import { tokenState } from "./JoinTokens";
 import { clusterHealth } from "./Overview";
 
@@ -60,5 +61,54 @@ describe("wording", () => {
     expect(withArticle("owner")).toBe("an owner");
     expect(withArticle("admin")).toBe("an admin");
     expect(withArticle("member")).toBe("a member");
+  });
+});
+
+const server = (id: string, over: Partial<Schemas["DatabaseServer"]>): Schemas["DatabaseServer"] => ({
+  id,
+  generation: 1,
+  state: "fenced",
+  node: "n1",
+  mode: "restore",
+  cause: "retry",
+  cause_at: "2026-12-11T13:05:00Z",
+  running_at: "2026-12-11T13:06:00Z",
+  archived_count: 0,
+  archive_failures: 0,
+  backup_running: false,
+  size_bytes: 0,
+  connections: 0,
+  container_stopped: true,
+  ...over,
+});
+
+describe("historyRows", () => {
+  it("folds consecutive failed starts into one row and keeps single ones", () => {
+    const rows = historyRows([
+      server("running", { state: "running" }),
+      server("f1", { state: "failed", running_at: null, cause_at: "2026-12-11T13:05:00Z", node: "n2" }),
+      server("f2", { state: "removed", running_at: null, node: "n1" }),
+      server("f3", { state: "failed", running_at: null, node: "n2" }),
+      server("ran", { state: "fenced" }),
+      server("f4", { state: "failed", running_at: null }),
+    ]);
+    expect(rows.map((r) => (r.kind === "failed" ? `${r.count}x ${r.nodes.join("+")}` : r.server.id))).toEqual(
+      ["running", "3x n2+n1", "ran", "f4"],
+    );
+    const group = rows[1];
+    expect(group?.kind === "failed" && group.last).toBe("2026-12-11T13:05:00Z");
+  });
+
+  it("does not fold a removed server that ran", () => {
+    const rows = historyRows([server("a", { state: "removed" }), server("b", { state: "removed" })]);
+    expect(rows.every((r) => r.kind === "server")).toBe(true);
+  });
+});
+
+describe("clockTime", () => {
+  it("shows the time today and the date otherwise", () => {
+    const now = new Date(2026, 11, 12, 18, 0);
+    expect(clockTime(new Date(2026, 11, 12, 13, 5).toISOString(), now)).toBe("13:05");
+    expect(clockTime(new Date(2026, 11, 11, 9, 7).toISOString(), now)).toBe("Dec 11, 09:07");
   });
 });

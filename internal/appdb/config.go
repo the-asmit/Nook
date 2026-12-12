@@ -43,6 +43,10 @@ type Config struct {
 	BackupInterval time.Duration `env:"NOOK_APPDB_BACKUP_INTERVAL" envDefault:"24h"`
 	// Retention keeps backups (and the WAL they need) this long.
 	Retention time.Duration `env:"NOOK_APPDB_RETENTION" envDefault:"168h"`
+	// VolumeRetention keeps the volume of a replaced server that ran this
+	// long after it was replaced (for recovering writes it never
+	// archived), and only until a newer server has a base backup.
+	VolumeRetention time.Duration `env:"NOOK_APPDB_VOLUME_RETENTION" envDefault:"168h"`
 	// The server's reservation on its node.
 	MemoryMB      int32 `env:"NOOK_APPDB_MEMORY_MB" envDefault:"512"`
 	CPUMillicores int32 `env:"NOOK_APPDB_CPU_MILLICORES" envDefault:"1000"`
@@ -130,6 +134,7 @@ func (c *Config) Validate(requireTLS bool) error {
 		config.CheckDuration("NOOK_APPDB_ARCHIVE_TIMEOUT", c.ArchiveTimeout, 10*time.Second, time.Hour),
 		config.CheckDuration("NOOK_APPDB_BACKUP_INTERVAL", c.BackupInterval, time.Minute, 30*24*time.Hour),
 		config.CheckDuration("NOOK_APPDB_RETENTION", c.Retention, time.Hour, 365*24*time.Hour),
+		config.CheckDuration("NOOK_APPDB_VOLUME_RETENTION", c.VolumeRetention, time.Hour, 365*24*time.Hour),
 		config.CheckRange("NOOK_APPDB_MEMORY_MB", c.MemoryMB, 128, 1048576),
 		config.CheckRange("NOOK_APPDB_CPU_MILLICORES", c.CPUMillicores, 100, 1024000),
 		config.CheckRange("NOOK_APPDB_MAX_CONNECTIONS", c.MaxConnections, 20, 10000),
