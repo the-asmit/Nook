@@ -30,8 +30,8 @@ func TestVisitorsThroughTheGateway(t *testing.T) {
 	alice := r.alice
 	expectStatus(t, r.as(alice, http.MethodPost, "/api/v1/workspaces", map[string]string{"name": "Acme", "slug": "acme"}), 201, "create workspace")
 	expectStatus(t, r.as(alice, http.MethodPost, "/api/v1/workspaces/acme/invitations", map[string]string{"email": testinfra.DexBob, "role": "member"}), 201, "invite bob")
-	if res := r.browser().signIn(testinfra.DexBob); res.status != http.StatusOK {
-		t.Fatalf("bob's Nook sign-in: %d", res.status)
+	if res := r.browser().signIn(testinfra.DexBob); !landedOnDashboard(res) {
+		t.Fatalf("bob's Nook sign-in: %d %.300s", res.status, res.body)
 	}
 	r.newRuntimeApp(alice, "acme", "tool", nil)
 	r.newRuntimeApp(alice, "acme", "other", nil) // never deployed

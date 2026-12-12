@@ -185,6 +185,13 @@ func startStandIn(t *testing.T, name, subnet, ip string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(unroute)
+	// The host may route ip elsewhere (a cloud VM's metadata service); the
+	// stand-in takes its place.
+	unrouteIP, err := testinfra.RouteToNetwork(ctx, name, netip.MustParseAddr(ip))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(unrouteIP)
 	if err = testinfra.EnsureImage(ctx, standInImage); err != nil {
 		t.Fatal(err)
 	}
@@ -260,8 +267,10 @@ func TestAppEgressIsFiltered(t *testing.T) {
 	r.waitLive(r.alice, r.ws, "web", r.release(r.ws, "web"))
 	r.waitLive(r.alice, r.ws, "other", r.release(r.ws, "other"))
 
-	if !fetchFrom(t, "bridge", "http://"+metadataStandIn+"/") || !fetchFrom(t, "bridge", "http://"+publicStandIn+"/") {
-		t.Fatal("the stand-ins are not reachable from an ordinary container; the test proves nothing")
+	for _, standIn := range []string{metadataStandIn, publicStandIn} {
+		if !fetchFrom(t, "bridge", "http://"+standIn+"/") {
+			t.Fatalf("the stand-in at %s is not reachable from an ordinary container; the test proves nothing", standIn)
+		}
 	}
 	base := r.appBase(r.alice, r.ws, "web")
 	fetch := func(url string) string {
@@ -314,8 +323,11 @@ func TestBuildEgressIsFiltered(t *testing.T) {
 	startStandIn(t, "nook-test-public", "198.51.100.0/24", publicStandIn)
 	b := startBuildEnv(t, nil)
 	nodePort := postgresPort(t)
-	if !fetchFrom(t, "bridge", "http://"+metadataStandIn+"/") || !tcpFrom(t, "bridge", networkGateway(t, "bridge"), nodePort) {
-		t.Fatal("the stand-ins are not reachable from an ordinary container; the test proves nothing")
+	if !fetchFrom(t, "bridge", "http://"+metadataStandIn+"/") {
+		t.Fatalf("the stand-in at %s is not reachable from an ordinary container; the test proves nothing", metadataStandIn)
+	}
+	if !tcpFrom(t, "bridge", networkGateway(t, "bridge"), nodePort) {
+		t.Fatalf("the node's port %s is not reachable from an ordinary container; the test proves nothing", nodePort)
 	}
 	gateway := networkGateway(t, shared.buildNetwork)
 	dnsName := offlineDNSName(t)
