@@ -59,10 +59,9 @@ type Controller struct {
 	now func() time.Time
 
 	// Leader-only state, reset when leadership is gained.
-	mu            sync.Mutex
-	lastMonitor   time.Time
-	lastEndpoint  *agentv1.DatabaseEndpoint
-	lastBroadcast time.Time
+	mu          sync.Mutex
+	lastMonitor time.Time
+	delivered   *delivery // nil: no endpoint known to be with every agent
 }
 
 // Timing of the leader's decisions.
@@ -107,7 +106,7 @@ func (c *Controller) RunLeader(ctx context.Context, with With) {
 		return
 	}
 	c.mu.Lock()
-	c.lastMonitor, c.lastEndpoint, c.lastBroadcast = time.Time{}, nil, time.Time{}
+	c.lastMonitor, c.delivered = time.Time{}, nil
 	c.mu.Unlock()
 	t := time.NewTicker(c.cfg.Interval)
 	defer t.Stop()
@@ -212,7 +211,8 @@ func (c *Controller) decide(ctx context.Context, db DB) ([]followUp, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(append(after, running...), c.endpointFollowUp(endpointOf(&srv))), nil
+	// The endpoint first: pointing apps at the server waits for it.
+	return append(append(after, c.endpointFollowUp(endpointOf(&srv))), running...), nil
 }
 
 // planRunning plans the work on a running server: databases to create,
@@ -239,7 +239,17 @@ func (c *Controller) planRunning(ctx context.Context, q *store.Queries, srv *sto
 		}
 	}
 	if len(create)+len(drop)+len(repoint) > 0 {
-		after = append(after, func(ctx context.Context, with With) { c.reconcileDatabases(ctx, with, srv, create, drop, repoint) })
+		after = append(after, func(ctx context.Context, with With) {
+			create, repoint := create, repoint
+			if !c.mayPointApps(srv) {
+				// Both release the app with this server's DATABASE_URL;
+				// the next pass retries once every agent allows it.
+				create, repoint = nil, nil
+			}
+			if len(create)+len(drop)+len(repoint) > 0 {
+				c.reconcileDatabases(ctx, with, srv, create, drop, repoint)
+			}
+		})
 	}
 	if srv.LastBackupAt == nil || c.now().Sub(*srv.LastBackupAt) >= c.cfg.BackupInterval {
 		claimed, claimErr := q.DBServerBackupStarted(ctx, store.DBServerBackupStartedParams{ID: srv.ID, StaleBefore: ptr(c.now().Add(-backupStale))})
@@ -358,67 +368,6 @@ func (c *Controller) stopForMove(ctx context.Context, with With, srv *store.AppD
 		return
 	}
 	_ = with(ctx, func(db DB) error { return store.New(db).DBServerStopSent(ctx, srv.ID) })
-}
-
-// endpointOf is where apps reach a running server.
-func endpointOf(s *store.AppDbServer) *agentv1.DatabaseEndpoint {
-	if s.Address == "" || s.Port == 0 {
-		return nil
-	}
-	return &agentv1.DatabaseEndpoint{Address: s.Address, Port: s.Port}
-}
-
-// CurrentEndpoint is the endpoint agents allow apps to reach (nil: none),
-// for agents that (re)connect.
-func (c *Controller) CurrentEndpoint(ctx context.Context) *agentv1.DatabaseEndpoint {
-	if !c.cfg.Enabled() {
-		return nil
-	}
-	s, err := c.Store.CurrentDBServer(ctx)
-	if err != nil || s.State != store.AppDbServerStateRunning {
-		return nil
-	}
-	return endpointOf(&s)
-}
-
-// endpointFollowUp sends the endpoint to every agent when it changed (and
-// every broadcastEvery), so app containers can reach the current server
-// and no other.
-func (c *Controller) endpointFollowUp(ep *agentv1.DatabaseEndpoint) followUp {
-	return func(ctx context.Context, _ With) {
-		c.mu.Lock()
-		same := sameEndpoint(c.lastEndpoint, ep) && c.now().Sub(c.lastBroadcast) < broadcastEvery && !c.lastBroadcast.IsZero()
-		c.mu.Unlock()
-		if same {
-			return
-		}
-		nodes, err := c.Store.ListLiveNodes(ctx)
-		if err != nil {
-			c.Logger.WarnContext(ctx, "could not list nodes for the database endpoint", "error", err.Error())
-			return
-		}
-		var wg sync.WaitGroup
-		for _, n := range nodes {
-			if n.Status == store.NodeStatusDead || n.Status == store.NodeStatusRemoved || n.Status == store.NodeStatusJoining {
-				continue
-			}
-			wg.Go(func() {
-				// One command per node: Dispatch fills in its ID.
-				cmd := &agentv1.Command{Kind: &agentv1.Command_SetDatabaseEndpoint{SetDatabaseEndpoint: &agentv1.SetDatabaseEndpointCommand{Endpoint: ep}}}
-				if res, err := c.Commander.Dispatch(ctx, n.ID, cmd, dispatchTimeout); err == nil && res.GetError() != nil {
-					c.Logger.WarnContext(ctx, "an agent refused the database endpoint", "node", n.Name, "error", res.GetError().GetMessage())
-				}
-			})
-		}
-		wg.Wait()
-		c.mu.Lock()
-		c.lastEndpoint, c.lastBroadcast = ep, c.now()
-		c.mu.Unlock()
-	}
-}
-
-func sameEndpoint(a, b *agentv1.DatabaseEndpoint) bool {
-	return a.GetAddress() == b.GetAddress() && a.GetPort() == b.GetPort()
 }
 
 // adminHost is the host the control plane connects to.
