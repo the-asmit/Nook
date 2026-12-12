@@ -220,16 +220,20 @@ func (m *instances) createOrReuse(ctx context.Context, cmd *agentv1.StartInstanc
 		return "", err
 	}
 	spec, err := m.appContainerSpec(cmd, ref, netName)
-	if err != nil {
-		return "", err
+	if err == nil {
+		createCtx, cancel := context.WithTimeout(ctx, dockerTimeout)
+		defer cancel()
+		var created client.ContainerCreateResult
+		if created, err = m.docker.client.ContainerCreate(createCtx, spec); err == nil {
+			return created.ID, nil
+		}
+		err = fmt.Errorf("create container: %w", err)
 	}
-	createCtx, cancel := context.WithTimeout(ctx, dockerTimeout)
-	defer cancel()
-	created, err := m.docker.client.ContainerCreate(createCtx, spec)
-	if err != nil {
-		return "", fmt.Errorf("create container: %w", err)
-	}
-	return created.ID, nil
+	// Without a container the network may serve nothing (a failed or
+	// canceled start, as when the agent stops): remove it unless another
+	// container of the app uses it.
+	m.removeAppNetwork(context.WithoutCancel(ctx), cmd.GetAppId())
+	return "", err
 }
 
 // setPhase moves inst from one phase to another, reporting whether it was
