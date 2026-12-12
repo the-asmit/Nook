@@ -24,7 +24,7 @@ import (
 func TestFailedStartLeavesNoAppNetwork(t *testing.T) {
 	m, d := testInstances(t)
 	appID := uuid.NewV7().String()
-	name, _ := appNetwork(appID)
+	name, _ := appNetwork(m.bridgePrefix, appID)
 	t.Cleanup(func() { _, _ = d.client.NetworkRemove(context.Background(), name, client.NetworkRemoveOptions{}) })
 	cmd := &agentv1.StartInstanceCommand{InstanceId: uuid.NewV7().String(), AppId: appID, Port: 8080}
 	missing := "nook-test-missing@sha256:" + strings.Repeat("0", 64)
@@ -43,7 +43,7 @@ func TestFailedStartLeavesNoAppNetwork(t *testing.T) {
 func TestCanceledStartLeavesNoAppNetwork(t *testing.T) {
 	m, d := testInstances(t)
 	appID := uuid.NewV7().String()
-	name, _ := appNetwork(appID)
+	name, _ := appNetwork(m.bridgePrefix, appID)
 	if _, err := m.ensureAppNetwork(t.Context(), appID); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestCanceledStartLeavesNoAppNetwork(t *testing.T) {
 func TestNetworkCreationIsNotCanceled(t *testing.T) {
 	m, d := testInstances(t)
 	appID := uuid.NewV7().String()
-	name, _ := appNetwork(appID)
+	name, _ := appNetwork(m.bridgePrefix, appID)
 	t.Cleanup(func() { _, _ = d.client.NetworkRemove(context.Background(), name, client.NetworkRemoveOptions{}) })
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -89,6 +89,6 @@ func testInstances(t *testing.T) (*instances, *docker) {
 	return &instances{
 		docker: d, logger: slog.New(slog.NewTextHandler(io.Discard, nil)), nodeID: func() string { return "n1" },
 		advertise: netip.MustParseAddr("127.0.0.1"), publish: netip.MustParseAddr("127.0.0.1"),
-		m: map[string]*instance{}, logs: map[string]context.CancelFunc{},
+		m: map[string]*instance{}, logs: map[string]context.CancelFunc{}, bridgePrefix: "nkt" + randomHex(t, 1),
 	}, d
 }

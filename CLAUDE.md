@@ -284,9 +284,11 @@ service ports, only while it runs.
   Redis and Dex (`harness_integration_test.go`) and get a fresh database per
   test; the OIDC flow is always exercised against the real Dex. App
   database tests build `nook-postgres:it` from its Dockerfile once per run
-  (Docker caches it) and keep backups under a prefix of their own. Every
-  agent's firewall filters all app bridges of its machine, so stop a dev
-  agent and run `nook-agent firewall remove` before the integration suite.
+  (Docker caches it) and keep backups under a prefix of their own. Test
+  agents use their own firewall chain, app bridge prefix
+  (`NOOK_AGENT_APP_BRIDGE_PREFIX`), build and database networks, so the
+  dev agent keeps running during the suite and its apps and database
+  server are left alone; keep any new agent resource separated the same way.
 
 ## Repository layout
 

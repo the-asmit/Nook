@@ -56,6 +56,12 @@ var shared struct {
 	// developer's own, or another package's tests) filters nook-builds
 	// with its own registry allowed, which would block this package's.
 	buildNetwork string
+	// dbNetwork is the app database network of this package's agents, and
+	// bridgePrefix starts their app bridges, for the same reason: the
+	// developer's agent filters nook-db and nka... bridges with its own
+	// endpoint and object store allowed, so it can keep running (and its
+	// database server need not fail over) while the suite runs.
+	dbNetwork, bridgePrefix string
 }
 
 func TestMain(m *testing.M) {
@@ -112,6 +118,11 @@ func runIntegration(m *testing.M) int {
 	shared.gatewayPort = gatewayPort
 	shared.buildNetwork = "nook-builds-it-" + strings.ToLower(rand.Text()[:8])
 	defer removeNetwork(shared.buildNetwork)
+	shared.dbNetwork = "nook-db-it-" + strings.ToLower(rand.Text()[:8])
+	defer removeNetwork(shared.dbNetwork)
+	// nks: this package's family (internal/agent's tests use nkt, the
+	// dashboard's end-to-end installation nke, a real agent nka).
+	shared.bridgePrefix = "nks" + strings.ToLower(rand.Text()[:2])
 	shared.caPath = filepath.Join(caDir, "ca.pem")
 
 	// The registry's certificate comes from the same CA the control plane
