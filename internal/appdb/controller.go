@@ -207,29 +207,35 @@ func (c *Controller) decide(ctx context.Context, db DB) ([]followUp, error) {
 	default:
 		return after, nil
 	}
-	running, err := c.planRunning(ctx, q, &srv)
+	running, pointing, err := c.planRunning(ctx, q, &srv)
 	if err != nil {
 		return nil, err
 	}
-	// The endpoint first: pointing apps at the server waits for it.
-	return append(append(after, c.endpointFollowUp(endpointOf(&srv))), running...), nil
+	// The backup goes out before the endpoint broadcast, which can take
+	// seconds: a pass cut short in between (leadership lost) would leave
+	// the backup claimed and never sent. Pointing apps waits for the
+	// endpoint, so it comes last.
+	after = append(after, running...)
+	after = append(after, c.endpointFollowUp(endpointOf(&srv)))
+	return append(after, pointing...), nil
 }
 
-// planRunning plans the work on a running server: databases to create,
-// drop or re-point, the base backup, monitoring and the certificate.
-func (c *Controller) planRunning(ctx context.Context, q *store.Queries, srv *store.AppDbServer) ([]followUp, error) {
+// planRunning plans the work on a running server: the base backup,
+// monitoring and the certificate (running), and the databases to create,
+// drop or re-point (pointing, which needs the endpoint delivered).
+func (c *Controller) planRunning(ctx context.Context, q *store.Queries, srv *store.AppDbServer) (running, pointing []followUp, err error) {
 	var after []followUp
 	create, err := q.ListAppDatabasesToProvision(ctx, batch)
 	if err != nil {
-		return nil, fmt.Errorf("list databases to create: %w", err)
+		return nil, nil, fmt.Errorf("list databases to create: %w", err)
 	}
 	drop, err := q.ListAppDatabasesToDrop(ctx, batch)
 	if err != nil {
-		return nil, fmt.Errorf("list databases to drop: %w", err)
+		return nil, nil, fmt.Errorf("list databases to drop: %w", err)
 	}
 	all, err := q.ListAppDatabases(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list databases: %w", err)
+		return nil, nil, fmt.Errorf("list databases: %w", err)
 	}
 	var repoint []store.ListAppDatabasesRow
 	for i := range all {
@@ -239,7 +245,7 @@ func (c *Controller) planRunning(ctx context.Context, q *store.Queries, srv *sto
 		}
 	}
 	if len(create)+len(drop)+len(repoint) > 0 {
-		after = append(after, func(ctx context.Context, with With) {
+		pointing = append(pointing, func(ctx context.Context, with With) {
 			create, repoint := create, repoint
 			if !c.mayPointApps(srv) {
 				// Both release the app with this server's DATABASE_URL;
@@ -257,7 +263,7 @@ func (c *Controller) planRunning(ctx context.Context, q *store.Queries, srv *sto
 		case claimErr == nil:
 			after = append(after, func(ctx context.Context, with With) { c.sendBackup(ctx, with, &claimed) })
 		case !store.IsNotFound(claimErr):
-			return nil, fmt.Errorf("claim backup: %w", claimErr)
+			return nil, nil, fmt.Errorf("claim backup: %w", claimErr)
 		}
 	}
 	c.mu.Lock()
@@ -272,7 +278,7 @@ func (c *Controller) planRunning(ctx context.Context, q *store.Queries, srv *sto
 	if srv.TlsExpiresAt == nil || srv.TlsExpiresAt.Sub(c.now()) < tlsRenewBefore {
 		after = append(after, func(ctx context.Context, with With) { c.renewTLS(ctx, with, srv) })
 	}
-	return after, nil
+	return after, pointing, nil
 }
 
 // failOver replaces a server whose node died: it is fenced (apps never
