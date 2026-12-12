@@ -84,9 +84,14 @@ func (a *Agent) execute(ctx context.Context, cmd *agentv1.Command) *agentv1.Comm
 		a.instances.stopLogs(kind.StopLogs.GetStreamId())
 		res.Result = accepted
 	default:
-		if handled, msg := a.executeDatabase(ctx, cmd); handled {
-			if msg != "" {
-				return fail(agentv1.CommandErrorCode_COMMAND_ERROR_CODE_FAILED, msg)
+		if handled, err := a.executeDatabase(ctx, cmd); handled {
+			switch {
+			case errors.Is(err, errDatabaseBusy):
+				// The same operation already runs (a repeated command):
+				// the control plane treats that as confirmation.
+				return fail(agentv1.CommandErrorCode_COMMAND_ERROR_CODE_BUSY, err.Error())
+			case err != nil:
+				return fail(agentv1.CommandErrorCode_COMMAND_ERROR_CODE_FAILED, err.Error())
 			}
 			res.Result = accepted
 			break
@@ -133,10 +138,11 @@ func kindOf(cmd *agentv1.Command) string {
 }
 
 // executeDatabase runs the app database server's commands. It reports
-// whether cmd was one of them and, if it failed, why. The long-running
-// ones only start here (their results are reported later): the manager
-// owns their context.
-func (a *Agent) executeDatabase(ctx context.Context, cmd *agentv1.Command) (bool, string) {
+// whether cmd was one of them and, if it failed, why (errDatabaseBusy
+// when the same operation is already running). The long-running ones only
+// start here (their results are reported later): the manager owns their
+// context.
+func (a *Agent) executeDatabase(ctx context.Context, cmd *agentv1.Command) (bool, error) {
 	var err error
 	switch kind := cmd.GetKind().(type) {
 	case *agentv1.Command_StartDatabase:
@@ -156,10 +162,7 @@ func (a *Agent) executeDatabase(ctx context.Context, cmd *agentv1.Command) (bool
 	case *agentv1.Command_SetDatabaseEndpoint:
 		err = a.databases.setEndpoint(ctx, kind.SetDatabaseEndpoint.GetEndpoint())
 	default:
-		return false, ""
+		return false, nil
 	}
-	if err != nil {
-		return true, err.Error()
-	}
-	return true, ""
+	return true, err
 }

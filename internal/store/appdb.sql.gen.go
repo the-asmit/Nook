@@ -208,7 +208,7 @@ INSERT INTO app_db_servers (id, generation, mode, cause, cause_at, node_id, node
                             superuser_password, password_key_version, backup_key_version)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
         $9, $10, $11)
-RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
 `
 
 type CreateDBServerParams struct {
@@ -282,13 +282,14 @@ func (q *Queries) CreateDBServer(ctx context.Context, arg CreateDBServerParams) 
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
 
 const currentDBServer = `-- name: CurrentDBServer :one
 
-SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at FROM app_db_servers WHERE state IN ('starting', 'running', 'stopping')
+SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at FROM app_db_servers WHERE state IN ('starting', 'running', 'stopping')
 `
 
 // App database servers (one current generation per installation).
@@ -336,12 +337,13 @@ func (q *Queries) CurrentDBServer(ctx context.Context) (AppDbServer, error) {
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
 
 const currentDBServerHealth = `-- name: CurrentDBServerHealth :one
-SELECT s.id, s.generation, s.state, s.mode, s.cause, s.cause_at, s.node_id, s.node_name, s.address, s.port, s.memory_mb, s.superuser_password, s.password_key_version, s.backup_key_version, s.start_sent_at, s.running_at, s.tls_expires_at, s.last_error, s.checked_at, s.archived_count, s.last_archived_wal, s.last_archived_at, s.archive_failed_count, s.last_failed_wal, s.last_failed_at, s.databases_size_bytes, s.connections, s.backup_started_at, s.last_backup_at, s.last_backup_name, s.last_backup_error, s.move_to_node_id, s.stop_requested_at, s.stop_sent_at, s.final_wal, s.stopped_at, s.fenced_at, s.removed_at, s.created_at, s.updated_at, coalesce(n.status::text, 'removed')::text AS node_status, coalesce(n.draining, false) AS node_draining,
+SELECT s.id, s.generation, s.state, s.mode, s.cause, s.cause_at, s.node_id, s.node_name, s.address, s.port, s.memory_mb, s.superuser_password, s.password_key_version, s.backup_key_version, s.start_sent_at, s.running_at, s.tls_expires_at, s.last_error, s.checked_at, s.archived_count, s.last_archived_wal, s.last_archived_at, s.archive_failed_count, s.last_failed_wal, s.last_failed_at, s.databases_size_bytes, s.connections, s.backup_started_at, s.last_backup_at, s.last_backup_name, s.last_backup_error, s.move_to_node_id, s.stop_requested_at, s.stop_sent_at, s.final_wal, s.stopped_at, s.fenced_at, s.removed_at, s.created_at, s.updated_at, s.backup_confirmed_at, coalesce(n.status::text, 'removed')::text AS node_status, coalesce(n.draining, false) AS node_draining,
        coalesce((SELECT max(e.created_at) FROM node_events e WHERE e.node_id = s.node_id AND e.to_status = 'dead'), now())::timestamptz AS dead_at
 FROM app_db_servers s
 LEFT JOIN nodes n ON n.id = s.node_id AND n.removed_at IS NULL
@@ -400,6 +402,7 @@ func (q *Queries) CurrentDBServerHealth(ctx context.Context) (CurrentDBServerHea
 		&i.AppDbServer.RemovedAt,
 		&i.AppDbServer.CreatedAt,
 		&i.AppDbServer.UpdatedAt,
+		&i.AppDbServer.BackupConfirmedAt,
 		&i.NodeStatus,
 		&i.NodeDraining,
 		&i.DeadAt,
@@ -485,9 +488,26 @@ func (q *Queries) DBDumpReady(ctx context.Context, arg DBDumpReadyParams) (AppDb
 	return i, err
 }
 
+const dBServerBackupConfirmed = `-- name: DBServerBackupConfirmed :exec
+UPDATE app_db_servers SET backup_confirmed_at = now(), updated_at = now()
+WHERE id = $1 AND backup_started_at = $2 AND backup_confirmed_at IS NULL
+`
+
+type DBServerBackupConfirmedParams struct {
+	ID        uuid.UUID
+	StartedAt *time.Time
+}
+
+// The agent took the command of the claim made at @started_at (or already
+// runs the backup); the backup's end clears the claim.
+func (q *Queries) DBServerBackupConfirmed(ctx context.Context, arg DBServerBackupConfirmedParams) error {
+	_, err := q.db.Exec(ctx, dBServerBackupConfirmed, arg.ID, arg.StartedAt)
+	return err
+}
+
 const dBServerBackupFinished = `-- name: DBServerBackupFinished :exec
 UPDATE app_db_servers
-SET backup_started_at = NULL,
+SET backup_started_at = NULL, backup_confirmed_at = NULL,
     last_backup_at = CASE WHEN $1::boolean THEN now() ELSE last_backup_at END,
     last_backup_name = CASE WHEN $1::boolean THEN $2::text ELSE last_backup_name END,
     last_backup_error = $3, updated_at = now()
@@ -511,21 +531,24 @@ func (q *Queries) DBServerBackupFinished(ctx context.Context, arg DBServerBackup
 	return err
 }
 
-const dBServerBackupStarted = `-- name: DBServerBackupStarted :one
-UPDATE app_db_servers SET backup_started_at = now(), updated_at = now()
-WHERE id = $1 AND state = 'running' AND (backup_started_at IS NULL OR backup_started_at < $2)
-RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at
+const dBServerBackupReclaim = `-- name: DBServerBackupReclaim :one
+UPDATE app_db_servers SET backup_started_at = $1, updated_at = now()
+WHERE id = $2 AND state = 'running' AND backup_confirmed_at IS NULL
+  AND backup_started_at IS NOT NULL AND backup_started_at < $3
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
 `
 
-type DBServerBackupStartedParams struct {
-	ID          uuid.UUID
-	StaleBefore *time.Time
+type DBServerBackupReclaimParams struct {
+	Now               *time.Time
+	ID                uuid.UUID
+	UnconfirmedBefore *time.Time
 }
 
-// Claims the next base backup (none may be running, or the last claim is
-// stale).
-func (q *Queries) DBServerBackupStarted(ctx context.Context, arg DBServerBackupStartedParams) (AppDbServer, error) {
-	row := q.db.QueryRow(ctx, dBServerBackupStarted, arg.ID, arg.StaleBefore)
+// Takes back a claim nobody confirmed since before @unconfirmed_before (the
+// leader that sent it lost leadership while sending), to send it again;
+// the new claim time spaces the attempts.
+func (q *Queries) DBServerBackupReclaim(ctx context.Context, arg DBServerBackupReclaimParams) (AppDbServer, error) {
+	row := q.db.QueryRow(ctx, dBServerBackupReclaim, arg.Now, arg.ID, arg.UnconfirmedBefore)
 	var i AppDbServer
 	err := row.Scan(
 		&i.ID,
@@ -568,6 +591,70 @@ func (q *Queries) DBServerBackupStarted(ctx context.Context, arg DBServerBackupS
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
+	)
+	return i, err
+}
+
+const dBServerBackupStarted = `-- name: DBServerBackupStarted :one
+UPDATE app_db_servers SET backup_started_at = $1, backup_confirmed_at = NULL, updated_at = now()
+WHERE id = $2 AND state = 'running' AND (backup_started_at IS NULL OR backup_started_at < $3)
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
+`
+
+type DBServerBackupStartedParams struct {
+	Now         *time.Time
+	ID          uuid.UUID
+	StaleBefore *time.Time
+}
+
+// Claims the next base backup (none may be running, or the last claim is
+// stale). The claim is unconfirmed until the agent takes the command.
+func (q *Queries) DBServerBackupStarted(ctx context.Context, arg DBServerBackupStartedParams) (AppDbServer, error) {
+	row := q.db.QueryRow(ctx, dBServerBackupStarted, arg.Now, arg.ID, arg.StaleBefore)
+	var i AppDbServer
+	err := row.Scan(
+		&i.ID,
+		&i.Generation,
+		&i.State,
+		&i.Mode,
+		&i.Cause,
+		&i.CauseAt,
+		&i.NodeID,
+		&i.NodeName,
+		&i.Address,
+		&i.Port,
+		&i.MemoryMb,
+		&i.SuperuserPassword,
+		&i.PasswordKeyVersion,
+		&i.BackupKeyVersion,
+		&i.StartSentAt,
+		&i.RunningAt,
+		&i.TlsExpiresAt,
+		&i.LastError,
+		&i.CheckedAt,
+		&i.ArchivedCount,
+		&i.LastArchivedWal,
+		&i.LastArchivedAt,
+		&i.ArchiveFailedCount,
+		&i.LastFailedWal,
+		&i.LastFailedAt,
+		&i.DatabasesSizeBytes,
+		&i.Connections,
+		&i.BackupStartedAt,
+		&i.LastBackupAt,
+		&i.LastBackupName,
+		&i.LastBackupError,
+		&i.MoveToNodeID,
+		&i.StopRequestedAt,
+		&i.StopSentAt,
+		&i.FinalWal,
+		&i.StoppedAt,
+		&i.FencedAt,
+		&i.RemovedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
@@ -586,7 +673,7 @@ func (q *Queries) DBServerContainerStopped(ctx context.Context, id uuid.UUID) er
 const dBServerFailed = `-- name: DBServerFailed :one
 UPDATE app_db_servers SET state = 'failed', last_error = $1, updated_at = now()
 WHERE id = $2 AND state IN ('starting', 'running')
-RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
 `
 
 type DBServerFailedParams struct {
@@ -638,6 +725,7 @@ func (q *Queries) DBServerFailed(ctx context.Context, arg DBServerFailedParams) 
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
@@ -645,7 +733,7 @@ func (q *Queries) DBServerFailed(ctx context.Context, arg DBServerFailedParams) 
 const dBServerRestarting = `-- name: DBServerRestarting :one
 UPDATE app_db_servers SET state = 'starting', start_sent_at = NULL, last_error = $1, updated_at = now()
 WHERE id = $2 AND state = 'running'
-RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
 `
 
 type DBServerRestartingParams struct {
@@ -699,6 +787,7 @@ func (q *Queries) DBServerRestarting(ctx context.Context, arg DBServerRestarting
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
@@ -707,7 +796,7 @@ const dBServerRunning = `-- name: DBServerRunning :one
 UPDATE app_db_servers
 SET state = 'running', address = $1, port = $2, running_at = now(), last_error = '', updated_at = now()
 WHERE id = $3 AND state = 'starting'
-RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
 `
 
 type DBServerRunningParams struct {
@@ -761,6 +850,7 @@ func (q *Queries) DBServerRunning(ctx context.Context, arg DBServerRunningParams
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
@@ -793,7 +883,7 @@ const dBServerStopped = `-- name: DBServerStopped :one
 UPDATE app_db_servers
 SET state = 'fenced', final_wal = $1, stopped_at = now(), fenced_at = now(), updated_at = now()
 WHERE id = $2 AND state = 'stopping'
-RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
 `
 
 type DBServerStoppedParams struct {
@@ -846,6 +936,7 @@ func (q *Queries) DBServerStopped(ctx context.Context, arg DBServerStoppedParams
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
@@ -854,7 +945,7 @@ const dBServerStopping = `-- name: DBServerStopping :one
 UPDATE app_db_servers
 SET state = 'stopping', move_to_node_id = $1, stop_requested_at = now(), updated_at = now()
 WHERE id = $2 AND state = 'running'
-RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
 `
 
 type DBServerStoppingParams struct {
@@ -907,6 +998,7 @@ func (q *Queries) DBServerStopping(ctx context.Context, arg DBServerStoppingPara
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
@@ -942,7 +1034,7 @@ func (q *Queries) FailStaleDBDumps(ctx context.Context, before time.Time) error 
 const fenceDBServer = `-- name: FenceDBServer :one
 UPDATE app_db_servers SET state = 'fenced', fenced_at = now(), updated_at = now()
 WHERE id = $1 AND state IN ('starting', 'running', 'stopping')
-RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
 `
 
 // The server is replaced: apps never use it again, its container must
@@ -991,6 +1083,7 @@ func (q *Queries) FenceDBServer(ctx context.Context, id uuid.UUID) (AppDbServer,
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
@@ -1077,7 +1170,7 @@ func (q *Queries) GetDBDumpByID(ctx context.Context, id uuid.UUID) (AppDbDump, e
 }
 
 const getDBServer = `-- name: GetDBServer :one
-SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at FROM app_db_servers WHERE id = $1
+SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at FROM app_db_servers WHERE id = $1
 `
 
 func (q *Queries) GetDBServer(ctx context.Context, id uuid.UUID) (AppDbServer, error) {
@@ -1124,6 +1217,7 @@ func (q *Queries) GetDBServer(ctx context.Context, id uuid.UUID) (AppDbServer, e
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
@@ -1161,7 +1255,7 @@ func (q *Queries) GetNodeDBInfo(ctx context.Context, id uuid.UUID) (GetNodeDBInf
 }
 
 const latestDBServer = `-- name: LatestDBServer :one
-SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at FROM app_db_servers ORDER BY generation DESC LIMIT 1
+SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at FROM app_db_servers ORDER BY generation DESC LIMIT 1
 `
 
 func (q *Queries) LatestDBServer(ctx context.Context) (AppDbServer, error) {
@@ -1208,6 +1302,7 @@ func (q *Queries) LatestDBServer(ctx context.Context) (AppDbServer, error) {
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
@@ -1393,7 +1488,7 @@ func (q *Queries) ListAppDatabasesToProvision(ctx context.Context, rowLimit int3
 }
 
 const listDBServers = `-- name: ListDBServers :many
-SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at FROM app_db_servers ORDER BY generation DESC LIMIT $1
+SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at FROM app_db_servers ORDER BY generation DESC LIMIT $1
 `
 
 func (q *Queries) ListDBServers(ctx context.Context, rowLimit int32) ([]AppDbServer, error) {
@@ -1446,6 +1541,7 @@ func (q *Queries) ListDBServers(ctx context.Context, rowLimit int32) ([]AppDbSer
 			&i.RemovedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.BackupConfirmedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1531,7 +1627,7 @@ func (q *Queries) ListExpiredDBDumps(ctx context.Context, rowLimit int32) ([]App
 }
 
 const listNeverRanDBServers = `-- name: ListNeverRanDBServers :many
-SELECT s.id, s.generation, s.state, s.mode, s.cause, s.cause_at, s.node_id, s.node_name, s.address, s.port, s.memory_mb, s.superuser_password, s.password_key_version, s.backup_key_version, s.start_sent_at, s.running_at, s.tls_expires_at, s.last_error, s.checked_at, s.archived_count, s.last_archived_wal, s.last_archived_at, s.archive_failed_count, s.last_failed_wal, s.last_failed_at, s.databases_size_bytes, s.connections, s.backup_started_at, s.last_backup_at, s.last_backup_name, s.last_backup_error, s.move_to_node_id, s.stop_requested_at, s.stop_sent_at, s.final_wal, s.stopped_at, s.fenced_at, s.removed_at, s.created_at, s.updated_at FROM app_db_servers s JOIN nodes n ON n.id = s.node_id
+SELECT s.id, s.generation, s.state, s.mode, s.cause, s.cause_at, s.node_id, s.node_name, s.address, s.port, s.memory_mb, s.superuser_password, s.password_key_version, s.backup_key_version, s.start_sent_at, s.running_at, s.tls_expires_at, s.last_error, s.checked_at, s.archived_count, s.last_archived_wal, s.last_archived_at, s.archive_failed_count, s.last_failed_wal, s.last_failed_at, s.databases_size_bytes, s.connections, s.backup_started_at, s.last_backup_at, s.last_backup_name, s.last_backup_error, s.move_to_node_id, s.stop_requested_at, s.stop_sent_at, s.final_wal, s.stopped_at, s.fenced_at, s.removed_at, s.created_at, s.updated_at, s.backup_confirmed_at FROM app_db_servers s JOIN nodes n ON n.id = s.node_id
 WHERE s.state IN ('failed', 'fenced') AND s.running_at IS NULL AND n.status = 'ready'
 ORDER BY s.generation
 LIMIT $1
@@ -1589,6 +1685,7 @@ func (q *Queries) ListNeverRanDBServers(ctx context.Context, rowLimit int32) ([]
 			&i.RemovedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.BackupConfirmedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1601,7 +1698,7 @@ func (q *Queries) ListNeverRanDBServers(ctx context.Context, rowLimit int32) ([]
 }
 
 const listUnstoppedOldDBServers = `-- name: ListUnstoppedOldDBServers :many
-SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at FROM app_db_servers s
+SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at FROM app_db_servers s
 WHERE s.state IN ('fenced', 'failed') AND s.stopped_at IS NULL
   AND EXISTS (SELECT 1 FROM nodes n WHERE n.id = s.node_id
               AND n.status IN ('ready', 'suspect', 'draining') AND n.removed_at IS NULL)
@@ -1660,6 +1757,7 @@ func (q *Queries) ListUnstoppedOldDBServers(ctx context.Context) ([]AppDbServer,
 			&i.RemovedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.BackupConfirmedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1788,7 +1886,7 @@ func (q *Queries) MarkAppDatabaseDeleting(ctx context.Context, appID uuid.UUID) 
 const markDBServerRemoved = `-- name: MarkDBServerRemoved :one
 UPDATE app_db_servers SET state = 'removed', removed_at = now(), stopped_at = coalesce(stopped_at, now()), updated_at = now()
 WHERE id = $1 AND state IN ('fenced', 'failed')
-RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at
+RETURNING id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at
 `
 
 func (q *Queries) MarkDBServerRemoved(ctx context.Context, id uuid.UUID) (AppDbServer, error) {
@@ -1835,6 +1933,7 @@ func (q *Queries) MarkDBServerRemoved(ctx context.Context, id uuid.UUID) (AppDbS
 		&i.RemovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
 	)
 	return i, err
 }
