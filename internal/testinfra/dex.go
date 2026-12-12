@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
-	"net"
 	"net/netip"
 	"path/filepath"
 	"runtime"
@@ -43,25 +42,6 @@ type Dex struct {
 func RepoRoot() string {
 	_, file, _, _ := runtime.Caller(0)
 	return filepath.Join(filepath.Dir(file), "..", "..")
-}
-
-// FreePort returns a TCP port on 127.0.0.1 that was free a moment ago.
-// The OIDC issuer and redirect URLs must be fixed before the processes
-// that serve them start, so their ports are chosen up front.
-func FreePort() (int, error) {
-	var lc net.ListenConfig
-	ln, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, fmt.Errorf("find free port: %w", err)
-	}
-	addr, ok := ln.Addr().(*net.TCPAddr)
-	if err := ln.Close(); err != nil {
-		return 0, fmt.Errorf("release port: %w", err)
-	}
-	if !ok {
-		return 0, fmt.Errorf("unexpected listener address %v", ln.Addr())
-	}
-	return addr.Port, nil
 }
 
 // StartDex runs Dex with the repository's development configuration,
