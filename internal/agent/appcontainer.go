@@ -153,7 +153,10 @@ func (m *instances) appContainerSpec(cmd *agentv1.StartInstanceCommand, image, n
 // ensureAppNetwork creates the app's network unless it exists.
 func (m *instances) ensureAppNetwork(ctx context.Context, appID string) (string, error) {
 	name, bridge := appNetwork(appID)
-	ctx, cancel := context.WithTimeout(ctx, dockerTimeout)
+	// Not canceled with the start: a canceled request can still reach the
+	// engine and create the network after the caller gave up, where no
+	// cleanup would see it. Finishing it lets a failed start remove it.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), dockerTimeout)
 	defer cancel()
 	if _, err := m.docker.client.NetworkInspect(ctx, name, client.NetworkInspectOptions{}); err == nil {
 		return name, nil
