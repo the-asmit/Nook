@@ -43,9 +43,6 @@ const (
 	appLogMaxFiles  = "3"
 	// appStopGrace is how long an app gets to exit after SIGTERM.
 	appStopGrace = 10
-	// appBridgePrefix names the bridge interfaces of app networks; the
-	// egress firewall matches them by this prefix.
-	appBridgePrefix = "nka"
 	// healthPoll and healthRequestTimeout pace health checks.
 	healthPoll           = 500 * time.Millisecond
 	healthRequestTimeout = 2 * time.Second
@@ -60,10 +57,12 @@ func containerName(instanceID string) string { return "nook-app-" + instanceID }
 
 // appNetwork is the per-app bridge network: only the app's own containers
 // are on it, inter-container traffic on it is off, and its bridge name
-// carries the prefix the egress firewall matches.
-func appNetwork(appID string) (name, bridge string) {
+// starts with the prefix the egress firewall matches, followed by the end
+// of the app ID (the random part of a UUIDv7) up to the 15 characters a
+// Linux interface name may have.
+func appNetwork(prefix, appID string) (name, bridge string) {
 	hex := strings.ReplaceAll(appID, "-", "")
-	return "nook-app-" + appID, appBridgePrefix + hex[len(hex)-12:]
+	return "nook-app-" + appID, prefix + hex[len(hex)-(15-len(prefix)):]
 }
 
 func validateStart(cmd *agentv1.StartInstanceCommand) error {
@@ -152,7 +151,7 @@ func (m *instances) appContainerSpec(cmd *agentv1.StartInstanceCommand, image, n
 
 // ensureAppNetwork creates the app's network unless it exists.
 func (m *instances) ensureAppNetwork(ctx context.Context, appID string) (string, error) {
-	name, bridge := appNetwork(appID)
+	name, bridge := appNetwork(m.bridgePrefix, appID)
 	// Not canceled with the start: a canceled request can still reach the
 	// engine and create the network after the caller gave up, where no
 	// cleanup would see it. Finishing it lets a failed start remove it.
@@ -179,7 +178,7 @@ func (m *instances) ensureAppNetwork(ctx context.Context, appID string) (string,
 
 // removeAppNetwork deletes the app's network once no container uses it.
 func (m *instances) removeAppNetwork(ctx context.Context, appID string) {
-	name, _ := appNetwork(appID)
+	name, _ := appNetwork(m.bridgePrefix, appID)
 	ctx, cancel := context.WithTimeout(ctx, dockerTimeout)
 	defer cancel()
 	list, err := m.docker.client.ContainerList(ctx, client.ContainerListOptions{

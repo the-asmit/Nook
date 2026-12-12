@@ -146,7 +146,7 @@ func TestAppContainersAreLockedDown(t *testing.T) {
 	// The network keeps containers apart.
 	nw, err := d.NetworkInspect(context.Background(), "nook-app-"+appID.String(), client.NetworkInspectOptions{})
 	if err != nil || nw.Network.Options["com.docker.network.bridge.enable_icc"] != "false" ||
-		!strings.HasPrefix(nw.Network.Options["com.docker.network.bridge.name"], "nka") {
+		!strings.HasPrefix(nw.Network.Options["com.docker.network.bridge.name"], shared.bridgePrefix) {
 		t.Errorf("app network %+v: %v", nw.Network.Options, err)
 	}
 }

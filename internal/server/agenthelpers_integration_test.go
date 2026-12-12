@@ -114,6 +114,7 @@ func agentConfigWith(t *testing.T, stateDir string, overrides map[string]string)
 		"NOOK_AGENT_BUILD_EGRESS_ALLOW":   registryIP(t),
 		"NOOK_AGENT_ADVERTISE_ADDR":       "127.0.0.1", "NOOK_AGENT_REGISTRY_PULL_ADDR": shared.storage.Registry.Addr,
 		"NOOK_AGENT_FIREWALL_CHAIN": testChain(), "NOOK_AGENT_BUILD_NETWORK": shared.buildNetwork,
+		"NOOK_AGENT_DB_NETWORK": shared.dbNetwork, "NOOK_AGENT_APP_BRIDGE_PREFIX": shared.bridgePrefix,
 	}
 	maps.Copy(environ, overrides)
 	cfg, err := config.Load[agent.Config](environ)

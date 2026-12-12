@@ -100,6 +100,11 @@ type Config struct {
 	FirewallImage string `env:"NOOK_AGENT_FIREWALL_IMAGE" envDefault:"registry.k8s.io/build-image/distroless-iptables:v0.9.6@sha256:33f27a340efd1f0a0341bd85755f1752af00b27debaf2f2876a3ef5dcc07f84a"`
 	// FirewallChain prefixes the agent's iptables chains.
 	FirewallChain string `env:"NOOK_AGENT_FIREWALL_CHAIN" envDefault:"NOOK"`
+	// AppBridgePrefix starts the names of app networks' bridges, which the
+	// egress firewall matches by this prefix. Agents sharing one engine
+	// (a development machine running test agents) need different prefixes
+	// so each filters only its own apps.
+	AppBridgePrefix string `env:"NOOK_AGENT_APP_BRIDGE_PREFIX" envDefault:"nka"`
 	// BuildEgressAllow lists addresses (IPs or CIDRs) build containers may
 	// reach although private: the registry.
 	BuildEgressAllow []string `env:"NOOK_AGENT_BUILD_EGRESS_ALLOW" envSeparator:","`
@@ -112,6 +117,12 @@ type Config struct {
 	// Database configures hosting the app database server (dbconfig.go).
 	Database DatabaseConfig
 }
+
+// bridgePrefixPattern is an app bridge prefix: it starts with nk, so the
+// firewall's "<prefix>+" match never covers another program's interfaces,
+// and its third character is not b or d, which would cover the build
+// (nkb...) and database (nkd...) bridges.
+var bridgePrefixPattern = regexp.MustCompile(`^nk[ace-z0-9][a-z0-9]{0,2}$`)
 
 // defaultBuildNetwork is the default build network.
 const defaultBuildNetwork = "nook-builds"
@@ -227,6 +238,9 @@ func (c *Config) Validate() error {
 	if !chainPattern.MatchString(c.FirewallChain) {
 		errs = append(errs, errors.New("NOOK_AGENT_FIREWALL_CHAIN must be 1 to 20 upper-case letters, digits or hyphens, starting with a letter"))
 	}
+	if !bridgePrefixPattern.MatchString(c.AppBridgePrefix) {
+		errs = append(errs, errors.New(`NOOK_AGENT_APP_BRIDGE_PREFIX must be "nk" and 1 to 3 lower-case letters or digits, not starting with b or d (those are the build and database bridges)`))
+	}
 	if _, err := parsePrefixes("NOOK_AGENT_BUILD_EGRESS_ALLOW", c.BuildEgressAllow); err != nil {
 		errs = append(errs, err)
 	}
@@ -305,9 +319,10 @@ func New(cfg *Config, logger *slog.Logger) (*Agent, error) {
 	}
 	a.instances = &instances{
 		docker: d, outbox: a.outbox, logger: logger, nodeID: a.NodeID, advertise: advertise.Unmap(), publish: publish, clock: realClock{},
-		puller: &puller{docker: d, caPEM: caPEM, override: cfg.RegistryPullAddr, tmpDir: filepath.Join(cfg.StateDir, "pulls")},
-		policy: crashPolicy{Limit: cfg.CrashLimit, Window: cfg.CrashWindow, MinBackoff: cfg.RestartBackoffMin, MaxBackoff: cfg.RestartBackoffMax},
-		m:      map[string]*instance{}, logs: map[string]context.CancelFunc{},
+		bridgePrefix: cfg.AppBridgePrefix,
+		puller:       &puller{docker: d, caPEM: caPEM, override: cfg.RegistryPullAddr, tmpDir: filepath.Join(cfg.StateDir, "pulls")},
+		policy:       crashPolicy{Limit: cfg.CrashLimit, Window: cfg.CrashWindow, MinBackoff: cfg.RestartBackoffMin, MaxBackoff: cfg.RestartBackoffMax},
+		m:            map[string]*instance{}, logs: map[string]context.CancelFunc{},
 	}
 	a.databases = &databases{
 		docker: d, outbox: a.outbox, logger: logger, nodeID: a.NodeID, ready: a.containersReady,
