@@ -290,7 +290,7 @@ func removeNodeContainers(t *testing.T, ctx context.Context, nodeID string) {
 	apps := map[string]bool{}
 	for i := range list.Items {
 		apps[list.Items[i].Labels["nook.app"]] = true
-		if _, err := d.ContainerRemove(ctx, list.Items[i].ID, dockerclient.ContainerRemoveOptions{Force: true}); err != nil {
+		if _, err := d.ContainerRemove(ctx, list.Items[i].ID, dockerclient.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil {
 			t.Errorf("remove container: %v", err)
 		}
 	}

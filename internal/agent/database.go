@@ -227,7 +227,9 @@ func (d *databases) create(ctx context.Context, cmd *agentv1.StartDatabaseComman
 	}
 	dctx, cancel := context.WithTimeout(ctx, dockerTimeout)
 	defer cancel()
-	_, _ = d.docker.client.ContainerRemove(dctx, dbName(id), client.ContainerRemoveOptions{Force: true})
+	// RemoveVolumes removes anonymous volumes only; the server's named
+	// volume stays.
+	_, _ = d.docker.client.ContainerRemove(dctx, dbName(id), client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	port, err := network.ParsePort(strconv.Itoa(dbContainerPort) + "/tcp")
 	if err != nil {
 		return "", err
@@ -387,7 +389,7 @@ func (d *databases) stopServer(ctx context.Context, id string, finalArchive, rem
 	}
 	if remove {
 		rctx, cancel := context.WithTimeout(ctx, dockerTimeout)
-		_, _ = d.docker.client.ContainerRemove(rctx, info.Container.ID, client.ContainerRemoveOptions{Force: true})
+		_, _ = d.docker.client.ContainerRemove(rctx, info.Container.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 		cancel()
 		d.removeVolume(ctx, id)
 	}

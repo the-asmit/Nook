@@ -138,7 +138,9 @@ func (m *instances) removeContainer(ctx context.Context, id, appID string) {
 	defer cancel()
 	m.netMu.Lock()
 	defer m.netMu.Unlock()
-	if _, err := m.docker.client.ContainerRemove(rmCtx, id, client.ContainerRemoveOptions{Force: true}); err != nil {
+	// With its anonymous volumes (an app image may declare a VOLUME): apps
+	// are stateless, and nothing would ever use them again.
+	if _, err := m.docker.client.ContainerRemove(rmCtx, id, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil {
 		m.logger.Warn("could not remove an app container", "container", id, "error", err.Error())
 	}
 	if appID != "" {
