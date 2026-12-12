@@ -96,7 +96,7 @@ func TestInvitationAdmitsOtherDomain(t *testing.T) {
 	}
 
 	bob := e.browser()
-	if r := bob.signIn(testinfra.DexBob); r.status != http.StatusOK {
+	if r := bob.signIn(testinfra.DexBob); !landedOnDashboard(r) {
 		t.Fatalf("invited user refused: %d %.300s", r.status, r.body)
 	}
 	var ws struct {
@@ -112,8 +112,8 @@ func TestInvitationAdmitsOtherDomain(t *testing.T) {
 	}
 	// Admitted by invitation, bob may sign in again although his domain is
 	// not allowed and no invitation is open any more.
-	if r := e.browser().signIn(testinfra.DexBob); r.status != http.StatusOK {
-		t.Fatalf("second sign-in refused: %d", r.status)
+	if r := e.browser().signIn(testinfra.DexBob); !landedOnDashboard(r) {
+		t.Fatalf("second sign-in refused: %d %.300s", r.status, r.body)
 	}
 	if !slices.Contains(e.auditActions(), "invitation.accept") {
 		t.Fatal("invitation acceptance not audited")
@@ -283,8 +283,8 @@ func TestCallbackTamperingIsRejected(t *testing.T) {
 	t.Run("replayed callback", func(t *testing.T) {
 		b := e.browser()
 		cb := stopAtCallback(t, b)
-		if r := send(t, b.c, newRequest(t, http.MethodGet, cb.String(), http.NoBody)); r.status != http.StatusOK {
-			t.Fatalf("first callback: %d", r.status)
+		if r := send(t, b.c, newRequest(t, http.MethodGet, cb.String(), http.NoBody)); !landedOnDashboard(r) || b.sessionCookie() == "" {
+			t.Fatalf("first callback: %d %.300s", r.status, r.body)
 		}
 		if r := send(t, b.c, newRequest(t, http.MethodGet, cb.String(), http.NoBody)); r.status != http.StatusBadRequest {
 			t.Fatalf("replayed callback: %d", r.status)

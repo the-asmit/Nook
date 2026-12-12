@@ -31,6 +31,7 @@ import (
 	"github.com/the-asmit/nook/internal/pki"
 	"github.com/the-asmit/nook/internal/platform/config"
 	"github.com/the-asmit/nook/internal/platform/logging"
+	"github.com/the-asmit/nook/internal/server/ui"
 	"github.com/the-asmit/nook/internal/testinfra"
 )
 
@@ -487,6 +488,21 @@ func (b *browser) submitDex(action *url.URL, email string) response {
 func (b *browser) signIn(email string) response {
 	b.e.t.Helper()
 	return b.submitDex(b.openDexForm(), email)
+}
+
+// landedOnDashboard reports whether a sign-in ended where a successful one
+// does: the dashboard at "/". The test binary embeds the dashboard only
+// when the frontend was built first (CI's integration jobs do not build
+// it); without it that page is the documented 503 saying how to include
+// it.
+func landedOnDashboard(r response) bool {
+	if r.url == nil || r.url.Path != "/" {
+		return false
+	}
+	if _, built := ui.Embedded(); built {
+		return r.status == http.StatusOK && strings.Contains(r.body, `id="root"`)
+	}
+	return r.status == http.StatusServiceUnavailable && r.body == ui.NotBuiltMessage
 }
 
 // sessionCookie returns the session cookie value, or "".
