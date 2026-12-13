@@ -847,6 +847,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/workspaces/{slug}/usage": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        slug: components["parameters"]["Slug"];
+      };
+      cookie?: never;
+    };
+    /**
+     * What the workspace uses against its quota (any member)
+     * @description Apps, memory reserved by running instances, databases and builds in progress, with the effective quota.
+     */
+    get: operations["getWorkspaceUsage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/workspaces/{slug}/apps": {
     parameters: {
       query?: never;
@@ -2295,6 +2317,25 @@ export interface components {
       retention: string;
       current?: components["schemas"]["DatabaseServer"];
       servers: components["schemas"]["DatabaseServer"][];
+    };
+    WorkspaceQuotaUsage: {
+      quota: components["schemas"]["Quota"];
+      usage: {
+        /** Format: int64 */
+        apps: number;
+        /**
+         * Format: int64
+         * @description Memory the workspace's running instances reserve.
+         */
+        memory_mb: number;
+        /** Format: int64 */
+        databases: number;
+        /**
+         * Format: int64
+         * @description Builds running now.
+         */
+        builds: number;
+      };
     };
     WorkspaceUsage: {
       slug: components["schemas"]["Slug"];
@@ -3873,6 +3914,30 @@ export interface operations {
           "application/json": {
             items: components["schemas"]["Database"][];
           };
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  getWorkspaceUsage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        slug: components["parameters"]["Slug"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The quota and usage. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WorkspaceQuotaUsage"];
         };
       };
       401: components["responses"]["Unauthenticated"];

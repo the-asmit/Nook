@@ -136,6 +136,7 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 	ws.DELETE("/invitations/:invitation_id", h.revokeInvitation)
 
 	ws.GET("/databases", h.listWorkspaceDatabases)
+	ws.GET("/usage", h.getWorkspaceUsage)
 
 	appRoutes := ws.Group("/apps")
 	appRoutes.GET("", h.listApps)

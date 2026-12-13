@@ -1172,6 +1172,23 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/workspaces/{slug}/usage:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    get:
+      tags: [workspaces]
+      operationId: getWorkspaceUsage
+      summary: What the workspace uses against its quota (any member)
+      description: Apps, memory reserved by running instances, databases and builds in progress, with the effective quota.
+      responses:
+        "200":
+          description: The quota and usage.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceQuotaUsage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/v1/workspaces/{slug}/apps:
     parameters:
       - $ref: "#/components/parameters/Slug"
@@ -2968,6 +2985,19 @@ components:
         retention: { type: string }
         current: { $ref: "#/components/schemas/DatabaseServer" }
         servers: { type: array, items: { $ref: "#/components/schemas/DatabaseServer" } }
+    WorkspaceQuotaUsage:
+      type: object
+      required: [quota, usage]
+      properties:
+        quota: { $ref: "#/components/schemas/Quota" }
+        usage:
+          type: object
+          required: [apps, memory_mb, databases, builds]
+          properties:
+            apps: { type: integer, format: int64 }
+            memory_mb: { type: integer, format: int64, description: Memory the workspace's running instances reserve. }
+            databases: { type: integer, format: int64 }
+            builds: { type: integer, format: int64, description: Builds running now. }
     WorkspaceUsage:
       type: object
       required: [slug, name, personal, created_at, members, quota, usage]

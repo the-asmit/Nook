@@ -20,6 +20,23 @@ WHERE w.slug > @after_slug
 ORDER BY w.slug
 LIMIT @row_limit;
 
+-- name: GetWorkspaceUsage :one
+-- What one workspace uses (its members see it on the apps list), with its
+-- quota override, if any. Callers resolve the workspace through the
+-- caller's membership first.
+SELECT
+    (SELECT count(*) FROM apps a WHERE a.workspace_id = w.id AND a.deleted_at IS NULL)::bigint AS apps,
+    (SELECT coalesce(sum(i.memory_mb), 0) FROM app_instances i
+     WHERE i.workspace_id = w.id AND i.state IN ('starting', 'healthy', 'unhealthy', 'stopping'))::bigint AS memory_mb,
+    (SELECT count(*) FROM app_databases d JOIN apps a ON a.id = d.app_id
+     WHERE a.workspace_id = w.id AND a.deleted_at IS NULL)::bigint AS databases,
+    (SELECT count(*) FROM deployments dp JOIN apps a ON a.id = dp.app_id
+     WHERE a.workspace_id = w.id AND dp.status = 'building')::bigint AS builds,
+    q.max_apps, q.max_concurrent_builds, q.max_memory_mb, q.max_databases
+FROM workspaces w
+LEFT JOIN workspace_quotas q ON q.workspace_id = w.id
+WHERE w.id = @workspace_id;
+
 -- name: ListWorkspaceDatabases :many
 -- The databases of a workspace's apps, ordered by app.
 SELECT sqlc.embed(a), sqlc.embed(d)
