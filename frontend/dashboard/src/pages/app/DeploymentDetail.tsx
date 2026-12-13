@@ -26,6 +26,7 @@ import { Link, useParams } from "react-router";
 import { ApiError, client, type Schemas, unwrap } from "../../api/client";
 import { deploymentChanging, keys, poll } from "../../lib/queries";
 import { deploymentPhases } from "../../lib/phases";
+import { startedBy } from "../../lib/starter";
 import { deploymentStatus } from "../../lib/status";
 import { useEventStream } from "../../lib/useEventStream";
 import { NotFound } from "../NotFound";
@@ -169,7 +170,7 @@ export function DeploymentDetail() {
         <Details
           items={[
             ["Kind", kindLabel(d)],
-            ["Started by", d.created_by],
+            ["Started by", startedBy(d)],
             ["Started", <RelativeTime key="s" at={d.created_at} />],
             ["Duration", end ? duration(d.created_at, end) : active ? "In progress" : null],
             [

@@ -190,15 +190,33 @@
    * brings it back over 300 ms. In progress pulses in the accent (above).
    */
   .nook-dot-rest {
-    animation: nook-rest 1.6s ease-in-out infinite alternate;
+    animation: nook-rest 2.4s ease-in-out infinite alternate;
+  }
+  .nook-dot-rest::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: var(--sleep);
+    opacity: 0;
+    animation: nook-pulse 3.2s var(--ease) infinite;
+  }
+  /* Resting rows: a faint tint, and every text role steps down to the
+     quietest one (muted stays AA on the tint in both themes). */
+  .nook-resting,
+  .nook-resting > td {
+    background-color: color-mix(in oklch, var(--raised) 55%, transparent);
   }
   .nook-resting,
-  .nook-resting :is(td, .text-fg) {
-    color: var(--secondary);
+  .nook-resting :is(td, .text-fg, .text-secondary) {
+    color: var(--muted);
   }
   .nook-wakeable,
-  .nook-wakeable :is(td, .text-fg) {
-    transition: color var(--motion-layout) var(--ease);
+  .nook-wakeable > td,
+  .nook-wakeable :is(.text-fg, .text-secondary) {
+    transition:
+      color var(--motion-layout) var(--ease),
+      background-color var(--motion-layout) var(--ease);
   }
 
   /*

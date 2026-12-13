@@ -1,31 +1,39 @@
 import {
+  appendLines,
   bytes,
   cpu,
   CopyValue,
   Details,
+  duration,
+  ErrorState,
   humanDuration,
   Icon,
   lampColors,
-  Meter,
+  type LogLine,
+  LogView,
   Panel,
   PhaseBar,
   RelativeTime,
   relativeTime,
   StatusLabel,
-  StatusLamp,
+  Table,
+  Td,
+  Th,
   Tooltip,
+  Tr,
   TriangleAlert,
 } from "@nook/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
 import { SleepHelp } from "../../components/help";
 import type { Schemas } from "../../api/client";
 import { deploymentPhases } from "../../lib/phases";
-import { useWorkspaceUsage } from "../../lib/queries";
 import { deploymentActive, deploymentOutcome, deploymentStatus, instanceStatus } from "../../lib/status";
 import { useAppContext } from "./AppLayout";
-import { kindLabel } from "./Deployments";
+import { startedBy } from "../../lib/starter";
+import { useEventStream } from "../../lib/useEventStream";
+import { finishedAt, kindLabel } from "./Deployments";
 
 /**
  * The deployment that serves (or the one on its way) as Nook's deploy
@@ -63,7 +71,7 @@ function Release({ deployments, live }: { deployments: Schemas["Deployment"][]; 
         <span className="text-sm text-secondary">
           {isLive ? "released " : "started "}
           <RelativeTime at={isLive ? (shown.live_at ?? shown.created_at) : shown.created_at} />
-          {shown.created_by ? ` by ${shown.created_by}` : ""}
+          {` by ${startedBy(shown)}`}
         </span>
       </div>
       <div className="mt-5">
@@ -84,62 +92,134 @@ function Release({ deployments, live }: { deployments: Schemas["Deployment"][]; 
 }
 
 /**
- * The last deployments as a row of dots, oldest to newest, each a link: a
- * glance shows whether this app deploys cleanly.
+ * The last deployments: a row of dots (oldest to newest, each a link) for
+ * the glance, and the newest five as a table, one line each.
  */
-function History({ deployments, live }: { deployments: Schemas["Deployment"][]; live: number | null }) {
-  const recent = deployments.slice(0, 30).reverse();
-  if (recent.length === 0) return null;
+function Recent({ deployments, live }: { deployments: Schemas["Deployment"][]; live: number | null }) {
+  const strip = deployments.slice(0, 30).reverse();
+  if (strip.length === 0) return null;
   return (
     <Panel
       title="Deployments"
-      description={`The last ${recent.length === 1 ? "deployment" : `${recent.length} deployments`}, oldest to newest`}
       actions={
         <Link to="deployments" className="text-sm text-link hover:underline">
           All deployments
         </Link>
       }
+      flush
     >
-      <ol className="flex flex-wrap items-center gap-1" aria-label="Recent deployments">
-        {recent.map((d) => {
-          const status = deploymentStatus(d.status);
-          const tipId = `deployment-tip-${d.number}`;
-          return (
-            <li key={d.number}>
-              <Tooltip id={tipId} text={`#${d.number} ${status.label}, ${relativeTime(d.created_at)}`}>
-                <Link
-                  to={`deployments/${d.number}`}
-                  aria-label={`Deployment ${d.number}: ${status.label}`}
-                  aria-describedby={tipId}
-                  className="group flex size-6 items-center justify-center rounded-full transition-colors duration-150 hover:bg-hover"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`relative block rounded-full ${lampColors[deploymentOutcome(d)]} ${
-                      d.number === live ? "size-2.5 ring-4 ring-accent-soft" : "size-2"
-                    }`}
-                  />
-                </Link>
-              </Tooltip>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <StatusLamp tone="ok" /> went live
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusLamp tone="fail" /> failed
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusLamp tone="busy" /> in progress
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusLamp tone="off" /> canceled
-        </span>
-        <span>The ringed one is live now</span>
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-5 py-3">
+        <ol className="flex flex-wrap items-center gap-1" aria-label="Recent deployments">
+          {strip.map((d) => {
+            const status = deploymentStatus(d.status);
+            const tipId = `deployment-tip-${d.number}`;
+            return (
+              <li key={d.number}>
+                <Tooltip id={tipId} text={`#${d.number} ${status.label}, ${relativeTime(d.created_at)}`}>
+                  <Link
+                    to={`deployments/${d.number}`}
+                    aria-label={`Deployment ${d.number}: ${status.label}`}
+                    aria-describedby={tipId}
+                    className="flex size-6 items-center justify-center rounded-full transition-colors duration-150 hover:bg-hover"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`relative block rounded-full ${lampColors[deploymentOutcome(d)]} ${
+                        d.number === live ? "size-2.5 ring-4 ring-accent-soft" : "size-2"
+                      }`}
+                    />
+                  </Link>
+                </Tooltip>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="text-xs text-muted">Last {strip.length}, oldest first; the ringed one is live</p>
+      </div>
+      <Table flush label="Latest deployments">
+        <thead>
+          <tr>
+            <Th>Deployment</Th>
+            <Th>Status</Th>
+            <Th>By</Th>
+            <Th>Started</Th>
+            <Th className="text-right">Took</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {deployments.slice(0, 5).map((d) => {
+            const end = finishedAt(d);
+            return (
+              <Tr key={d.number}>
+                <Td className="whitespace-nowrap">
+                  <Link to={`deployments/${d.number}`} className="font-mono text-sm text-fg hover:underline">
+                    #{d.number}
+                  </Link>
+                </Td>
+                <Td className="whitespace-nowrap">
+                  <StatusLabel status={deploymentStatus(d.status)} />
+                </Td>
+                <Td className="max-w-48 truncate whitespace-nowrap text-secondary" title={startedBy(d)}>
+                  {startedBy(d)}
+                </Td>
+                <Td className="whitespace-nowrap text-secondary">
+                  <RelativeTime at={d.created_at} />
+                </Td>
+                <Td className="text-right whitespace-nowrap text-secondary tabular-nums">
+                  {end ? duration(d.created_at, end) : "In progress"}
+                </Td>
+              </Tr>
+            );
+          })}
+        </tbody>
+      </Table>
+    </Panel>
+  );
+}
+
+let nextLine = 1;
+
+/** The app's newest runtime output (a snapshot; the Logs tab follows it live). */
+function LatestLogs({ ws, slug, hasInstance }: { ws: string; slug: string; hasInstance: boolean }) {
+  const [lines, setLines] = useState<LogLine[]>([]);
+  const url = hasInstance
+    ? `/api/v1/workspaces/${encodeURIComponent(ws)}/apps/${encodeURIComponent(slug)}/logs?tail=8`
+    : null;
+  const stream = useEventStream(url, (event) => {
+    if (event.event === "line") {
+      const l = JSON.parse(event.data) as { time: string; stream: string; text: string };
+      setLines((all) => appendLines(all, [{ id: nextLine++, ...l }]));
+    }
+  });
+  return (
+    <Panel
+      title="Latest log lines"
+      actions={
+        <Link to="logs" className="text-sm text-link hover:underline">
+          Follow the logs
+        </Link>
+      }
+      flush
+    >
+      {stream.state === "error" ? (
+        <div className="p-4">
+          <ErrorState error={stream.error} />
+        </div>
+      ) : (
+        <LogView
+          compact
+          showTime
+          lines={lines}
+          label={`Latest log lines of ${slug}`}
+          empty={
+            !hasInstance
+              ? "No instance has run yet, so there is no output."
+              : stream.state === "connecting"
+                ? "Loading the latest lines"
+                : "No recent output. Visit the app to make it log something."
+          }
+        />
+      )}
     </Panel>
   );
 }
@@ -149,13 +229,11 @@ const liveOnly = new Set(["Internal address", "Started", "Last healthy"]);
 
 /** What runs, where, how it is doing, and how the app is configured. */
 export function Overview() {
-  const { ws, app, deployments } = useAppContext();
-  const usage = useWorkspaceUsage(ws);
+  const { ws, slug, app, deployments } = useAppContext();
   const inst = app.instance;
   // A sleeping or stopped container has no address or times worth showing.
   const parked = inst?.state === "sleeping" || inst?.state === "stopped";
   const sleepAfter = app.sleep_after ?? "15m";
-  const quota = usage.data?.quota.max_memory_mb;
   return (
     <div className="space-y-6">
       {inst?.last_error ? (
@@ -171,7 +249,8 @@ export function Overview() {
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
           <Release deployments={deployments} live={app.live_deployment} />
-          <History deployments={deployments} live={app.live_deployment} />
+          <Recent deployments={deployments} live={app.live_deployment} />
+          <LatestLogs ws={ws} slug={slug} hasInstance={inst !== null} />
         </div>
         <div className="min-w-0 space-y-6">
           <Panel
@@ -256,19 +335,7 @@ export function Overview() {
             <Details
               columns={2}
               items={[
-                [
-                  "Memory",
-                  <span key="m">
-                    {bytes(app.memory_mb * 1024 * 1024)}
-                    {quota ? (
-                      <Meter
-                        value={app.memory_mb}
-                        max={quota}
-                        label="Share of the workspace's memory quota"
-                      />
-                    ) : null}
-                  </span>,
-                ],
+                ["Memory", bytes(app.memory_mb * 1024 * 1024)],
                 ["CPU", cpu(app.cpu_millicores)],
                 [
                   "Port",
