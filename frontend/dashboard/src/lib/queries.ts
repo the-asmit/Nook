@@ -42,6 +42,8 @@ export const keys = {
   invitations: (ws: string) => ["ws", ws, "invitations"] as const,
   databases: (ws: string) => ["ws", ws, "databases"] as const,
   tokens: ["tokens"] as const,
+  signIn: ["me", "sign-in"] as const,
+  settings: ["admin", "settings"] as const,
   nodes: ["admin", "nodes"] as const,
   joinTokens: ["admin", "join-tokens"] as const,
   users: ["admin", "users"] as const,

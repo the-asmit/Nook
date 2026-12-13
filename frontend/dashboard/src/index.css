@@ -1,2 +1,3 @@
 /* The dashboard uses Nook's design layer: tokens, fonts and the base styles. */
 @import "@nook/ui/styles.css";
+@import "./pages.css";

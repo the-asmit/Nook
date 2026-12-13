@@ -17,6 +17,8 @@ const pages = [
   { name: "members", path: `/w/${workspace}/members`, ready: "Members" },
   { name: "databases", path: `/w/${workspace}/databases`, ready: "Databases" },
   { name: "join-tokens", path: "/admin/join-tokens", ready: "Join tokens" },
+  { name: "admin-settings", path: "/admin/settings", ready: "Settings" },
+  { name: "signin", path: "/signin", ready: "Sign in to Nook" },
 ];
 
 for (const p of pages) {

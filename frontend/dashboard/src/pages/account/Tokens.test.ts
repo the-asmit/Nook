@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { Schemas } from "../api/client";
-import { tokenExpiry } from "./Account";
+import type { Schemas } from "../../api/client";
+import { tokenExpiry } from "./Tokens";
 
 const now = Date.parse("2026-11-01T00:00:00Z");
 const token = (expires_at: string | null): Schemas["Token"] => ({
