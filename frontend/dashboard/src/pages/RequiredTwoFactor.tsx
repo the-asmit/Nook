@@ -2,7 +2,7 @@ import { Button, InlineError } from "@nook/ui";
 import { useId } from "react";
 
 import { Mark } from "../components/shell/Mark";
-import { signOut, useSession, useTitle } from "../lib/session";
+import { useSession, useSignOut, useTitle } from "../lib/session";
 import {
   EnableButton,
   RecoveryCodes,
@@ -21,6 +21,7 @@ export function RequiredTwoFactor() {
   const me = useSession();
   const formId = useId();
   const begin = useBeginTwoFactor();
+  const signOut = useSignOut();
   const enable = useEnableTwoFactor();
   const codes = enable.data?.recovery_codes;
 
@@ -89,14 +90,20 @@ export function RequiredTwoFactor() {
           Signed in as {me.user.email}.{" "}
           <button
             type="button"
-            className="cursor-pointer text-link underline-offset-2 hover:underline"
+            className="cursor-pointer text-link underline-offset-2 hover:underline disabled:cursor-not-allowed"
+            disabled={signOut.isPending}
             onClick={() => {
-              void signOut();
+              signOut.mutate();
             }}
           >
-            Sign out
+            {signOut.isPending ? "Signing out" : "Sign out"}
           </button>
         </p>
+        {signOut.isError ? (
+          <div className="mt-2">
+            <InlineError error={signOut.error} />
+          </div>
+        ) : null}
       </div>
     </div>
   );
