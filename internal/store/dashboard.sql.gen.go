@@ -53,6 +53,51 @@ func (q *Queries) CountAppsByState(ctx context.Context) (CountAppsByStateRow, er
 	return i, err
 }
 
+const getWorkspaceUsage = `-- name: GetWorkspaceUsage :one
+SELECT
+    (SELECT count(*) FROM apps a WHERE a.workspace_id = w.id AND a.deleted_at IS NULL)::bigint AS apps,
+    (SELECT coalesce(sum(i.memory_mb), 0) FROM app_instances i
+     WHERE i.workspace_id = w.id AND i.state IN ('starting', 'healthy', 'unhealthy', 'stopping'))::bigint AS memory_mb,
+    (SELECT count(*) FROM app_databases d JOIN apps a ON a.id = d.app_id
+     WHERE a.workspace_id = w.id AND a.deleted_at IS NULL)::bigint AS databases,
+    (SELECT count(*) FROM deployments dp JOIN apps a ON a.id = dp.app_id
+     WHERE a.workspace_id = w.id AND dp.status = 'building')::bigint AS builds,
+    q.max_apps, q.max_concurrent_builds, q.max_memory_mb, q.max_databases
+FROM workspaces w
+LEFT JOIN workspace_quotas q ON q.workspace_id = w.id
+WHERE w.id = $1
+`
+
+type GetWorkspaceUsageRow struct {
+	Apps                int64
+	MemoryMb            int64
+	Databases           int64
+	Builds              int64
+	MaxApps             *int32
+	MaxConcurrentBuilds *int32
+	MaxMemoryMb         *int32
+	MaxDatabases        *int32
+}
+
+// What one workspace uses (its members see it on the apps list), with its
+// quota override, if any. Callers resolve the workspace through the
+// caller's membership first.
+func (q *Queries) GetWorkspaceUsage(ctx context.Context, workspaceID uuid.UUID) (GetWorkspaceUsageRow, error) {
+	row := q.db.QueryRow(ctx, getWorkspaceUsage, workspaceID)
+	var i GetWorkspaceUsageRow
+	err := row.Scan(
+		&i.Apps,
+		&i.MemoryMb,
+		&i.Databases,
+		&i.Builds,
+		&i.MaxApps,
+		&i.MaxConcurrentBuilds,
+		&i.MaxMemoryMb,
+		&i.MaxDatabases,
+	)
+	return i, err
+}
+
 const listRecentNodeEvents = `-- name: ListRecentNodeEvents :many
 SELECT e.id, e.node_id, coalesce(n.name, '')::text AS node_name, e.from_status, e.to_status, e.reason, e.created_at
 FROM node_events e

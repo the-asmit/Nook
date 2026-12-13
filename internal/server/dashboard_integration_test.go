@@ -9,7 +9,7 @@ import (
 
 // TestDashboardSummaries covers the read-only endpoints the dashboard's
 // overview pages use: the installation's version, a
-// workspace's databases (tenant-scoped), and the admin pages' workspace
+// workspace's databases and usage (tenant-scoped), and the admin pages' workspace
 // usage and cluster overview (instance admins only).
 func TestDashboardSummaries(t *testing.T) {
 	e := startEnv(t)
@@ -39,6 +39,29 @@ func TestDashboardSummaries(t *testing.T) {
 	// Another workspace's databases do not exist for bob.
 	expectStatus(t, e.as(bob, http.MethodGet, "/api/v1/workspaces/"+alice.personal+"/databases", nil), http.StatusNotFound,
 		"another tenant's databases")
+
+	// A member sees their own workspace's quota and usage; another tenant's
+	// does not exist for them.
+	var own struct {
+		Quota struct {
+			MaxApps     int32 `json:"max_apps"`
+			MaxMemoryMB int32 `json:"max_memory_mb"`
+			Default     bool  `json:"default"`
+		} `json:"quota"`
+		Usage struct {
+			Apps     *int64 `json:"apps"`
+			MemoryMB *int64 `json:"memory_mb"`
+		} `json:"usage"`
+	}
+	res = e.as(alice, http.MethodGet, "/api/v1/workspaces/"+alice.personal+"/usage", nil)
+	expectStatus(t, res, http.StatusOK, "workspace usage")
+	res.json(t, &own)
+	if own.Usage.Apps == nil || *own.Usage.Apps != 1 || own.Usage.MemoryMB == nil || *own.Usage.MemoryMB != 0 ||
+		!own.Quota.Default || own.Quota.MaxApps == 0 || own.Quota.MaxMemoryMB == 0 {
+		t.Fatalf("alice's own usage: %+v", own)
+	}
+	expectStatus(t, e.as(bob, http.MethodGet, "/api/v1/workspaces/"+alice.personal+"/usage", nil), http.StatusNotFound,
+		"another tenant's usage")
 
 	for _, path := range []string{"/api/v1/admin/overview", "/api/v1/admin/workspaces"} {
 		expectStatus(t, e.as(bob, http.MethodGet, path, nil), http.StatusForbidden, path+" as a non-admin")
