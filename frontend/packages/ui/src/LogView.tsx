@@ -22,23 +22,33 @@ const timeFormat = new Intl.DateTimeFormat("en", {
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
+  fractionalSecondDigits: 3,
   hour12: false,
 });
 
+/** Time, stream and message, or (on phones) time and message. */
+const columns = "grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[6.5rem_3.5rem_minmax(0,1fr)]";
+
 /**
- * A log in monospace that keeps scrolling to the newest line while the
- * reader is at the bottom (scrolling up stops that until they return).
+ * A log in monospace, single-spaced, that keeps scrolling to the newest
+ * line while the reader is at the bottom (scrolling up stops that until
+ * they return). Runtime logs (showTime) show time, stream and message in
+ * columns, stderr marked in the error color (only the stream: many
+ * programs log everything there); build logs are plain lines.
  */
 export function LogView({
   lines,
   label,
   empty,
   showTime = false,
+  compact = false,
 }: {
   lines: LogLine[];
   label: string;
   empty: string;
   showTime?: boolean;
+  /** As tall as its lines (up to 18rem), inside a panel. */
+  compact?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -57,26 +67,49 @@ export function LogView({
         const el = e.currentTarget;
         pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
       }}
-      className="h-[28rem] overflow-auto overscroll-contain rounded-lg border border-line bg-log-bg px-4 py-3 font-mono text-[0.8125rem] leading-5 text-log-fg"
+      className={`overflow-auto overscroll-contain bg-log-bg font-mono text-[0.8125rem] leading-5 text-log-fg ${
+        compact ? "max-h-72" : "h-[28rem] rounded-lg border border-line"
+      }`}
     >
-      {lines.length === 0 ? (
-        <p className="text-log-muted">{empty}</p>
-      ) : (
-        lines.map((l) => (
-          // Off-screen lines skip layout and paint (a log keeps up to maxLines).
-          <div
-            key={l.id}
-            className="flex gap-3 whitespace-pre-wrap break-all [contain-intrinsic-size:auto_1.25rem] [content-visibility:auto]"
-          >
-            {showTime && l.time ? (
-              <time dateTime={l.time} className="shrink-0 text-log-muted select-none">
-                {timeFormat.format(new Date(l.time))}
-              </time>
-            ) : null}
-            <span className={l.stream === "stderr" ? "text-log-err" : undefined}>{l.text}</span>
-          </div>
-        ))
-      )}
+      {showTime ? (
+        <div
+          aria-hidden="true"
+          className={`${columns} sticky top-0 border-b border-line bg-log-bg px-4 py-2 font-sans text-xs text-log-muted`}
+        >
+          <span>Time</span>
+          <span className="hidden sm:block">Stream</span>
+          <span>Message</span>
+        </div>
+      ) : null}
+      <div className="py-2">
+        {lines.length === 0 ? (
+          <p className="px-4 text-log-muted">{empty}</p>
+        ) : (
+          lines.map((l) => {
+            const err = l.stream === "stderr";
+            // Off-screen lines skip layout and paint (a log keeps up to maxLines).
+            // (A compact log holds a few lines: it renders them all.)
+            const fast = compact ? "" : "[contain-intrinsic-size:auto_1.25rem] [content-visibility:auto]";
+            return showTime ? (
+              <div key={l.id} className={`${columns} px-4 ${fast}`}>
+                <time dateTime={l.time} className="text-log-muted select-none">
+                  {l.time ? timeFormat.format(new Date(l.time)) : ""}
+                </time>
+                <span
+                  className={`hidden select-none sm:block ${err ? "font-medium text-log-err" : "text-log-muted"}`}
+                >
+                  {l.stream}
+                </span>
+                <span className="break-all whitespace-pre-wrap">{l.text}</span>
+              </div>
+            ) : (
+              <div key={l.id} className={`px-4 break-all whitespace-pre-wrap ${fast}`}>
+                {l.text}
+              </div>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 }

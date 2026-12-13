@@ -26,6 +26,7 @@ import { client, type Schemas, unwrap } from "../../api/client";
 import { deploymentChanging, keys, useDeployments } from "../../lib/queries";
 import { deploymentStatus } from "../../lib/status";
 import { useAppContext } from "./AppLayout";
+import { startedBy } from "../../lib/starter";
 
 /** When a deployment reached its final (or current) state. */
 export function finishedAt(d: Schemas["Deployment"]): string | null {
@@ -121,8 +122,8 @@ export function Deployments() {
                 <Td className="whitespace-nowrap">
                   <RelativeTime at={d.created_at} />
                 </Td>
-                <Td className="max-w-48 truncate text-secondary" title={d.created_by ?? undefined}>
-                  {d.created_by ?? <span className="text-muted">Not recorded</span>}
+                <Td className="max-w-56 truncate whitespace-nowrap text-secondary" title={startedBy(d)}>
+                  {startedBy(d)}
                 </Td>
                 <Td className="whitespace-nowrap text-secondary">
                   {end ? duration(d.created_at, end) : changing ? "In progress" : ""}

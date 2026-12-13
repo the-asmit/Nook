@@ -31,6 +31,8 @@ import { appStatus, deploymentStatus } from "../lib/status";
 import { useFlag } from "../lib/useFlag";
 import { type AppGroup, appGroup, groupCounts } from "./apps/groups";
 import { AppsUsage, holdsMemory, memory } from "./apps/AppsUsage";
+import { startedBy } from "../lib/starter";
+import { AppRowActions } from "./apps/AppRowActions";
 import { NotFound } from "./NotFound";
 
 /** How apps get here: the CLI, from a folder with a Dockerfile. */
@@ -135,7 +137,7 @@ function Latest({ app }: { app: Schemas["AppListItem"] }) {
       </Link>
       <p className="mt-0.5 text-xs whitespace-nowrap text-muted">
         <RelativeTime at={latest.created_at} />
-        {latest.created_by ? ` · ${latest.created_by}` : ""}
+        {` · ${startedBy(latest)}`}
         {serving}
       </p>
     </div>
@@ -245,6 +247,9 @@ export function AppsList() {
                       <Th>Latest deployment</Th>
                       <Th className="text-right">Memory</Th>
                       <Th>Access</Th>
+                      <Th>
+                        <span className="sr-only">Actions</span>
+                      </Th>
                     </tr>
                   </thead>
                   <tbody>
@@ -263,6 +268,9 @@ export function AppsList() {
                           <Memory app={app} />
                         </Td>
                         <Td className="whitespace-nowrap">{accessLabel[app.access_mode ?? "workspace"]}</Td>
+                        <Td className="w-14 text-right">
+                          <AppRowActions ws={ws} app={app} />
+                        </Td>
                       </Tr>
                     ))}
                   </tbody>
@@ -275,11 +283,17 @@ export function AppsList() {
                 {shown.map((app) => (
                   <li
                     key={app.id}
-                    className={`nook-wakeable animate-row-in border-b border-line px-4 py-4 last:border-b-0 ${
+                    className={`nook-wakeable relative animate-row-in border-b border-line px-4 py-4 last:border-b-0 ${
                       app.health === "sleeping" ? "nook-resting" : ""
                     }`}
                   >
-                    <AppCell app={app} />
+                    {/* The row's actions sit in the same place on every row. */}
+                    <div className="absolute top-3 right-3">
+                      <AppRowActions ws={ws} app={app} />
+                    </div>
+                    <div className="pr-12">
+                      <AppCell app={app} />
+                    </div>
                     <dl className="mt-3 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-sm">
                       <dt className="text-muted">Status</dt>
                       <dd>

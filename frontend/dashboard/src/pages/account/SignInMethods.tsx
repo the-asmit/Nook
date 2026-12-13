@@ -19,6 +19,7 @@ import { client, type Schemas, unwrap } from "../../api/client";
 import { keys } from "../../lib/queries";
 import { methodName } from "../../lib/signin";
 import { AddPasswordDialog, ChangePasswordDialog } from "./PasswordDialogs";
+import { useRecentSignIn } from "./RecentSignIn";
 
 type Row = Schemas["SignInMethod"];
 type Provider = Schemas["SignIn"]["providers"][number];
@@ -53,12 +54,10 @@ export function SignInMethods({
   const hasPassword = info.methods.some((m) => m.method === "password");
   const linkable = info.providers.filter((p) => !info.methods.some((m) => m.method === p.method));
   const name = (m: Row) => methodName(m.method, info.providers);
-  const blocked = (needsRecent: boolean) =>
-    only
-      ? { disabled: true, disabledReason: "Your only way to sign in; add another first" }
-      : needsRecent && !recent
-        ? { disabled: true, disabledReason: "Sign in again first" }
-        : {};
+  const { guard, dialog: reauth } = useRecentSignIn(recent);
+  const blocked = only
+    ? { disabled: true, disabledReason: "Your only way to sign in; add another first" }
+    : {};
 
   const remove = async (m: Row) => {
     await (m.method === "password"
@@ -117,10 +116,10 @@ export function SignInMethods({
                     {
                       label: m.method === "password" ? "Remove" : "Unlink",
                       danger: true,
-                      ...blocked(true),
-                      onSelect: () => {
+                      ...blocked,
+                      onSelect: guard(() => {
                         setRemoving(m);
-                      },
+                      }),
                     },
                   ]}
                 />
@@ -136,23 +135,19 @@ export function SignInMethods({
             {linkable.map((p) => (
               <Button
                 key={p.method}
-                disabled={!recent}
-                title={recent ? undefined : "Sign in again first"}
                 loading={link.isPending && link.variables === p.method}
-                onClick={() => {
+                onClick={guard(() => {
                   link.mutate(p.method);
-                }}
+                })}
               >
                 Link {methodName(p.method, info.providers)}
               </Button>
             ))}
             {info.passwords_enabled && !hasPassword ? (
               <Button
-                disabled={!recent}
-                title={recent ? undefined : "Sign in again first"}
-                onClick={() => {
+                onClick={guard(() => {
                   setDialog("add");
-                }}
+                })}
               >
                 Add a password
               </Button>
@@ -161,6 +156,7 @@ export function SignInMethods({
           <InlineError error={link.error} />
         </div>
       ) : null}
+      {reauth}
       <Presence>
         {dialog === "add" ? (
           <AddPasswordDialog

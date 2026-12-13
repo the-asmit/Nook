@@ -53,11 +53,17 @@ describe("sign-in methods", () => {
     expect(screen.queryByRole("button", { name: "Add a password" })).not.toBeInTheDocument();
   });
 
-  it("asks for a recent sign-in before linking or unlinking", () => {
+  it("asks for a recent sign-in only when linking or unlinking is tried", async () => {
     renderPage(<SignInMethods info={info([password, google])} email="alice@nook.test" recent={false} />);
-    expect(screen.getByRole("button", { name: "Unlink Google" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Link Acme SSO" })).toBeDisabled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change password" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Unlink Google" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sign in again to continue" });
+    expect(within(dialog).getByRole("link", { name: "Sign in again" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("notice=reauth"),
+    );
+    expect(screen.queryByRole("dialog", { name: "Unlink Google?" })).not.toBeInTheDocument();
   });
 
   it("unlinks a provider after confirming", async () => {
