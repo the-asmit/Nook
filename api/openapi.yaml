@@ -2800,14 +2800,19 @@ components:
               oneOf:
                 - $ref: "#/components/schemas/DeploymentSummary"
                 - type: "null"
+    NookCause:
+      type: string
+      enum: ["", database_created, database_moved, database_removed, database_password]
+      description: Why Nook released the app itself (a change of its DATABASE_URL); empty when a person started the deployment.
     DeploymentSummary:
       type: object
-      required: [number, status, created_at, created_by]
+      required: [number, status, created_at, created_by, nook_cause]
       properties:
         number: { type: integer, minimum: 1 }
         status: { $ref: "#/components/schemas/DeploymentStatus" }
         created_at: { type: string, format: date-time }
-        created_by: { type: [string, "null"], description: Email of who started it. }
+        created_by: { type: [string, "null"], description: Email of who started it (null when Nook did). }
+        nook_cause: { $ref: "#/components/schemas/NookCause" }
     AppHealth:
       type: string
       enum: [running, starting, unhealthy, crashed, sleeping, waking, stopped, not_deployed, database_unavailable]
@@ -2876,7 +2881,7 @@ components:
     Deployment:
       type: object
       required: [number, status, source_size, source_sha256, image_digest, image, failure_reason, cancel_requested, created_at,
-        queued_at, building_at, built_at, failed_at, canceled_at, image_deleted]
+        queued_at, building_at, built_at, failed_at, canceled_at, image_deleted, created_by, nook_cause]
       properties:
         number: { type: integer, minimum: 1 }
         status: { $ref: "#/components/schemas/DeploymentStatus" }
@@ -2903,7 +2908,8 @@ components:
         superseded_at: { type: [string, "null"], format: date-time }
         rolled_back_at: { type: [string, "null"], format: date-time }
         instance: { $ref: "#/components/schemas/Instance" }
-        created_by: { type: [string, "null"], description: Email of who started the deployment. }
+        created_by: { type: [string, "null"], description: "Email of who started the deployment (null when Nook did, or the user was deleted)." }
+        nook_cause: { $ref: "#/components/schemas/NookCause" }
     Database:
       type: object
       required: [app, name, state, available, size_bytes, connections, connection_limit, created_at]

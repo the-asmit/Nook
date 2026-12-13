@@ -116,14 +116,14 @@ const createReleaseDeployment = `-- name: CreateReleaseDeployment :one
 INSERT INTO deployments (
     app_id, number, status, kind, image_of_deployment_id, rollback_to, env_snapshot_id,
     source_key, source_sha256, source_size, upload_expires_at, source_deleted_at,
-    image_digest, created_by, built_at, enqueued_at
+    image_digest, created_by, nook_cause, built_at, enqueued_at
 )
 VALUES (
     $1, $2, 'built', $3, $4, $5, $6,
     $7, $8, $9, now(), now(),
-    $10, $11, now(), now()
+    $10, $11, $12, now(), now()
 )
-RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at
+RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at, nook_cause
 `
 
 type CreateReleaseDeploymentParams struct {
@@ -138,12 +138,14 @@ type CreateReleaseDeploymentParams struct {
 	SourceSize          int64
 	ImageDigest         *string
 	CreatedBy           *uuid.UUID
+	NookCause           string
 }
 
 // Releases: deployments of built images, their rollouts and instances.
 // A deployment that releases an existing image again with another
 // environment (kind config) or an older deployment's environment (kind
-// rollback). It shares the source deployment's archive without owning it:
+// rollback). nook_cause says why Nook made it when no person did. It
+// shares the source deployment's archive without owning it:
 // source_deleted_at is set so retention never deletes the archive twice.
 func (q *Queries) CreateReleaseDeployment(ctx context.Context, arg CreateReleaseDeploymentParams) (Deployment, error) {
 	row := q.db.QueryRow(ctx, createReleaseDeployment,
@@ -158,6 +160,7 @@ func (q *Queries) CreateReleaseDeployment(ctx context.Context, arg CreateRelease
 		arg.SourceSize,
 		arg.ImageDigest,
 		arg.CreatedBy,
+		arg.NookCause,
 	)
 	var i Deployment
 	err := row.Scan(
@@ -191,12 +194,13 @@ func (q *Queries) CreateReleaseDeployment(ctx context.Context, arg CreateRelease
 		&i.LiveAt,
 		&i.SupersededAt,
 		&i.RolledBackAt,
+		&i.NookCause,
 	)
 	return i, err
 }
 
 const defaultRollbackTarget = `-- name: DefaultRollbackTarget :one
-SELECT id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at FROM deployments
+SELECT id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at, nook_cause FROM deployments
 WHERE app_id = $1 AND number < $2 AND live_at IS NOT NULL
   AND image_digest IS NOT NULL AND image_deleted_at IS NULL AND status <> 'live'
 ORDER BY number DESC
@@ -243,6 +247,7 @@ func (q *Queries) DefaultRollbackTarget(ctx context.Context, arg DefaultRollback
 		&i.LiveAt,
 		&i.SupersededAt,
 		&i.RolledBackAt,
+		&i.NookCause,
 	)
 	return i, err
 }
@@ -267,7 +272,7 @@ func (q *Queries) DeleteAppEnv(ctx context.Context, arg DeleteAppEnvParams) (int
 const failRollout = `-- name: FailRollout :one
 UPDATE deployments SET status = 'failed', failed_at = now(), failure_reason = $1
 WHERE id = $2 AND status IN ('built', 'deploying')
-RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at
+RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at, nook_cause
 `
 
 type FailRolloutParams struct {
@@ -309,6 +314,7 @@ func (q *Queries) FailRollout(ctx context.Context, arg FailRolloutParams) (Deplo
 		&i.LiveAt,
 		&i.SupersededAt,
 		&i.RolledBackAt,
+		&i.NookCause,
 	)
 	return i, err
 }
@@ -351,7 +357,7 @@ func (q *Queries) GetInstance(ctx context.Context, id uuid.UUID) (AppInstance, e
 }
 
 const getLiveDeployment = `-- name: GetLiveDeployment :one
-SELECT id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at FROM deployments WHERE app_id = $1 AND status = 'live'
+SELECT id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at, nook_cause FROM deployments WHERE app_id = $1 AND status = 'live'
 `
 
 func (q *Queries) GetLiveDeployment(ctx context.Context, appID uuid.UUID) (Deployment, error) {
@@ -388,6 +394,7 @@ func (q *Queries) GetLiveDeployment(ctx context.Context, appID uuid.UUID) (Deplo
 		&i.LiveAt,
 		&i.SupersededAt,
 		&i.RolledBackAt,
+		&i.NookCause,
 	)
 	return i, err
 }
@@ -680,7 +687,7 @@ func (q *Queries) KeyVersionsInUse(ctx context.Context) ([]int32, error) {
 }
 
 const latestBuiltDeployment = `-- name: LatestBuiltDeployment :one
-SELECT id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at FROM deployments WHERE app_id = $1 AND status = 'built' ORDER BY number DESC LIMIT 1
+SELECT id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at, nook_cause FROM deployments WHERE app_id = $1 AND status = 'built' ORDER BY number DESC LIMIT 1
 `
 
 func (q *Queries) LatestBuiltDeployment(ctx context.Context, appID uuid.UUID) (Deployment, error) {
@@ -717,6 +724,7 @@ func (q *Queries) LatestBuiltDeployment(ctx context.Context, appID uuid.UUID) (D
 		&i.LiveAt,
 		&i.SupersededAt,
 		&i.RolledBackAt,
+		&i.NookCause,
 	)
 	return i, err
 }
@@ -917,7 +925,7 @@ func (q *Queries) ListAppEnvNotOnVersion(ctx context.Context, arg ListAppEnvNotO
 }
 
 const listDeploymentsToConverge = `-- name: ListDeploymentsToConverge :many
-SELECT d.id, d.app_id, d.number, d.status, d.source_key, d.source_sha256, d.source_size, d.upload_expires_at, d.image_digest, d.created_by, d.failure_reason, d.cancel_requested_at, d.enqueued_at, d.created_at, d.uploading_at, d.queued_at, d.building_at, d.built_at, d.failed_at, d.cancelled_at, d.source_deleted_at, d.image_deleted_at, d.kind, d.image_of_deployment_id, d.rollback_to, d.env_snapshot_id, d.deploying_at, d.live_at, d.superseded_at, d.rolled_back_at FROM deployments d
+SELECT d.id, d.app_id, d.number, d.status, d.source_key, d.source_sha256, d.source_size, d.upload_expires_at, d.image_digest, d.created_by, d.failure_reason, d.cancel_requested_at, d.enqueued_at, d.created_at, d.uploading_at, d.queued_at, d.building_at, d.built_at, d.failed_at, d.cancelled_at, d.source_deleted_at, d.image_deleted_at, d.kind, d.image_of_deployment_id, d.rollback_to, d.env_snapshot_id, d.deploying_at, d.live_at, d.superseded_at, d.rolled_back_at, d.nook_cause FROM deployments d
 JOIN apps a ON a.current_deployment_id = d.id
 WHERE d.status = 'live' AND (d.enqueued_at IS NULL OR d.enqueued_at < $1)
   AND (
@@ -988,6 +996,7 @@ func (q *Queries) ListDeploymentsToConverge(ctx context.Context, arg ListDeploym
 			&i.LiveAt,
 			&i.SupersededAt,
 			&i.RolledBackAt,
+			&i.NookCause,
 		); err != nil {
 			return nil, err
 		}
@@ -1265,7 +1274,7 @@ func (q *Queries) MarkInstanceStartSent(ctx context.Context, id uuid.UUID) error
 const markLive = `-- name: MarkLive :one
 UPDATE deployments SET status = 'live', live_at = now(), failure_reason = ''
 WHERE id = $1 AND status = 'deploying'
-RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at
+RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at, nook_cause
 `
 
 func (q *Queries) MarkLive(ctx context.Context, id uuid.UUID) (Deployment, error) {
@@ -1302,6 +1311,7 @@ func (q *Queries) MarkLive(ctx context.Context, id uuid.UUID) (Deployment, error
 		&i.LiveAt,
 		&i.SupersededAt,
 		&i.RolledBackAt,
+		&i.NookCause,
 	)
 	return i, err
 }
@@ -1534,7 +1544,7 @@ const startDeploying = `-- name: StartDeploying :one
 UPDATE deployments
 SET status = 'deploying', deploying_at = now(), env_snapshot_id = coalesce(env_snapshot_id, $1)
 WHERE id = $2 AND status = 'built'
-RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at
+RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at, nook_cause
 `
 
 type StartDeployingParams struct {
@@ -1578,6 +1588,7 @@ func (q *Queries) StartDeploying(ctx context.Context, arg StartDeployingParams) 
 		&i.LiveAt,
 		&i.SupersededAt,
 		&i.RolledBackAt,
+		&i.NookCause,
 	)
 	return i, err
 }
@@ -1585,7 +1596,7 @@ func (q *Queries) StartDeploying(ctx context.Context, arg StartDeployingParams) 
 const supersedeBuilt = `-- name: SupersedeBuilt :one
 UPDATE deployments SET status = 'superseded', superseded_at = now(), failure_reason = $1
 WHERE id = $2 AND status = 'built'
-RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at
+RETURNING id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at, nook_cause
 `
 
 type SupersedeBuiltParams struct {
@@ -1629,6 +1640,7 @@ func (q *Queries) SupersedeBuilt(ctx context.Context, arg SupersedeBuiltParams) 
 		&i.LiveAt,
 		&i.SupersededAt,
 		&i.RolledBackAt,
+		&i.NookCause,
 	)
 	return i, err
 }

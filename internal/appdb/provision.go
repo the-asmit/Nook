@@ -73,7 +73,7 @@ func (c *Controller) create(ctx context.Context, with With, adm *admin, srv *sto
 			}
 			return nil, fmt.Errorf("mark the database ready: %w", readyErr)
 		}
-		return c.Apps.SetManagedEnv(ctx, q, d.AppID, apps.DatabaseURLKey, DatabaseURL(d.Name, pw, srv.Address, srv.Port), d.CreatedBy)
+		return c.Apps.SetManagedEnv(ctx, q, d.AppID, apps.DatabaseURLKey, DatabaseURL(d.Name, pw, srv.Address, srv.Port), d.CreatedBy, apps.CauseDatabaseCreated)
 	})
 	if err != nil {
 		c.recordError(ctx, with, d, "creation", err)
@@ -91,7 +91,7 @@ func (c *Controller) drop(ctx context.Context, with With, adm *admin, d *store.A
 		return
 	}
 	dep, err := c.inTx(ctx, with, func(q *store.Queries) (*store.Deployment, error) {
-		dep, err := c.Apps.UnsetManagedEnv(ctx, q, d.AppID, apps.DatabaseURLKey, nil)
+		dep, err := c.Apps.UnsetManagedEnv(ctx, q, d.AppID, apps.DatabaseURLKey, d.DeletedBy, apps.CauseDatabaseRemoved)
 		if err != nil {
 			return nil, err
 		}
@@ -116,7 +116,7 @@ func (c *Controller) repoint(ctx context.Context, with With, srv *store.AppDbSer
 		return
 	}
 	dep, err := c.inTx(ctx, with, func(q *store.Queries) (*store.Deployment, error) {
-		dep, setErr := c.Apps.SetManagedEnv(ctx, q, d.AppID, apps.DatabaseURLKey, DatabaseURL(d.Name, pw, srv.Address, srv.Port), nil)
+		dep, setErr := c.Apps.SetManagedEnv(ctx, q, d.AppID, apps.DatabaseURLKey, DatabaseURL(d.Name, pw, srv.Address, srv.Port), nil, apps.CauseDatabaseMoved)
 		if setErr != nil {
 			return nil, setErr
 		}

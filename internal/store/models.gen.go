@@ -816,6 +816,7 @@ type AppDatabase struct {
 	ReadyAt            *time.Time
 	PasswordRotatedAt  *time.Time
 	UpdatedAt          time.Time
+	DeletedBy          *uuid.UUID
 }
 
 type AppDbDump struct {
@@ -978,6 +979,7 @@ type Deployment struct {
 	LiveAt              *time.Time
 	SupersededAt        *time.Time
 	RolledBackAt        *time.Time
+	NookCause           string
 }
 
 type DeviceAuthorization struct {

@@ -2073,13 +2073,19 @@ export interface components {
       live_deployment: number | null;
       latest_deployment: components["schemas"]["DeploymentSummary"] | null;
     };
+    /**
+     * @description Why Nook released the app itself (a change of its DATABASE_URL); empty when a person started the deployment.
+     * @enum {string}
+     */
+    NookCause: "" | "database_created" | "database_moved" | "database_removed" | "database_password";
     DeploymentSummary: {
       number: number;
       status: components["schemas"]["DeploymentStatus"];
       /** Format: date-time */
       created_at: string;
-      /** @description Email of who started it. */
+      /** @description Email of who started it (null when Nook did). */
       created_by: string | null;
+      nook_cause: components["schemas"]["NookCause"];
     };
     /** @enum {string} */
     AppHealth:
@@ -2203,8 +2209,9 @@ export interface components {
       /** Format: date-time */
       rolled_back_at?: string | null;
       instance?: components["schemas"]["Instance"];
-      /** @description Email of who started the deployment. */
-      created_by?: string | null;
+      /** @description Email of who started the deployment (null when Nook did, or the user was deleted). */
+      created_by: string | null;
+      nook_cause: components["schemas"]["NookCause"];
     };
     Database: {
       app: string;

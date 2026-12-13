@@ -3,17 +3,18 @@
 -- name: CreateReleaseDeployment :one
 -- A deployment that releases an existing image again with another
 -- environment (kind config) or an older deployment's environment (kind
--- rollback). It shares the source deployment's archive without owning it:
+-- rollback). nook_cause says why Nook made it when no person did. It
+-- shares the source deployment's archive without owning it:
 -- source_deleted_at is set so retention never deletes the archive twice.
 INSERT INTO deployments (
     app_id, number, status, kind, image_of_deployment_id, rollback_to, env_snapshot_id,
     source_key, source_sha256, source_size, upload_expires_at, source_deleted_at,
-    image_digest, created_by, built_at, enqueued_at
+    image_digest, created_by, nook_cause, built_at, enqueued_at
 )
 VALUES (
     @app_id, @number, 'built', @kind, @image_of_deployment_id, @rollback_to, @env_snapshot_id,
     @source_key, @source_sha256, @source_size, now(), now(),
-    @image_digest, @created_by, now(), now()
+    @image_digest, @created_by, @nook_cause, now(), now()
 )
 RETURNING *;
 
