@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import type { Page } from "@playwright/test";
 
-import { emails, password, stateOf } from "./env";
+import { appHost, emails, password, stateOf } from "./env";
 import { checkAccessibility, expect, screenshot, settle, test } from "./fixtures";
 import { Authenticator, linkIn, waitForMail } from "./mail";
 
@@ -30,9 +30,9 @@ async function shots(page: Page, name: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
-async function signInWithPassword(page: Page, pw: string) {
+async function signInWithPassword(page: Page, pw: string, email = address) {
   await page.goto("/signin");
-  await page.getByLabel("Email address").fill(address);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(pw);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
@@ -140,6 +140,8 @@ test("two-factor is set up on the account page and asked for at sign-in", async 
 
 test("a reset sets a new password; a recovery code stands in for the phone", async ({ page }) => {
   await page.goto("/forgot");
+  await checkAccessibility(page);
+  await shots(page, "forgot");
   await page.getByLabel("Email address").fill(address);
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
@@ -182,6 +184,56 @@ test("a provider account is linked and unlinked on the account page", async ({ p
   await confirm.getByRole("button", { name: "Unlink" }).click();
   await expect(methods).not.toContainText(emails.mallory);
   await expect(page.getByRole("button", { name: "Remove Email and password" })).toBeDisabled();
+});
+
+test("app visitors choose how to sign in on the auth host", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(appHost("/"));
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to open the app" })).toBeVisible();
+  await expect(page.getByLabel("Password of your Nook account")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with Dex (development)" })).toBeVisible();
+  await checkAccessibility(page);
+  await shots(page, "app-signin");
+  await context.close();
+});
+
+test("with two-factor required, a password account without it sees only the setup", async ({
+  browser,
+  page,
+}) => {
+  const dan = `pw-dan-${randomBytes(4).toString("hex")}@nook.test`;
+  await page.goto("/signup");
+  await page.getByLabel("Email address").fill(dan);
+  await page.getByRole("button", { name: "Send the link" }).click();
+  await page.goto(linkIn(await waitForMail(dan, "Confirm your email address"), "/verify?token="));
+  await page.getByLabel("Password", { exact: true }).fill(first);
+  await page.getByLabel("Password again").fill(first);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("status")).toContainText("Your email address is verified");
+
+  const admin = await browser.newContext({ storageState: stateOf("alice") });
+  const settings = await admin.newPage();
+  const required = async (on: boolean) => {
+    await settings.goto("/admin/settings");
+    const box = settings.getByLabel("Require two-factor for password accounts");
+    await box.setChecked(on);
+    await settings.getByRole("button", { name: "Save settings" }).click();
+    await expect(settings.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  };
+  await required(true);
+  try {
+    await signInWithPassword(page, first, dan);
+    await page.waitForURL(/\/account\/two-factor$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Set up two-factor to continue" }),
+    ).toBeVisible();
+    await checkAccessibility(page);
+    await shots(page, "required-two-factor");
+  } finally {
+    await required(false);
+    await admin.close();
+  }
 });
 
 test.describe("instance admins", () => {
