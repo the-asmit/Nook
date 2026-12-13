@@ -216,7 +216,8 @@ service ports, only while it runs.
 - **Server-rendered pages** (`internal/server/web/templates`) run no
   scripts and link the dashboard's stylesheet (`ui.Stylesheet`); their
   classes live in `frontend/dashboard/src/pages.css`, built from the
-  tokens.
+  tokens. Form errors are rendered by the server next to their field;
+  empty fields never reach a credential check or count toward a backoff.
 - **Visitor sessions** never span hosts: each app host gets its own
   host-only (`__Host-` over HTTPS) cookie via a single-use, host-bound,
   one-minute code from the auth host. Everything a session or code
@@ -266,7 +267,9 @@ service ports, only while it runs.
   same origin as the API, the session cookie and the CSRF token from
   `GET /api/v1/me` (kept in memory) on every mutating request. Only UI
   preferences (theme, sidebar collapsed) live in the browser, and only
-  through `src/lib/preferences.ts`; never tokens or user data, nothing in
+  through `src/lib/preferences.ts` (the theme also in the `nook_theme`
+  cookie that the server pages read and set, `web/theme.go`); never tokens
+  or user data, nothing in
   `sessionStorage`, nothing secret in URLs (lint rules enforce it). The CSP (`ui.CSP`) allows only this origin
   and Trusted Types: no inline scripts or styles, no `style` props or
   `dangerouslySetInnerHTML` (lint rules), no `data:` assets. All API
@@ -282,21 +285,31 @@ service ports, only while it runs.
   started and removed by the run. Two control planes never share a
   registry, bucket or Redis: each deletes what its database does not know.
 - **Design**: pages are built from `frontend/packages/ui` (`@nook/ui`:
-  tokens, type scale, fonts, components) and follow
-  `docs/design/direction.md`. Colors only through the tokens in
+  tokens, type scale, fonts, components) and follow `DESIGN.md` at the
+  repository root. Colors only through the OKLCH tokens in
   `packages/ui/src/styles.css`, each defined for light and dark (never
-  the `dark:` variant); the accent only for primary actions, focus rings
-  and links; status colors only for status (the red sign-out button is the one
-  exception). Never purple, indigo or
-  violet, gradients, glows, glassmorphism, emojis or decorative
-  illustrations. Motion uses the tokens (`--ease`, 150 to 250 ms) and
-  `Presence`, `Modal` and `useSlidingIndicator`; it shows state, never
-  decorates, and is off under `prefers-reduced-motion`. Concepts are
-  explained in place with `Help` (`components/help.tsx`). Body text 16px, tables 14px, nothing below 13px; icons
-  only from Lucide through `Icon`. A pattern used twice belongs in
-  `packages/ui`, not in a page. Table row actions go through `RowActions`
-  (up to two outlined buttons, destructive ones `danger`, more in one
-  menu); menus and popovers live on the top layer so nothing clips them.
+  the `dark:` variant; `tokens.test.ts` checks contrast). The foundation
+  is monochrome and primary buttons are too; the accent (signal cyan) only
+  for focus rings, the current page and tab, live and in-progress states,
+  the nook corner and the live line; status colors only on status dots
+  (one round shape) and failing progress (the red sign-out button is the
+  one exception). Never purple, indigo or violet, gradient text, hue
+  gradients, emojis or stock illustrations; glow and gloss only through
+  `.nook-glow`, `.nook-panel`, `.nook-gloss` and `.nook-gloss-glow`.
+  Motion uses the tokens (`--ease` in, `--ease-in` out; 150, 200 and
+  300 ms; transform and opacity) and `Presence`, `Modal`,
+  `useSlidingIndicator`, `CountUp` and `SegmentBar`; it shows state, never
+  decorates, and is off under `prefers-reduced-motion`. The signature
+  details are each one shared piece, never redrawn inline: the nook corner
+  (`.nook-corner`), sleep and wake (`sleep`/`busy` tones, `Tr resting`),
+  the deploy timeline (`SegmentBar`/`PhaseBar` for all progress), the mark
+  and line art (`Mark`, `EmptyArt`) and the live line (`SegmentBar live`).
+  Concepts are explained in place with `Help` (`components/help.tsx`).
+  Body text 16px, tables 14px, nothing below 13px; icons only from Lucide
+  through `Icon`. A pattern used twice belongs in `packages/ui`, not in a
+  page. Table row actions go through `RowActions` (up to two outlined
+  buttons, destructive ones `danger`, more in one menu); menus and
+  popovers live on the top layer so nothing clips them.
 - **Spelling**: code and prose use US English (`canceled`); the API and
   database status value is `cancelled`, as specified.
 - **Tests** never sleep to wait; they poll with a deadline or synchronize on
@@ -318,6 +331,7 @@ that needs them.
 ```
 nook/
 ├── CLAUDE.md                  # this file: rules + layout map
+├── DESIGN.md                  # the design system: tokens, type, motion, signature details (local only, like docs/)
 ├── README.md                  # what Nook is, dev quick start
 ├── Makefile                   # every common task; `make help` lists them
 ├── go.mod / go.sum            # single module github.com/the-asmit/nook
@@ -350,7 +364,7 @@ nook/
 │   ├── server/                # control plane: config (incl. TLS rules) + startup/shutdown wiring
 │   │   ├── testdata/testapp/  # tiny app the runtime integration tests release (built and pushed by the tests)
 │   │   ├── api/               # Gin router, ops endpoints, /api/v1 JSON handlers, /internal/v1 for gateways
-│   │   ├── web/               # server-rendered pages: sign-in, sign-out, not-invited, device approval, auth host (/_visitor)
+│   │   ├── web/               # server-rendered pages: sign-in, sign-out, not-invited, device approval, auth host (/_visitor), theme link
 │   │   └── ui/                    # serves the embedded dashboard (bundle/dist from make frontend): routes, CSP, caching
 │   ├── store/                 # sqlc: queries/*.sql, generated *.gen.go, sqlc.yaml, transactions
 │   ├── apperr/                # classified domain errors (kind + stable code) mapped to HTTP by handlers
@@ -402,7 +416,8 @@ nook/
 │   │                          #   command palette), src/pages, src/lib; e2e/ (Playwright on its own installation,
 │   │                          #   stack.sh, visual snapshots), scripts/ (API generation)
 │   └── packages/ui/           # @nook/ui, the design system: tokens and themes (styles.css), self-hosted fonts,
-│                              #   Lucide icons, components (buttons, fields, tables, dialogs, menus, status lamps, ...)
+│                              #   Lucide icons, components (buttons, fields, tables, dialogs, menus, status dots, progress bars,
+│                              #   the mark, empty-state line art, ...), motion.css (motion and signature details)
 ├── deploy/
 │   ├── compose/docker-compose.dev.yml   # Postgres, Redis, MinIO, Dex, Mailpit for development
 │   ├── compose/docker-compose.e2e.yml   # the same services as a separate project for the Playwright suite

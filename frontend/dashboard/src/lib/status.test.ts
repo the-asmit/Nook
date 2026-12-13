@@ -56,7 +56,7 @@ describe("appStatus", () => {
 describe("deployment statuses", () => {
   it("labels every status and knows which are still changing", () => {
     expect(deploymentStatus("cancelled").label).toBe("Canceled");
-    expect(deploymentStatus("live").tone).toBe("ok");
+    expect(deploymentStatus("live").tone).toBe("live");
     expect(deploymentActive("building")).toBe(true);
     expect(deploymentActive("live")).toBe(false);
     expect(deploymentActive("failed")).toBe(false);

@@ -1,5 +1,5 @@
 import { Lock } from "lucide-react";
-import type { ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
+import { type ReactNode, type TdHTMLAttributes, type ThHTMLAttributes, useLayoutEffect, useRef } from "react";
 
 import { Icon } from "./Icon";
 
@@ -20,15 +20,17 @@ export function PageHeader({
   meta?: ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+    <header className="nook-glow mb-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
       {/* At least 18rem before the actions wrap below, so on a phone the
           description keeps the full width instead of a narrow column. */}
       <div className="min-w-0 flex-[1_1_18rem]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="text-xl font-medium text-fg">{title}</h1>
+          <h1 className="text-2xl font-semibold tracking-title text-fg">{title}</h1>
           {meta}
         </div>
-        {description ? <div className="mt-1 max-w-[70ch] text-base text-secondary">{description}</div> : null}
+        {description ? (
+          <div className="mt-1.5 max-w-[70ch] text-base text-secondary">{description}</div>
+        ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -57,14 +59,14 @@ export function Panel({
 }) {
   return (
     <section
-      className={`overflow-hidden rounded-lg border bg-surface ${tone === "danger" ? "border-bad/40" : "border-line"}`}
+      className={`nook-panel animate-fade-in overflow-hidden rounded-lg border bg-surface shadow-card ${tone === "danger" ? "border-bad/40" : "border-line"}`}
     >
       {title || actions ? (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
           <div className="min-w-0">
             {title ? (
               <div className="flex items-center gap-1">
-                <h2 className="text-base font-medium text-fg">{title}</h2>
+                <h2 className="text-sm font-semibold text-fg">{title}</h2>
                 {help}
               </div>
             ) : null}
@@ -110,27 +112,52 @@ export function RoleNotice({ children }: { children: ReactNode }) {
 }
 
 /**
- * A table that scrolls sideways on narrow screens (never up and down: it
- * grows with the page): in its own border, or
- * flush inside a Panel. It is positioned, so text hidden for screen readers
- * in its cells scrolls with it instead of widening the page.
+ * A table in its own border, or flush inside a Panel. On phones its rows
+ * stack as labelled lines (tables.css): every cell is given its column's
+ * heading as data-label. With stack={false} it keeps its columns and
+ * scrolls sideways (never up and down: it grows with the page). It is
+ * positioned, so text hidden for screen readers in its cells scrolls with
+ * it instead of widening the page.
  */
 export function Table({
   children,
   label,
   flush = false,
+  stack = true,
 }: {
   children: ReactNode;
   label: string;
   flush?: boolean;
+  stack?: boolean;
 }) {
+  const table = useRef<HTMLTableElement>(null);
+  // Runs after every render, so rows added later are labelled too.
+  useLayoutEffect(() => {
+    const el = table.current;
+    if (!el || !stack) return;
+    // A heading only for screen readers ("Actions") labels nothing on screen.
+    const heads = Array.from(el.querySelectorAll("thead th"), (th) => {
+      const text = th.textContent.trim();
+      return th.querySelector(".sr-only")?.textContent.trim() === text ? "" : text;
+    });
+    for (const row of el.querySelectorAll<HTMLTableRowElement>(":scope > tbody > tr")) {
+      Array.from(row.cells).forEach((cell, i) => {
+        const label = heads[i] ?? "";
+        if (cell.dataset["label"] !== label) cell.dataset["label"] = label;
+      });
+    }
+  });
   return (
     // overflow-x: auto would make overflow-y auto as well, and a subpixel
     // of height (or a row fading in) would then show a vertical scrollbar.
     <div
-      className={`relative overflow-x-auto overflow-y-hidden ${flush ? "" : "rounded-lg border border-line bg-surface"}`}
+      className={`relative overflow-x-auto overflow-y-hidden ${flush ? "" : "nook-panel rounded-lg border border-line bg-surface shadow-card"}`}
     >
-      <table className="w-full border-collapse text-left text-sm tabular-nums" aria-label={label}>
+      <table
+        ref={table}
+        className={`nook-stagger w-full border-collapse text-left text-sm tabular-nums ${stack ? "nook-stack" : ""}`}
+        aria-label={label}
+      >
         {children}
       </table>
     </div>
@@ -141,7 +168,7 @@ export function Th({ children, className = "", ...rest }: ThHTMLAttributes<HTMLT
   return (
     <th
       scope="col"
-      className={`h-10 border-b border-line px-4 text-sm font-medium whitespace-nowrap text-secondary ${className}`}
+      className={`h-9 border-b border-line px-4 text-xs font-medium whitespace-nowrap text-muted ${className}`}
       {...rest}
     >
       {children}
@@ -157,10 +184,26 @@ export function Td({ children, className = "", ...rest }: TdHTMLAttributes<HTMLT
   );
 }
 
-/** A table row that highlights on hover. */
-export function Tr({ children, className = "" }: { children: ReactNode; className?: string }) {
+/**
+ * A table row that highlights on hover. Rows come in one after another
+ * (the tbody staggers them). A resting row (a sleeping app) steps back to
+ * the quieter text colors and comes back when it wakes.
+ */
+export function Tr({
+  children,
+  className = "",
+  resting,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Sleep and wake: undefined for rows that never rest. */
+  resting?: boolean;
+}) {
+  const rest = resting === undefined ? "" : resting ? "nook-wakeable nook-resting" : "nook-wakeable";
   return (
-    <tr className={`animate-row-in transition-colors last:[&>td]:border-b-0 hover:bg-hover ${className}`}>
+    <tr
+      className={`animate-row-in transition-colors last:[&>td]:border-b-0 hover:bg-hover ${rest} ${className}`}
+    >
       {children}
     </tr>
   );

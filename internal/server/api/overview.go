@@ -47,6 +47,27 @@ type UsageView struct {
 	Builds int64 `json:"builds"`
 }
 
+// WorkspaceQuotaView is what a workspace uses against its quota, as its
+// members see it.
+type WorkspaceQuotaView struct {
+	Quota apps.Quota `json:"quota"`
+	Usage UsageView  `json:"usage"`
+}
+
+// getWorkspaceUsage shows a workspace's quota and usage (any member).
+func (h *V1) getWorkspaceUsage(c *gin.Context) {
+	u, err := h.Apps.Usage(c.Request.Context(), actor(c), c.Param("slug"))
+	if err != nil {
+		writeError(c, h.Logger, err)
+		return
+	}
+	r := &u.Usage
+	c.JSON(http.StatusOK, WorkspaceQuotaView{
+		Quota: u.Quota,
+		Usage: UsageView{Apps: r.Apps, MemoryMB: r.MemoryMb, Databases: r.Databases, Builds: r.Builds},
+	})
+}
+
 // listWorkspaceUsage lists every workspace with its quota and usage
 // (instance admins).
 func (h *V1) listWorkspaceUsage(c *gin.Context) {

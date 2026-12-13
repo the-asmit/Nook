@@ -225,7 +225,7 @@ export function Environment() {
           </p>
         ) : null}
         {items.length === 0 ? (
-          <EmptyState title="No variables">
+          <EmptyState title="No variables" art="keys">
             <p>Variables are passed to the app&apos;s containers at start.</p>
           </EmptyState>
         ) : (

@@ -3,11 +3,12 @@ import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "danger-outline";
 type Size = "sm" | "md";
 
-// One accent fill, for the screen's primary action; everything else is a
-// quiet surface. Danger is reserved for confirming a destructive action.
+// The screen's primary action is monochrome (near-black on light,
+// near-white on dark); everything else is a quiet surface. The accent never
+// fills a button. Danger is reserved for confirming a destructive action.
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg hover:bg-accent-hover border border-transparent",
-  secondary: "bg-surface text-fg border border-line-strong hover:bg-hover",
+  primary: "bg-primary text-primary-fg hover:bg-primary-hover border border-transparent",
+  secondary: "bg-surface text-fg border border-line-strong shadow-card hover:bg-hover hover:border-muted/40",
   ghost: "text-secondary border border-transparent hover:bg-hover hover:text-fg",
   danger: "bg-bad text-bad-fg border border-transparent hover:brightness-95",
   // A destructive action that opens a confirmation (row actions): outlined
@@ -21,8 +22,9 @@ const sizes: Record<Size, string> = {
   md: "h-9 px-3.5 gap-2",
 };
 
+// Pressing a button nudges it down a little (transform only, 100 ms).
 const base =
-  "inline-flex shrink-0 items-center justify-center rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color] duration-150 ease-out";
+  "inline-flex shrink-0 items-center justify-center rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.98] active:duration-100 disabled:active:scale-100";
 
 /** The classes of a button, for router links that should look like one. */
 export function buttonClass(variant: Variant = "secondary", size: Size = "md"): string {
@@ -98,7 +100,7 @@ export function IconButton({
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors duration-150 hover:bg-hover hover:text-fg ${className}`}
+      className={`inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted transition-[color,background-color,transform] duration-150 hover:bg-hover hover:text-fg active:scale-[0.94] active:duration-100 ${className}`}
       {...rest}
     >
       {children}

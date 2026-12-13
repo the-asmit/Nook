@@ -144,10 +144,19 @@ func TestRedeliveryAfterOwnerDiesBuildsOnce(t *testing.T) {
 	// build container slow to start on a busy machine counts as lost and is
 	// built again (lost builds are tested elsewhere), so every instance
 	// here waits longer for the agent to start it.
-	const accept = "2m"
-	b := startQueueOnly(t, map[string]string{"NOOK_BUILD_ACCEPT_TIMEOUT": accept})
+	//
+	// The same goes for the node's health: when the owner is the instance
+	// the agent is connected to, the agent can reach no instance until the
+	// replacement listens on that address. If that took longer than the
+	// tests' 4 s dead threshold, the leader would rightly declare the node
+	// dead and retry the build (a partition; TestStaleBuildIsStoppedWhenTheNodeReturns
+	// and TestControlPlaneOutageKeepsHealthyNodesAndTheirBuilds cover that
+	// side). Redelivery is the subject here, so the node gets a threshold
+	// the restart cannot reach.
+	const accept, deadAfter = "2m", "2m"
+	b := startQueueOnly(t, map[string]string{"NOOK_BUILD_ACCEPT_TIMEOUT": accept, "NOOK_NODE_DEAD_AFTER": deadAfter})
 	a := b.primary
-	other := b.startInstance(map[string]string{"NOOK_HTTP_ADDR": "127.0.0.1:0", "NOOK_BUILD_ACCEPT_TIMEOUT": accept})
+	other := b.startInstance(map[string]string{"NOOK_HTTP_ADDR": "127.0.0.1:0", "NOOK_BUILD_ACCEPT_TIMEOUT": accept, "NOOK_NODE_DEAD_AFTER": deadAfter})
 	// The agent connects to the instance that will survive, so that the
 	// build's result reaches a live instance whichever one owned the job.
 	b.agent = b.joinBuilder("builder-1", other.grpc)
@@ -169,7 +178,7 @@ func TestRedeliveryAfterOwnerDiesBuildsOnce(t *testing.T) {
 		// then needs a live instance on its address.
 		other.stop()
 		b.base = a.base
-		b.startInstance(map[string]string{"NOOK_HTTP_ADDR": "127.0.0.1:0", "NOOK_GRPC_ADDR": other.grpc, "NOOK_BUILD_ACCEPT_TIMEOUT": accept})
+		b.startInstance(map[string]string{"NOOK_HTTP_ADDR": "127.0.0.1:0", "NOOK_GRPC_ADDR": other.grpc, "NOOK_BUILD_ACCEPT_TIMEOUT": accept, "NOOK_NODE_DEAD_AFTER": deadAfter})
 	} else {
 		a.stop()
 		b.base = other.base

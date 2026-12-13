@@ -22,6 +22,22 @@ func TestPasswordSignUpVerifyAndSignIn(t *testing.T) {
 		}
 	}
 
+	// Empty fields are answered next to each field, keep what was typed,
+	// and never count as a failed attempt.
+	empty := b.signInTo("", "", "/")
+	if empty.status != http.StatusUnprocessableEntity || !strings.Contains(empty.body, `id="email-error"`) ||
+		!strings.Contains(empty.body, "Enter your email address.") || !strings.Contains(empty.body, "Enter your password.") {
+		t.Fatalf("empty sign-in: %d %.400s", empty.status, empty.body)
+	}
+	half := b.signInTo("someone@nook.test", "", "/")
+	if half.status != http.StatusUnprocessableEntity || strings.Contains(half.body, "Enter your email address.") ||
+		!strings.Contains(half.body, `value="someone@nook.test"`) || !strings.Contains(half.body, `aria-describedby="password-error" aria-invalid="true"`) {
+		t.Fatalf("sign-in without a password: %d %.400s", half.status, half.body)
+	}
+	if n := e.count("SELECT count(*) FROM audit_log WHERE action = 'auth.sign_in_failed'"); n != 0 {
+		t.Fatalf("an empty form was recorded as a sign-in attempt (%d)", n)
+	}
+
 	carol := newAddress("carol")
 	r := b.signUp(carol)
 	mustStatus(t, r, http.StatusOK, "sign up")

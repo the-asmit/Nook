@@ -244,7 +244,7 @@ WHERE app_id = @app_id AND state = 'ready';
 UPDATE app_databases SET last_error = @last_error, updated_at = now() WHERE app_id = @app_id;
 
 -- name: MarkAppDatabaseDeleting :one
-UPDATE app_databases SET state = 'deleting', updated_at = now()
+UPDATE app_databases SET state = 'deleting', deleted_by = @deleted_by, updated_at = now()
 WHERE app_id = @app_id AND state <> 'deleting'
 RETURNING *;
 

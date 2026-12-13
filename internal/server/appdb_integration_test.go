@@ -175,6 +175,37 @@ func TestAppDatabaseLifecycle(t *testing.T) {
 	eventually(t, time.Minute, "beta's database to be dropped", func() bool {
 		return d.as(d.alice, http.MethodGet, dbURL(d.ws, "beta"), nil).status == http.StatusNotFound
 	})
+	// Every release says who started it: alice created both databases,
+	// rotated alpha's password and deleted beta's; Nook made each release
+	// for that reason.
+	starters := func(slug string) []string {
+		var list struct {
+			Items []struct {
+				Kind      string  `json:"kind"`
+				CreatedBy *string `json:"created_by"`
+				NookCause string  `json:"nook_cause"`
+			} `json:"items"`
+		}
+		d.as(d.alice, http.MethodGet, appURL(d.ws, slug)+"/deployments", nil).json(t, &list)
+		var out []string
+		for _, dep := range list.Items {
+			if dep.Kind != "config" {
+				continue // the fixture builds are written straight to the database
+			}
+			if dep.CreatedBy == nil {
+				t.Fatalf("a %s deployment of %s names nobody (cause %q)", dep.Kind, slug, dep.NookCause)
+			}
+			out = append(out, dep.Kind+" "+*dep.CreatedBy+" "+dep.NookCause)
+		}
+		return out
+	}
+	alice := d.alice.email
+	if got, want := starters("alpha"), []string{"config " + alice + " database_password", "config " + alice + " database_created"}; !slices.Equal(got, want) {
+		t.Fatalf("alpha's deployments: %q, want %q", got, want)
+	}
+	if got := starters("beta"); len(got) == 0 || got[0] != "config "+alice+" database_removed" {
+		t.Fatalf("beta's deployments: %q", got)
+	}
 	var roles, dbs int
 	name := appdb.DatabaseName(betaID)
 	if err := su.QueryRow(context.Background(), "SELECT (SELECT count(*) FROM pg_roles WHERE rolname = $1), (SELECT count(*) FROM pg_database WHERE datname = $1)", name).Scan(&roles, &dbs); err != nil || roles != 0 || dbs != 0 {

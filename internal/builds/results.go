@@ -186,6 +186,40 @@ func (d *Dispatcher) AgentConnected(ctx context.Context, nodeID uuid.UUID, activ
 	return nil
 }
 
+// CancelStaleBuilds stops builds an agent still runs that the control
+// plane no longer counts as running on its node: one declared lost while
+// the node could not be heard (its retry may already run elsewhere), or
+// one it does not know. Without this the node would finish a build nobody
+// waits for, a second build of the same deployment. Best effort: a build
+// it cannot stop now is stopped at the agent's next connect.
+func (d *Dispatcher) CancelStaleBuilds(ctx context.Context, nodeID uuid.UUID, activeIDs []string) {
+	for _, raw := range activeIDs {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			continue
+		}
+		b, err := d.Store.GetBuild(ctx, id)
+		if err != nil && !store.IsNotFound(err) {
+			d.Logger.WarnContext(ctx, "read a build the agent reports", "build", raw, "error", err.Error())
+			continue
+		}
+		if err == nil && b.FinishedAt == nil && b.NodeID != nil && *b.NodeID == nodeID {
+			continue // still this node's: it reports as usual
+		}
+		res, err := d.Commander.Dispatch(ctx, nodeID, &agentv1.Command{Kind: &agentv1.Command_CancelBuild{
+			CancelBuild: &agentv1.CancelBuildCommand{BuildId: id.String()}}}, dispatchTimeout)
+		if err != nil || res.GetError() != nil {
+			d.Logger.WarnContext(ctx, "could not stop a stale build", "build", raw, "node_id", nodeID.String())
+			continue
+		}
+		d.metrics.staleCanceled.Inc()
+		if b.DeploymentID != (uuid.UUID{}) {
+			d.Logs.Note(ctx, b.DeploymentID, b.ID.String(), "attempt "+itoa(b.Attempt)+" was still running on node "+b.NodeName+" after it was declared lost; stopped it")
+		}
+		d.Logger.InfoContext(ctx, "stopped a stale build", "build", raw, "node_id", nodeID.String())
+	}
+}
+
 func sanitize(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsPrint(r) {

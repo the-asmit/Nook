@@ -49,7 +49,7 @@ export function Help({ topic, children }: { topic: string; children: ReactNode }
         onToggle={(e) => {
           if (e.newState === "open" && trigger.current) place(e.currentTarget, trigger.current, "below");
         }}
-        className="nook-layer fixed inset-auto m-0 w-max max-w-[min(22rem,calc(100vw-1rem))] rounded-lg border border-line bg-surface px-4 py-3 text-left text-sm font-normal whitespace-normal text-secondary shadow-float"
+        className="nook-layer nook-gloss fixed inset-auto m-0 w-max max-w-[min(22rem,calc(100vw-1rem))] rounded-lg px-4 py-3 text-left text-sm font-normal whitespace-normal text-secondary"
       >
         {children}
       </span>
@@ -93,7 +93,7 @@ export function Tooltip({ id, text, children }: { id: string; text: string; chil
         id={id}
         popover="manual"
         role="tooltip"
-        className="nook-layer pointer-events-none fixed inset-auto m-0 rounded-md border border-line bg-surface px-2 py-1 text-xs whitespace-nowrap text-fg shadow-float"
+        className="nook-layer pointer-events-none fixed inset-auto m-0 rounded-md border border-line-strong bg-raised px-2 py-1 text-xs whitespace-nowrap text-fg shadow-float"
       >
         {text}
       </span>

@@ -255,7 +255,7 @@ func (c *Controller) RotatePassword(ctx context.Context, actor workspace.Actor, 
 		if setErr := q.SetAppDatabasePassword(ctx, store.SetAppDatabasePasswordParams{AppID: app.ID, Password: sealed, PasswordKeyVersion: int32(version)}); setErr != nil { //nolint:gosec // G115: versions are at most 1e6.
 			return fmt.Errorf("store the password: %w", setErr)
 		}
-		if dep, err = c.Apps.SetManagedEnv(ctx, q, app.ID, apps.DatabaseURLKey, DatabaseURL(d.Name, pw, srv.Address, srv.Port), &actor.UserID); err != nil {
+		if dep, err = c.Apps.SetManagedEnv(ctx, q, app.ID, apps.DatabaseURLKey, DatabaseURL(d.Name, pw, srv.Address, srv.Port), &actor.UserID, apps.CauseDatabasePassword); err != nil {
 			return err
 		}
 		if auditErr := audit.Record(ctx, q, &audit.Entry{
@@ -293,7 +293,7 @@ func (c *Controller) Delete(ctx context.Context, actor workspace.Actor, wsSlug, 
 		if err != nil {
 			return err
 		}
-		d, err := q.MarkAppDatabaseDeleting(ctx, app.ID)
+		d, err := q.MarkAppDatabaseDeleting(ctx, store.MarkAppDatabaseDeletingParams{AppID: app.ID, DeletedBy: &actor.UserID})
 		if store.IsNotFound(err) {
 			if _, getErr := q.GetAppDatabase(ctx, app.ID); getErr == nil {
 				return nil // already being deleted

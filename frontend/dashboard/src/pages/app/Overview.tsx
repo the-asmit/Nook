@@ -1,98 +1,224 @@
 import {
+  appendLines,
   bytes,
   cpu,
+  CopyValue,
   Details,
+  duration,
+  ErrorState,
   humanDuration,
-  Panel,
-  RelativeTime,
-  StatusLabel,
-  StatusLamp,
-  TriangleAlert,
   Icon,
   lampColors,
+  type LogLine,
+  LogView,
+  Panel,
+  PhaseBar,
+  RelativeTime,
   relativeTime,
+  StatusLabel,
+  Table,
+  Td,
+  Th,
   Tooltip,
+  Tr,
+  TriangleAlert,
 } from "@nook/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 
 import { SleepHelp } from "../../components/help";
 import type { Schemas } from "../../api/client";
-import { deploymentOutcome, deploymentStatus, instanceStatus } from "../../lib/status";
+import { deploymentPhases } from "../../lib/phases";
+import { deploymentActive, deploymentOutcome, deploymentStatus, instanceStatus } from "../../lib/status";
 import { useAppContext } from "./AppLayout";
-import { kindLabel } from "./Deployments";
+import { startedBy } from "../../lib/starter";
+import { useEventStream } from "../../lib/useEventStream";
+import { finishedAt, kindLabel } from "./Deployments";
 
 /**
- * The last deployments as a row of lamps, oldest to newest, each a link: a
- * glance shows whether this app deploys cleanly.
+ * The deployment that serves (or the one on its way) as Nook's deploy
+ * timeline: how long it queued, built and released, ending in the live
+ * line once it serves.
  */
-function History({ deployments, live }: { deployments: Schemas["Deployment"][]; live: number | null }) {
-  const recent = deployments.slice(0, 30).reverse();
+function Release({ deployments, live }: { deployments: Schemas["Deployment"][]; live: number | null }) {
   const current = deployments.find((d) => d.number === live);
+  const coming = deployments.find((d) => d.number > (live ?? 0) && deploymentActive(d.status));
+  const shown = coming ?? current;
+  if (!shown)
+    return (
+      <Panel title="Live deployment">
+        <p className="text-base text-secondary">
+          Nothing serves yet. Run <code className="font-mono text-sm">nook deploy</code> in the app&apos;s
+          folder.
+        </p>
+      </Panel>
+    );
+  const isLive = shown.number === live;
+  const status = deploymentStatus(shown.status);
+  return (
+    <Panel
+      title={isLive ? "Live deployment" : "Deployment on its way"}
+      actions={<span className="text-xs text-muted">{kindLabel(shown)}</span>}
+    >
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <Link
+          to={`deployments/${shown.number}`}
+          className="font-mono text-2xl font-semibold tracking-title text-fg hover:underline"
+        >
+          #{shown.number}
+        </Link>
+        <StatusLabel status={status} />
+        <span className="text-sm text-secondary">
+          {isLive ? "released " : "started "}
+          <RelativeTime at={isLive ? (shown.live_at ?? shown.created_at) : shown.created_at} />
+          {` by ${startedBy(shown)}`}
+        </span>
+      </div>
+      <div className="mt-5">
+        <PhaseBar
+          phases={deploymentPhases(shown)}
+          live={isLive}
+          label={`Deployment ${shown.number}: ${status.label.toLowerCase()}`}
+        />
+      </div>
+      {shown.image_digest ? (
+        <div className="mt-5 flex min-w-0 items-center gap-3 border-t border-line pt-4">
+          <span className="shrink-0 text-xs text-muted">Image</span>
+          <CopyValue value={shown.image_digest} label="Copy the image digest" />
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
+/**
+ * The last deployments: a row of dots (oldest to newest, each a link) for
+ * the glance, and the newest five as a table, one line each.
+ */
+function Recent({ deployments, live }: { deployments: Schemas["Deployment"][]; live: number | null }) {
+  const strip = deployments.slice(0, 30).reverse();
+  if (strip.length === 0) return null;
   return (
     <Panel
       title="Deployments"
-      description={`The last ${recent.length === 1 ? "deployment" : `${recent.length} deployments`}, oldest to newest, colored by how each turned out`}
       actions={
         <Link to="deployments" className="text-sm text-link hover:underline">
           All deployments
         </Link>
       }
+      flush
     >
-      {recent.length === 0 ? (
-        <p className="text-base text-secondary">
-          Nothing deployed yet. Run <code className="font-mono text-sm">nook deploy</code> in the app&apos;s
-          folder.
-        </p>
-      ) : (
-        <>
-          <ol className="flex flex-wrap items-center gap-1.5" aria-label="Recent deployments">
-            {recent.map((d) => {
-              const status = deploymentStatus(d.status);
-              const tip = `#${d.number} ${status.label}, ${relativeTime(d.created_at)}`;
-              const tipId = `deployment-tip-${d.number}`;
-              return (
-                <li key={d.number}>
-                  <Tooltip id={tipId} text={tip}>
-                    <Link
-                      to={`deployments/${d.number}`}
-                      aria-label={`Deployment ${d.number}: ${status.label}`}
-                      aria-describedby={tipId}
-                      className={`block size-5 rounded-[3px] ring-offset-2 ring-offset-surface transition-[box-shadow] duration-150 hover:ring-2 hover:ring-line-strong ${lampColors[deploymentOutcome(d)]} ${
-                        d.number === live ? "ring-2 ring-fg hover:ring-fg" : ""
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-5 py-3">
+        <ol className="flex flex-wrap items-center gap-1" aria-label="Recent deployments">
+          {strip.map((d) => {
+            const status = deploymentStatus(d.status);
+            const tipId = `deployment-tip-${d.number}`;
+            return (
+              <li key={d.number}>
+                <Tooltip id={tipId} text={`#${d.number} ${status.label}, ${relativeTime(d.created_at)}`}>
+                  <Link
+                    to={`deployments/${d.number}`}
+                    aria-label={`Deployment ${d.number}: ${status.label}`}
+                    aria-describedby={tipId}
+                    className="flex size-6 items-center justify-center rounded-full transition-colors duration-150 hover:bg-hover"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`relative block rounded-full ${lampColors[deploymentOutcome(d)]} ${
+                        d.number === live ? "size-2.5 ring-4 ring-accent-soft" : "size-2"
                       }`}
                     />
-                  </Tooltip>
-                </li>
-              );
-            })}
-          </ol>
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-            <span className="inline-flex items-center gap-1.5">
-              <StatusLamp tone="ok" /> went live
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <StatusLamp tone="fail" /> failed
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <StatusLamp tone="busy" /> in progress
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <StatusLamp tone="off" /> canceled
-            </span>
-            <span>The outlined one is live now</span>
-          </p>
-          {current ? (
-            <p className="mt-4 text-base text-secondary">
-              <Link to={`deployments/${current.number}`} className="font-mono text-fg hover:underline">
-                #{current.number}
-              </Link>{" "}
-              is live{current.kind === "build" ? "" : ` (${kindLabel(current).toLowerCase()})`}, released{" "}
-              <RelativeTime at={current.live_at ?? current.created_at} />
-              {current.created_by ? ` by ${current.created_by}` : ""}.
-            </p>
-          ) : null}
-        </>
+                  </Link>
+                </Tooltip>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="text-xs text-muted">Last {strip.length}, oldest first; the ringed one is live</p>
+      </div>
+      <Table flush label="Latest deployments">
+        <thead>
+          <tr>
+            <Th>Deployment</Th>
+            <Th>Status</Th>
+            <Th>By</Th>
+            <Th>Started</Th>
+            <Th className="text-right">Took</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {deployments.slice(0, 5).map((d) => {
+            const end = finishedAt(d);
+            return (
+              <Tr key={d.number}>
+                <Td className="whitespace-nowrap">
+                  <Link to={`deployments/${d.number}`} className="font-mono text-sm text-fg hover:underline">
+                    #{d.number}
+                  </Link>
+                </Td>
+                <Td className="whitespace-nowrap">
+                  <StatusLabel status={deploymentStatus(d.status)} />
+                </Td>
+                <Td className="max-w-48 truncate whitespace-nowrap text-secondary" title={startedBy(d)}>
+                  {startedBy(d)}
+                </Td>
+                <Td className="whitespace-nowrap text-secondary">
+                  <RelativeTime at={d.created_at} />
+                </Td>
+                <Td className="text-right whitespace-nowrap text-secondary tabular-nums">
+                  {end ? duration(d.created_at, end) : "In progress"}
+                </Td>
+              </Tr>
+            );
+          })}
+        </tbody>
+      </Table>
+    </Panel>
+  );
+}
+
+let nextLine = 1;
+
+/** The app's newest runtime output (a snapshot; the Logs tab follows it live). */
+function LatestLogs({ ws, slug, hasInstance }: { ws: string; slug: string; hasInstance: boolean }) {
+  const [lines, setLines] = useState<LogLine[]>([]);
+  const url = hasInstance
+    ? `/api/v1/workspaces/${encodeURIComponent(ws)}/apps/${encodeURIComponent(slug)}/logs?tail=8`
+    : null;
+  const stream = useEventStream(url, (event) => {
+    if (event.event === "line") {
+      const l = JSON.parse(event.data) as { time: string; stream: string; text: string };
+      setLines((all) => appendLines(all, [{ id: nextLine++, ...l }]));
+    }
+  });
+  return (
+    <Panel
+      title="Latest log lines"
+      actions={
+        <Link to="logs" className="text-sm text-link hover:underline">
+          Follow the logs
+        </Link>
+      }
+      flush
+    >
+      {stream.state === "error" ? (
+        <div className="p-4">
+          <ErrorState error={stream.error} />
+        </div>
+      ) : (
+        <LogView
+          compact
+          showTime
+          lines={lines}
+          label={`Latest log lines of ${slug}`}
+          empty={
+            !hasInstance
+              ? "No instance has run yet, so there is no output."
+              : stream.state === "connecting"
+                ? "Loading the latest lines"
+                : "No recent output. Visit the app to make it log something."
+          }
+        />
       )}
     </Panel>
   );
@@ -103,7 +229,7 @@ const liveOnly = new Set(["Internal address", "Started", "Last healthy"]);
 
 /** What runs, where, how it is doing, and how the app is configured. */
 export function Overview() {
-  const { app, deployments } = useAppContext();
+  const { ws, slug, app, deployments } = useAppContext();
   const inst = app.instance;
   // A sleeping or stopped container has no address or times worth showing.
   const parked = inst?.state === "sleeping" || inst?.state === "stopped";
@@ -120,10 +246,13 @@ export function Overview() {
         </div>
       ) : null}
 
-      <History deployments={deployments} live={app.live_deployment} />
-
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-3">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
+          <Release deployments={deployments} live={app.live_deployment} />
+          <Recent deployments={deployments} live={app.live_deployment} />
+          <LatestLogs ws={ws} slug={slug} hasInstance={inst !== null} />
+        </div>
+        <div className="min-w-0 space-y-6">
           <Panel
             title="Instance"
             description={
@@ -170,8 +299,6 @@ export function Overview() {
               </p>
             )}
           </Panel>
-        </div>
-        <div className="lg:col-span-2">
           <Panel
             title="Traffic and sleep"
             help={<SleepHelp />}
@@ -192,38 +319,41 @@ export function Overview() {
                       <RelativeTime at={app.sleeping_since} />
                       {app.sleep_reason === "evicted" ? ", to make room" : ""}
                     </span>
-                  ) : null,
+                  ) : (
+                    <span key="ss" className="text-muted">
+                      Awake
+                    </span>
+                  ),
+                ],
+              ]}
+            />
+          </Panel>
+          <Panel
+            title="Configuration"
+            description="Reserved on the node for each instance; change it in Settings"
+          >
+            <Details
+              columns={2}
+              items={[
+                ["Memory", bytes(app.memory_mb * 1024 * 1024)],
+                ["CPU", cpu(app.cpu_millicores)],
+                [
+                  "Port",
+                  <span key="port" className="font-mono text-sm">
+                    {app.port}
+                  </span>,
+                ],
+                [
+                  "Health check",
+                  <span key="hc" className="font-mono text-sm">
+                    {app.health_check_path}
+                  </span>,
                 ],
               ]}
             />
           </Panel>
         </div>
       </div>
-
-      <Panel
-        title="Configuration"
-        description="Reserved on the node for each instance; change it in Settings"
-      >
-        <Details
-          columns={4}
-          items={[
-            ["Memory", bytes(app.memory_mb * 1024 * 1024)],
-            ["CPU", cpu(app.cpu_millicores)],
-            [
-              "Port",
-              <span key="port" className="font-mono text-sm">
-                {app.port}
-              </span>,
-            ],
-            [
-              "Health check",
-              <span key="hc" className="font-mono text-sm">
-                {app.health_check_path}
-              </span>,
-            ],
-          ]}
-        />
-      </Panel>
 
       {inst?.startup_log ? (
         <Panel title="Output of the failed start">

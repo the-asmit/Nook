@@ -208,7 +208,7 @@ func (s *Service) changeEnv(ctx context.Context, actor workspace.Actor, wsSlug, 
 		if app.CurrentDeploymentID == nil {
 			return nil // the next deployment takes the new environment
 		}
-		d, err := s.configDeployment(ctx, q, &app, *app.CurrentDeploymentID, &actor.UserID)
+		d, err := s.configDeployment(ctx, q, &app, *app.CurrentDeploymentID, &actor.UserID, "")
 		if err != nil {
 			return err
 		}
@@ -224,9 +224,22 @@ func (s *Service) changeEnv(ctx context.Context, actor workspace.Actor, wsSlug, 
 	return out, nil
 }
 
+// NookCause says why Nook released an app on its own, for deployments no
+// person started (deployments.nook_cause).
+type NookCause string
+
+// The releases Nook makes when it changes an app's DATABASE_URL.
+const (
+	CauseDatabaseCreated  NookCause = "database_created"
+	CauseDatabaseMoved    NookCause = "database_moved"
+	CauseDatabaseRemoved  NookCause = "database_removed"
+	CauseDatabasePassword NookCause = "database_password"
+)
+
 // configDeployment creates a deployment of the live deployment's image
-// with a snapshot of the app's current environment.
-func (s *Service) configDeployment(ctx context.Context, q *store.Queries, app *store.App, liveID uuid.UUID, userID *uuid.UUID) (store.Deployment, error) {
+// with a snapshot of the app's current environment, started by userID or,
+// with none, by Nook for cause.
+func (s *Service) configDeployment(ctx context.Context, q *store.Queries, app *store.App, liveID uuid.UUID, userID *uuid.UUID, cause NookCause) (store.Deployment, error) {
 	live, err := q.GetDeploymentByID(ctx, liveID)
 	if err != nil {
 		return store.Deployment{}, fmt.Errorf("read live deployment: %w", err)
@@ -245,7 +258,7 @@ func (s *Service) configDeployment(ctx context.Context, q *store.Queries, app *s
 	d, err := q.CreateReleaseDeployment(ctx, store.CreateReleaseDeploymentParams{
 		AppID: app.ID, Number: number, Kind: store.DeploymentKindConfig, ImageOfDeploymentID: &live.ID, EnvSnapshotID: &snap.ID,
 		SourceKey: live.SourceKey, SourceSha256: live.SourceSha256, SourceSize: live.SourceSize,
-		ImageDigest: live.ImageDigest, CreatedBy: userID,
+		ImageDigest: live.ImageDigest, CreatedBy: userID, NookCause: string(cause),
 	})
 	if err != nil {
 		return store.Deployment{}, fmt.Errorf("create deployment: %w", err)
@@ -291,7 +304,7 @@ func refuseManaged(ctx context.Context, q *store.Queries, app *store.App, keys [
 // itself, as after a failover). It returns the deployment that releases
 // the change, if the app has a live one; release it with Release after
 // the transaction commits. The value is never logged or audited.
-func (s *Service) SetManagedEnv(ctx context.Context, q *store.Queries, appID uuid.UUID, key, value string, actor *uuid.UUID) (*store.Deployment, error) {
+func (s *Service) SetManagedEnv(ctx context.Context, q *store.Queries, appID uuid.UUID, key, value string, actor *uuid.UUID, cause NookCause) (*store.Deployment, error) {
 	app, err := q.LockApp(ctx, appID)
 	if err != nil {
 		return nil, fmt.Errorf("lock app: %w", err)
@@ -311,11 +324,11 @@ func (s *Service) SetManagedEnv(ctx context.Context, q *store.Queries, appID uui
 	}); err != nil {
 		return nil, err
 	}
-	return s.managedRelease(ctx, q, &app, actor)
+	return s.managedRelease(ctx, q, &app, actor, cause)
 }
 
 // UnsetManagedEnv removes a variable Nook manages, like SetManagedEnv.
-func (s *Service) UnsetManagedEnv(ctx context.Context, q *store.Queries, appID uuid.UUID, key string, actor *uuid.UUID) (*store.Deployment, error) {
+func (s *Service) UnsetManagedEnv(ctx context.Context, q *store.Queries, appID uuid.UUID, key string, actor *uuid.UUID, cause NookCause) (*store.Deployment, error) {
 	app, err := q.LockApp(ctx, appID)
 	if err != nil {
 		return nil, fmt.Errorf("lock app: %w", err)
@@ -333,14 +346,14 @@ func (s *Service) UnsetManagedEnv(ctx context.Context, q *store.Queries, appID u
 	}); err != nil {
 		return nil, err
 	}
-	return s.managedRelease(ctx, q, &app, actor)
+	return s.managedRelease(ctx, q, &app, actor, cause)
 }
 
-func (s *Service) managedRelease(ctx context.Context, q *store.Queries, app *store.App, actor *uuid.UUID) (*store.Deployment, error) {
+func (s *Service) managedRelease(ctx context.Context, q *store.Queries, app *store.App, actor *uuid.UUID, cause NookCause) (*store.Deployment, error) {
 	if app.CurrentDeploymentID == nil || app.DeletedAt != nil {
 		return nil, nil //nolint:nilnil // no live deployment: the next one takes the new environment
 	}
-	d, err := s.configDeployment(ctx, q, app, *app.CurrentDeploymentID, actor)
+	d, err := s.configDeployment(ctx, q, app, *app.CurrentDeploymentID, actor, cause)
 	if err != nil {
 		return nil, err
 	}

@@ -476,14 +476,40 @@ func (s *Service) ListUsage(ctx context.Context, afterSlug string, limit int32) 
 	out := make([]WorkspaceUsage, len(rows))
 	for i := range rows {
 		r := &rows[i]
-		quota := Quota{
-			MaxApps: s.cfg.DefaultMaxApps, MaxConcurrentBuilds: s.cfg.DefaultMaxConcurrentBuilds,
-			MaxMemoryMB: s.cfg.DefaultMaxMemoryMB, MaxDatabases: s.cfg.DefaultMaxDatabases, Default: true,
-		}
-		if r.MaxApps != nil && r.MaxConcurrentBuilds != nil && r.MaxMemoryMb != nil && r.MaxDatabases != nil {
-			quota = Quota{MaxApps: *r.MaxApps, MaxConcurrentBuilds: *r.MaxConcurrentBuilds, MaxMemoryMB: *r.MaxMemoryMb, MaxDatabases: *r.MaxDatabases}
-		}
-		out[i] = WorkspaceUsage{Row: *r, Quota: quota}
+		out[i] = WorkspaceUsage{Row: *r, Quota: s.effectiveQuota(r.MaxApps, r.MaxConcurrentBuilds, r.MaxMemoryMb, r.MaxDatabases)}
 	}
 	return out, nil
+}
+
+// MemberUsage is what one workspace uses against its effective quota, as
+// its members see it.
+type MemberUsage struct {
+	Quota Quota
+	Usage store.GetWorkspaceUsageRow
+}
+
+// Usage returns what a workspace uses against its quota (any member; a
+// non-member gets not found).
+func (s *Service) Usage(ctx context.Context, actor workspace.Actor, wsSlug string) (MemberUsage, error) {
+	v, err := workspace.Resolve(ctx, s.store.Queries, actor, wsSlug)
+	if err != nil {
+		return MemberUsage{}, err
+	}
+	r, err := s.store.GetWorkspaceUsage(ctx, v.Workspace.ID)
+	if err != nil {
+		return MemberUsage{}, fmt.Errorf("workspace usage: %w", err)
+	}
+	return MemberUsage{Quota: s.effectiveQuota(r.MaxApps, r.MaxConcurrentBuilds, r.MaxMemoryMb, r.MaxDatabases), Usage: r}, nil
+}
+
+// effectiveQuota is a workspace's override when it has one, otherwise the
+// installation's defaults.
+func (s *Service) effectiveQuota(maxApps, maxBuilds, maxMemoryMB, maxDatabases *int32) Quota {
+	if maxApps != nil && maxBuilds != nil && maxMemoryMB != nil && maxDatabases != nil {
+		return Quota{MaxApps: *maxApps, MaxConcurrentBuilds: *maxBuilds, MaxMemoryMB: *maxMemoryMB, MaxDatabases: *maxDatabases}
+	}
+	return Quota{
+		MaxApps: s.cfg.DefaultMaxApps, MaxConcurrentBuilds: s.cfg.DefaultMaxConcurrentBuilds,
+		MaxMemoryMB: s.cfg.DefaultMaxMemoryMB, MaxDatabases: s.cfg.DefaultMaxDatabases, Default: true,
+	}
 }

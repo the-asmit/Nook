@@ -361,3 +361,72 @@ func TestGatewayMigrationNamesDoubleHyphenSlugs(t *testing.T) {
 		t.Fatal("a new slug with -- was accepted")
 	}
 }
+
+// TestDeploymentStartersAreBackfilledFromTheAuditLog: releases of a
+// changed environment that kept no person get theirs from the audit entry
+// of the same change (same transaction, same time); without a person
+// there, they are marked as Nook's, with the reason.
+func TestDeploymentStartersAreBackfilledFromTheAuditLog(t *testing.T) {
+	pool := newTestPool(t, testinfra.CreateDatabase(t, adminURL))
+	ctx := testCtx(t, time.Minute)
+	db := stdlib.OpenDBFromPool(pool)
+	t.Cleanup(func() { _ = db.Close() })
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = provider.UpTo(ctx, 16); err != nil {
+		t.Fatal(err)
+	}
+	var user, app string
+	if err := pool.QueryRow(ctx, "INSERT INTO users (email) VALUES ('ada@nook.test') RETURNING id::text").Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `WITH w AS (INSERT INTO workspaces (name, slug) VALUES ('Team', 'team') RETURNING id)
+		INSERT INTO apps (workspace_id, slug, name) SELECT id, 'web', 'web' FROM w RETURNING id::text`).Scan(&app); err != nil {
+		t.Fatal(err)
+	}
+	// #1 by ada (audited with her), #2 moved by Nook, #3 removed by Nook,
+	// #4 a build without a person (not an environment change: untouched).
+	rows := []struct {
+		number int
+		kind   string
+		action string
+		actor  *string
+		at     string
+	}{
+		{1, "config", "env.set", &user, "2026-11-01T10:00:00Z"},
+		{2, "config", "env.set", nil, "2026-11-02T10:00:00Z"},
+		{3, "config", "env.unset", nil, "2026-11-03T10:00:00Z"},
+		{4, "build", "", nil, "2026-11-04T10:00:00Z"},
+	}
+	for _, r := range rows {
+		if _, err := pool.Exec(ctx, `INSERT INTO deployments (app_id, number, kind, source_key, source_sha256, source_size, upload_expires_at, created_at)
+			VALUES ($1, $2, $3, 'k', sha256('x'), 1, now(), $4)`, app, r.number, r.kind, r.at); err != nil {
+			t.Fatal(err)
+		}
+		if r.action == "" {
+			continue
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO audit_log (actor_user_id, action, target_type, target_id, metadata, created_at)
+			VALUES ($1, $2, 'app', $3, '{"key": "DATABASE_URL", "managed": true}', $4)`, r.actor, r.action, app, r.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Migrate(ctx, pool, migrations.FS, quiet); err != nil {
+		t.Fatal(err)
+	}
+	want := map[int][2]string{1: {user, ""}, 2: {"", "database_moved"}, 3: {"", "database_removed"}, 4: {"", ""}}
+	for n, w := range want {
+		var by, cause string
+		if err := pool.QueryRow(ctx, "SELECT coalesce(created_by::text, ''), nook_cause FROM deployments WHERE number = $1", n).Scan(&by, &cause); err != nil {
+			t.Fatal(err)
+		}
+		if by != w[0] || cause != w[1] {
+			t.Errorf("deployment #%d: started by %q, cause %q; want %q, %q", n, by, cause, w[0], w[1])
+		}
+	}
+	if _, err := pool.Exec(ctx, "UPDATE deployments SET nook_cause = 'whim' WHERE number = 4"); err == nil {
+		t.Fatal("an unknown cause was accepted")
+	}
+}

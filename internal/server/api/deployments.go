@@ -59,9 +59,13 @@ type DeploymentView struct {
 	RolledBackAt *time.Time `json:"rolled_back_at"`
 	// Instance is the deployment's newest instance (detail views only).
 	Instance *InstanceView `json:"instance,omitempty"`
-	// CreatedBy is the email of who started the deployment (null if
-	// unknown).
+	// CreatedBy is the email of who started the deployment (null for one
+	// Nook started, or a deleted user).
 	CreatedBy *string `json:"created_by"`
+	// NookCause says why Nook made the release ("" when a person
+	// started it): database_created, database_moved, database_removed or
+	// database_password.
+	NookCause string `json:"nook_cause"`
 }
 
 // InstanceView is where and how an app instance runs.
@@ -129,6 +133,7 @@ func (h *V1) deploymentView(app *store.App, d *store.Deployment, bs []store.Buil
 		Kind: string(d.Kind), RollbackTo: d.RollbackTo, DeployingAt: d.DeployingAt, LiveAt: d.LiveAt,
 		SupersededAt: d.SupersededAt, RolledBackAt: d.RolledBackAt,
 	}
+	v.NookCause = d.NookCause
 	if d.CreatedBy != nil {
 		if email, ok := creators[*d.CreatedBy]; ok {
 			v.CreatedBy = &email

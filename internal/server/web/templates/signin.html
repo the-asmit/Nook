@@ -1,5 +1,6 @@
 {{define "content"}}
 <h1>Sign in to Nook</h1>
+<p class="lede">Your team&rsquo;s apps, on your own servers.</p>
 {{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
 {{if .Password}}
 <form method="post" action="/signin" class="form" novalidate>
@@ -7,11 +8,13 @@
   {{with .Error}}<p class="error" role="alert" id="signin-error">{{.}}</p>{{end}}
   <div class="field">
     <label for="email">Email address</label>
-    <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" value="{{.Email}}"{{if not .Email}} autofocus{{end}}{{if .Error}} aria-describedby="signin-error" aria-invalid="true"{{end}}>
+    <input id="email" name="email" type="email" autocomplete="username" spellcheck="false" required maxlength="254" value="{{.Email}}"{{if or .EmailError (not .Email)}} autofocus{{end}}{{if .EmailError}} aria-describedby="email-error" aria-invalid="true"{{else if .Error}} aria-describedby="signin-error" aria-invalid="true"{{end}}>
+    {{with .EmailError}}<p class="field-error" id="email-error">{{.}}</p>{{end}}
   </div>
   <div class="field">
     <div class="label-row"><label for="password">Password</label><a href="/forgot">Forgot your password?</a></div>
-    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128"{{if .Email}} autofocus{{end}}{{if .Error}} aria-describedby="signin-error" aria-invalid="true"{{end}}>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128"{{if and .Email (not .EmailError)}} autofocus{{end}}{{if .PasswordError}} aria-describedby="password-error" aria-invalid="true"{{else if .Error}} aria-describedby="signin-error" aria-invalid="true"{{end}}>
+    {{with .PasswordError}}<p class="field-error" id="password-error">{{.}}</p>{{end}}
   </div>
   <button type="submit" class="button primary">Sign in</button>
 </form>
@@ -25,3 +28,5 @@
 {{end}}
 {{if .Password}}<p class="aside">New here? <a href="/signup">Create an account</a></p>{{end}}
 {{end}}
+
+{{define "aside"}}{{template "deploy-aside"}}{{end}}

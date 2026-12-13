@@ -11,6 +11,9 @@ type metrics struct {
 	finished   *prometheus.CounterVec
 	queueWait  prometheus.Histogram
 	duration   prometheus.Histogram
+	// staleCanceled counts builds stopped on a node after they were
+	// declared lost (a second build of the deployment would otherwise run).
+	staleCanceled prometheus.Counter
 }
 
 func newMetrics(reg prometheus.Registerer) (*metrics, error) {
@@ -29,8 +32,11 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 			Name: "nook_build_duration_seconds", Help: "Duration of finished build attempts.",
 			Buckets: prometheus.ExponentialBuckets(1, 2, 12),
 		}),
+		staleCanceled: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "nook_builds_stale_canceled_total", Help: "Builds stopped on a node after they were declared lost.",
+		}),
 	}
-	for _, c := range []prometheus.Collector{m.dispatched, m.finished, m.queueWait, m.duration} {
+	for _, c := range []prometheus.Collector{m.dispatched, m.finished, m.queueWait, m.duration, m.staleCanceled} {
 		if err := reg.Register(c); err != nil {
 			return nil, fmt.Errorf("register build metrics: %w", err)
 		}

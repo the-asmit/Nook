@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -101,7 +102,22 @@ func (h *Handlers) passwordSignIn(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	email, ret := formField(c, "email", maxEmailField), auth.SafeReturnPath(c.PostForm("return_to"))
-	out, err := h.Accounts.SignInWithPassword(ctx, email, formField(c, "password", maxPasswordField), ret, h.meta(c))
+	pw := formField(c, "password", maxPasswordField)
+	// An empty field is a typing slip, not a guess: it is answered next to
+	// the field and never counts toward the sign-in backoff.
+	noEmail, noPassword := strings.TrimSpace(c.PostForm("email")) == "", c.PostForm("password") == ""
+	if noEmail || noPassword {
+		page := signinPage{pageData: pageData{Title: "Sign in"}, ReturnTo: ret, Providers: h.providers(ret), Password: true, Email: email}
+		if noEmail {
+			page.EmailError = "Enter your email address."
+		}
+		if noPassword {
+			page.PasswordError = "Enter your password."
+		}
+		h.render(c, http.StatusUnprocessableEntity, "signin", page)
+		return
+	}
+	out, err := h.Accounts.SignInWithPassword(ctx, email, pw, ret, h.meta(c))
 	switch {
 	case err == nil:
 	case h.slowDown(c, err):

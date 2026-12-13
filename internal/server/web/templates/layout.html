@@ -9,8 +9,11 @@
 {{with stylesheet}}<link rel="stylesheet" href="{{.}}">{{end}}
 </head>
 <body class="nook-page">
+<div class="page-split">
+<div class="page-col">
 <header class="page-bar">
-  <a class="brand" href="/"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><rect width="20" height="20" rx="5"/><path d="M6.5 16V9.75a3.5 3.5 0 0 1 7 0V16z"/></svg>Nook</a>
+  <a class="brand" href="/"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="6.5"/><path class="niche" d="M9.5 19.5v-6.25a3.75 3.75 0 0 1 7.5 0v6.25z"/><path class="corner" d="M4.75 9.25v-2.5a2 2 0 0 1 2-2h2.5"/></svg>Nook</a>
+  <div class="bar-end">
   {{with .User}}
   <form method="post" action="/auth/logout" class="who">
     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
@@ -18,11 +21,38 @@
     <button type="submit" class="link">Sign out</button>
   </form>
   {{end}}
+  {{block "theme" .}}{{template "theme-links"}}{{end}}
+  </div>
 </header>
 <main class="page-main{{block "width" .}}{{end}}">
-<div class="card">
+<div class="page-content">
 {{template "content" .}}
 </div>
 </main>
+</div>
+{{block "aside" .}}{{end}}
+</div>
 </body>
 </html>{{end}}
+
+{{/* The theme switch without a script: a link that remembers the choice
+     in a cookie and comes back (theme.go). The stylesheet shows the one
+     that leads away from the theme on screen. */}}
+{{define "theme-links"}}<a class="theme-link to-dark" href="/theme?to=dark" aria-label="Switch to dark" title="Switch to dark"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></a><a class="theme-link to-light" href="/theme?to=light" aria-label="Switch to light" title="Switch to light"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></a>{{end}}
+
+{{/* How deploying looks from a terminal, beside the sign-in and sign-up
+     forms on wide screens: the nook CLI's own output lines. */}}
+{{define "deploy-aside"}}<aside class="page-aside" aria-label="How deploying works">
+<div class="aside-stack">
+<figure class="terminal">
+<div class="terminal-bar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="m4 17 6-6-6-6M12 19h8"/></svg><span>~/code/team-wiki</span></div>
+<pre translate="no"><span class="dim">$</span> <span class="cmd">nook deploy</span>
+Updated the settings of team-wiki from nook.toml.
+Packed 23 files into 61 KB (sha256 4f9a1c2e7b03).
+Uploaded 61 KB.
+Deployment #12 is building.
+Deployment #12 is <span class="live">live</span>.</pre>
+</figure>
+<p class="aside-caption"><strong>Deploy a folder, get a private address.</strong> Apps sleep when nobody uses them and wake on the next visit.</p>
+</div>
+</aside>{{end}}
