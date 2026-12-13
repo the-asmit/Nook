@@ -11,6 +11,7 @@ import {
   type LogLine,
   LogView,
   Panel,
+  PhaseBar,
   RelativeTime,
   SkeletonPanel,
   StatusLabel,
@@ -24,54 +25,26 @@ import { Link, useParams } from "react-router";
 
 import { ApiError, client, type Schemas, unwrap } from "../../api/client";
 import { deploymentChanging, keys, poll } from "../../lib/queries";
+import { deploymentPhases } from "../../lib/phases";
+import { startedBy } from "../../lib/starter";
 import { deploymentStatus } from "../../lib/status";
 import { useEventStream } from "../../lib/useEventStream";
 import { NotFound } from "../NotFound";
 import { useAppContext } from "./AppLayout";
 import { finishedAt, kindLabel } from "./Deployments";
 
-const steps: {
-  status: Schemas["DeploymentStatus"];
-  label: string;
-  at: (d: Schemas["Deployment"]) => string | null | undefined;
-}[] = [
-  { status: "queued", label: "Queued", at: (d) => d.queued_at },
-  { status: "building", label: "Building", at: (d) => d.building_at },
-  { status: "built", label: "Built", at: (d) => d.built_at },
-  { status: "deploying", label: "Deploying", at: (d) => d.deploying_at },
-  { status: "live", label: "Live", at: (d) => d.live_at },
-];
-
-/** Where the deployment is on its way to live, as a row of lamps. */
-function Progress({ deployment, active }: { deployment: Schemas["Deployment"]; active: boolean }) {
-  const relevant =
-    deployment.kind === "build"
-      ? steps
-      : steps.filter((s) => s.status === "deploying" || s.status === "live");
+/**
+ * Where the deployment is on its way to live, as Nook's deploy timeline
+ * (the same bar as on the app's overview).
+ */
+function Progress({ deployment }: { deployment: Schemas["Deployment"] }) {
+  const status = deploymentStatus(deployment.status);
   return (
-    <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label="Rollout progress">
-      {relevant.map((s, i) => {
-        const at = s.at(deployment);
-        const current = active && deployment.status === s.status;
-        return (
-          <li key={s.status} className="flex items-center gap-3">
-            {i > 0 ? <span aria-hidden="true" className="h-px w-6 bg-line-strong" /> : null}
-            <span
-              aria-current={current ? "step" : undefined}
-              className={`inline-flex items-center gap-2 ${at || current ? "text-fg" : "text-muted"}`}
-            >
-              <StatusLamp tone={current ? "busy" : at ? "ok" : "none"} />
-              {s.label}
-              {at ? (
-                <span className="sr-only"> (done)</span>
-              ) : current ? (
-                <span className="sr-only"> (now)</span>
-              ) : null}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <PhaseBar
+      phases={deploymentPhases(deployment)}
+      live={deployment.status === "live"}
+      label={`Rollout progress: ${status.label.toLowerCase()}`}
+    />
   );
 }
 
@@ -174,12 +147,14 @@ export function DeploymentDetail() {
             Deployments
           </Link>
           <Icon icon={ChevronRight} className="text-muted" />
-          <h2 className="font-mono text-lg font-medium text-fg">#{d.number}</h2>
+          <h2 className="font-mono text-lg font-semibold tracking-heading text-fg">#{d.number}</h2>
           <span className="ml-2">
             <StatusLabel status={deploymentStatus(d.status)} />
           </span>
         </div>
-        <Progress deployment={d} active={active} />
+      </div>
+      <div className="rounded-lg border border-line bg-surface px-5 py-4 shadow-card">
+        <Progress deployment={d} />
       </div>
 
       {d.failure_reason ? (
@@ -195,7 +170,7 @@ export function DeploymentDetail() {
         <Details
           items={[
             ["Kind", kindLabel(d)],
-            ["Started by", d.created_by],
+            ["Started by", startedBy(d)],
             ["Started", <RelativeTime key="s" at={d.created_at} />],
             ["Duration", end ? duration(d.created_at, end) : active ? "In progress" : null],
             [

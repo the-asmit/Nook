@@ -1,7 +1,11 @@
 // Nook's design layer. Pages build from these components and the tokens in
-// styles.css (see docs/design/direction.md).
+// styles.css (see DESIGN.md at the repository root).
+export * from "./Art";
+export * from "./Bar";
+export * from "./Brand";
 export * from "./Button";
 export * from "./Copy";
+export * from "./CountUp";
 export * from "./Dialog";
 export * from "./Field";
 export * from "./format";

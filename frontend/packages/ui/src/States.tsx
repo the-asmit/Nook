@@ -1,6 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { type ArtName, EmptyArt } from "./Art";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 
@@ -23,7 +24,7 @@ export function SkeletonTable({
     <div
       role="status"
       aria-label={label}
-      className="overflow-hidden rounded-lg border border-line bg-surface"
+      className="animate-fade-in overflow-hidden rounded-lg border border-line bg-surface shadow-card"
     >
       <div className="flex h-10 items-center gap-8 border-b border-line px-4">
         {Array.from({ length: columns }, (_, c) => (
@@ -45,7 +46,11 @@ export function SkeletonTable({
 /** A panel-shaped placeholder for detail views. */
 export function SkeletonPanel({ label, lines = 3 }: { label: string; lines?: number }) {
   return (
-    <div role="status" aria-label={label} className="rounded-lg border border-line bg-surface px-5 py-5">
+    <div
+      role="status"
+      aria-label={label}
+      className="animate-fade-in rounded-lg border border-line bg-surface px-5 py-5 shadow-card"
+    >
       <Skeleton className="h-4 w-40" />
       <div className="mt-6 grid gap-5 sm:grid-cols-3">
         {Array.from({ length: lines * 3 }, (_, i) => (
@@ -61,22 +66,26 @@ export function SkeletonPanel({ label, lines = 3 }: { label: string; lines?: num
 }
 
 /**
- * An empty list: what is missing and the next step to fill it (a command,
- * a button or a sentence).
+ * An empty list: a line drawing of what belongs here, what is missing and
+ * the next step to fill it (a command, a button or a sentence).
  */
 export function EmptyState({
   title,
   children,
   action,
+  art = "search",
 }: {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** The drawing (Art.tsx). */
+  art?: ArtName;
 }) {
   return (
-    <div className="rounded-lg border border-line bg-surface px-6 py-12">
+    <div className="animate-fade-in rounded-lg border border-line bg-surface px-6 py-12 shadow-card">
       <div className="mx-auto max-w-xl text-center">
-        <p className="text-base font-medium text-fg">{title}</p>
+        <EmptyArt name={art} className="mx-auto mb-4" />
+        <p className="text-base font-semibold text-fg">{title}</p>
         {children ? <div className="mt-2 space-y-4 text-base text-secondary">{children}</div> : null}
         {action ? <div className="mt-6 flex justify-center">{action}</div> : null}
       </div>
@@ -95,7 +104,10 @@ function describe(error: unknown): { message: string; requestId: string } {
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { message, requestId } = describe(error);
   return (
-    <div role="alert" className="flex gap-3 rounded-lg border border-bad/30 bg-bad-surface px-4 py-4">
+    <div
+      role="alert"
+      className="animate-fade-in flex gap-3 rounded-lg border border-bad/30 bg-bad-surface px-4 py-4"
+    >
       <Icon icon={TriangleAlert} className="mt-1 text-bad" />
       <div className="min-w-0 flex-1">
         <p className="text-base text-fg">{message}</p>

@@ -58,7 +58,7 @@ export function CommandPalette({
       onClose={onClose}
       initialFocus={input}
       dismissOnBackdrop
-      className="nook-layer-palette mx-auto mt-[12vh] w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line bg-surface p-0 text-fg shadow-float"
+      className="nook-layer-palette nook-gloss nook-gloss-glow mx-auto mt-[12vh] w-[min(36rem,calc(100vw-2rem))] overflow-hidden overscroll-contain rounded-xl p-0 text-fg"
     >
       <div className="flex items-center gap-3 border-b border-line px-4">
         <Icon icon={Search} className="text-muted" />
@@ -120,7 +120,7 @@ export function CommandPalette({
                         selected ? "bg-raised text-fg" : "text-secondary"
                       }`}
                     >
-                      <Icon icon={c.icon} className="text-muted" />
+                      <Icon icon={c.icon} className={selected ? "text-accent" : "text-muted"} />
                       <span className="min-w-0 flex-1 truncate">{c.label}</span>
                       {c.hint ? <span className="font-mono text-xs text-muted">{c.hint}</span> : null}
                     </div>

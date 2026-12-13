@@ -41,7 +41,7 @@ const appDatabaseReady = `-- name: AppDatabaseReady :one
 UPDATE app_databases
 SET state = 'ready', ready_at = now(), last_error = '', server_generation = $1, updated_at = now()
 WHERE app_id = $2 AND state = 'creating'
-RETURNING app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at
+RETURNING app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at, deleted_by
 `
 
 type AppDatabaseReadyParams struct {
@@ -69,6 +69,7 @@ func (q *Queries) AppDatabaseReady(ctx context.Context, arg AppDatabaseReadyPara
 		&i.ReadyAt,
 		&i.PasswordRotatedAt,
 		&i.UpdatedAt,
+		&i.DeletedBy,
 	)
 	return i, err
 }
@@ -115,7 +116,7 @@ const createAppDatabase = `-- name: CreateAppDatabase :one
 
 INSERT INTO app_databases (app_id, workspace_id, name, password, password_key_version, connection_limit, created_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at
+RETURNING app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at, deleted_by
 `
 
 type CreateAppDatabaseParams struct {
@@ -157,6 +158,7 @@ func (q *Queries) CreateAppDatabase(ctx context.Context, arg CreateAppDatabasePa
 		&i.ReadyAt,
 		&i.PasswordRotatedAt,
 		&i.UpdatedAt,
+		&i.DeletedBy,
 	)
 	return i, err
 }
@@ -1089,7 +1091,7 @@ func (q *Queries) FenceDBServer(ctx context.Context, id uuid.UUID) (AppDbServer,
 }
 
 const getAppDatabase = `-- name: GetAppDatabase :one
-SELECT app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at FROM app_databases WHERE app_id = $1
+SELECT app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at, deleted_by FROM app_databases WHERE app_id = $1
 `
 
 func (q *Queries) GetAppDatabase(ctx context.Context, appID uuid.UUID) (AppDatabase, error) {
@@ -1112,6 +1114,7 @@ func (q *Queries) GetAppDatabase(ctx context.Context, appID uuid.UUID) (AppDatab
 		&i.ReadyAt,
 		&i.PasswordRotatedAt,
 		&i.UpdatedAt,
+		&i.DeletedBy,
 	)
 	return i, err
 }
@@ -1308,7 +1311,7 @@ func (q *Queries) LatestDBServer(ctx context.Context) (AppDbServer, error) {
 }
 
 const listAppDatabases = `-- name: ListAppDatabases :many
-SELECT d.app_id, d.workspace_id, d.name, d.state, d.password, d.password_key_version, d.connection_limit, d.server_generation, d.size_bytes, d.connections, d.last_error, d.created_by, d.created_at, d.ready_at, d.password_rotated_at, d.updated_at, a.slug AS app_slug, a.current_deployment_id
+SELECT d.app_id, d.workspace_id, d.name, d.state, d.password, d.password_key_version, d.connection_limit, d.server_generation, d.size_bytes, d.connections, d.last_error, d.created_by, d.created_at, d.ready_at, d.password_rotated_at, d.updated_at, d.deleted_by, a.slug AS app_slug, a.current_deployment_id
 FROM app_databases d JOIN apps a ON a.id = d.app_id
 WHERE a.deleted_at IS NULL
 ORDER BY d.created_at
@@ -1348,6 +1351,7 @@ func (q *Queries) ListAppDatabases(ctx context.Context) ([]ListAppDatabasesRow, 
 			&i.AppDatabase.ReadyAt,
 			&i.AppDatabase.PasswordRotatedAt,
 			&i.AppDatabase.UpdatedAt,
+			&i.AppDatabase.DeletedBy,
 			&i.AppSlug,
 			&i.CurrentDeploymentID,
 		); err != nil {
@@ -1399,7 +1403,7 @@ func (q *Queries) ListAppDatabasesNotOnVersion(ctx context.Context, arg ListAppD
 }
 
 const listAppDatabasesToDrop = `-- name: ListAppDatabasesToDrop :many
-SELECT app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at FROM app_databases d
+SELECT app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at, deleted_by FROM app_databases d
 WHERE d.state = 'deleting' OR EXISTS (SELECT 1 FROM apps a WHERE a.id = d.app_id AND a.deleted_at IS NOT NULL)
 ORDER BY d.created_at
 LIMIT $1
@@ -1432,6 +1436,7 @@ func (q *Queries) ListAppDatabasesToDrop(ctx context.Context, rowLimit int32) ([
 			&i.ReadyAt,
 			&i.PasswordRotatedAt,
 			&i.UpdatedAt,
+			&i.DeletedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -1444,7 +1449,7 @@ func (q *Queries) ListAppDatabasesToDrop(ctx context.Context, rowLimit int32) ([
 }
 
 const listAppDatabasesToProvision = `-- name: ListAppDatabasesToProvision :many
-SELECT app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at FROM app_databases d
+SELECT app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at, deleted_by FROM app_databases d
 WHERE d.state = 'creating' AND EXISTS (SELECT 1 FROM apps a WHERE a.id = d.app_id AND a.deleted_at IS NULL)
 ORDER BY d.created_at
 LIMIT $1
@@ -1476,6 +1481,7 @@ func (q *Queries) ListAppDatabasesToProvision(ctx context.Context, rowLimit int3
 			&i.ReadyAt,
 			&i.PasswordRotatedAt,
 			&i.UpdatedAt,
+			&i.DeletedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -1850,7 +1856,7 @@ func (q *Queries) ListUnstoppedOldDBServers(ctx context.Context) ([]AppDbServer,
 }
 
 const lockAppDatabase = `-- name: LockAppDatabase :one
-SELECT app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at FROM app_databases WHERE app_id = $1 FOR UPDATE
+SELECT app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at, deleted_by FROM app_databases WHERE app_id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockAppDatabase(ctx context.Context, appID uuid.UUID) (AppDatabase, error) {
@@ -1873,6 +1879,7 @@ func (q *Queries) LockAppDatabase(ctx context.Context, appID uuid.UUID) (AppData
 		&i.ReadyAt,
 		&i.PasswordRotatedAt,
 		&i.UpdatedAt,
+		&i.DeletedBy,
 	)
 	return i, err
 }
@@ -1934,13 +1941,18 @@ func (q *Queries) LockDatabaseNodes(ctx context.Context) ([]LockDatabaseNodesRow
 }
 
 const markAppDatabaseDeleting = `-- name: MarkAppDatabaseDeleting :one
-UPDATE app_databases SET state = 'deleting', updated_at = now()
-WHERE app_id = $1 AND state <> 'deleting'
-RETURNING app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at
+UPDATE app_databases SET state = 'deleting', deleted_by = $1, updated_at = now()
+WHERE app_id = $2 AND state <> 'deleting'
+RETURNING app_id, workspace_id, name, state, password, password_key_version, connection_limit, server_generation, size_bytes, connections, last_error, created_by, created_at, ready_at, password_rotated_at, updated_at, deleted_by
 `
 
-func (q *Queries) MarkAppDatabaseDeleting(ctx context.Context, appID uuid.UUID) (AppDatabase, error) {
-	row := q.db.QueryRow(ctx, markAppDatabaseDeleting, appID)
+type MarkAppDatabaseDeletingParams struct {
+	DeletedBy *uuid.UUID
+	AppID     uuid.UUID
+}
+
+func (q *Queries) MarkAppDatabaseDeleting(ctx context.Context, arg MarkAppDatabaseDeletingParams) (AppDatabase, error) {
+	row := q.db.QueryRow(ctx, markAppDatabaseDeleting, arg.DeletedBy, arg.AppID)
 	var i AppDatabase
 	err := row.Scan(
 		&i.AppID,
@@ -1959,6 +1971,7 @@ func (q *Queries) MarkAppDatabaseDeleting(ctx context.Context, appID uuid.UUID) 
 		&i.ReadyAt,
 		&i.PasswordRotatedAt,
 		&i.UpdatedAt,
+		&i.DeletedBy,
 	)
 	return i, err
 }

@@ -137,7 +137,13 @@ function Drawer({ onClose, onCreateWorkspace }: { onClose: () => void; onCreateW
  * The page frame: a collapsible sidebar (a drawer on narrow screens), a top
  * bar with breadcrumbs, and the page.
  */
+/** Which page a path belongs to: an app's tabs count as one page. */
+export function routeKey(path: string): string {
+  return /^\/w\/[^/]+\/apps\/[^/]+/.exec(path)?.[0] ?? path;
+}
+
 export function Shell() {
+  const location = useLocation();
   const [sidebar, setSidebar] = usePreference("sidebar");
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -186,7 +192,7 @@ export function Shell() {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-canvas px-4 lg:px-8">
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-canvas/80 px-4 backdrop-blur-md backdrop-saturate-150 lg:px-8">
           <button
             type="button"
             onClick={() => {
@@ -204,7 +210,7 @@ export function Shell() {
               setPalette(true);
             }}
             aria-keyshortcuts={apple ? "Meta+K" : "Control+K"}
-            className="ml-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-line-strong bg-surface pr-1.5 pl-2.5 text-sm text-secondary transition-colors duration-150 hover:text-fg"
+            className="ml-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-line-strong bg-surface pr-1.5 pl-2.5 text-sm text-secondary shadow-card transition-colors duration-150 hover:border-muted/40 hover:text-fg"
           >
             <Icon icon={Search} className="text-muted" />
             <span className="hidden sm:inline">Search</span>
@@ -215,8 +221,12 @@ export function Shell() {
             </span>
           </button>
         </header>
-        <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-8 lg:px-8">
-          <Outlet />
+        <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 overflow-x-clip px-4 py-8 lg:px-8">
+          {/* Each page enters (fade and rise); an app's tabs stay one page,
+              so its tab indicator slides instead. */}
+          <div key={routeKey(location.pathname)} className="animate-route-in">
+            <Outlet />
+          </div>
         </main>
       </div>
       <RetryNote />

@@ -21,6 +21,7 @@ import {
   useBeginTwoFactor,
   useEnableTwoFactor,
 } from "./TwoFactorSetup";
+import { useRecentSignIn } from "./RecentSignIn";
 
 /** Setting up two-factor in a dialog: scan and confirm, then the codes. */
 function SetupDialog({ setup, onClose }: { setup: Schemas["TwoFactorSetup"]; onClose: () => void }) {
@@ -78,7 +79,7 @@ export function TwoFactorPanel({ info, recent }: { info: Schemas["SignIn"]; rece
   });
   const tf = info.two_factor;
   const hasPassword = info.methods.some((m) => m.method === "password");
-  const needsRecent = recent ? undefined : "Sign in again first";
+  const { guard, dialog: reauth } = useRecentSignIn(recent);
 
   let body;
   if (!hasPassword) {
@@ -114,21 +115,19 @@ export function TwoFactorPanel({ info, recent }: { info: Schemas["SignIn"]; rece
         <div className="flex flex-wrap gap-2">
           <Button
             loading={renew.isPending}
-            disabled={!recent}
-            title={needsRecent}
-            onClick={() => {
+            onClick={guard(() => {
               renew.mutate();
-            }}
+            })}
           >
             Make new recovery codes
           </Button>
           <Button
             variant="danger-outline"
-            disabled={!recent || tf.required}
-            title={tf.required ? "This installation requires two-factor" : needsRecent}
-            onClick={() => {
+            disabled={tf.required}
+            title={tf.required ? "This installation requires two-factor" : undefined}
+            onClick={guard(() => {
               setTurningOff(true);
-            }}
+            })}
           >
             Turn off
           </Button>
@@ -145,11 +144,9 @@ export function TwoFactorPanel({ info, recent }: { info: Schemas["SignIn"]; rece
         <Button
           variant="primary"
           loading={begin.isPending}
-          disabled={!recent}
-          title={needsRecent}
-          onClick={() => {
+          onClick={guard(() => {
             begin.mutate(undefined, { onSuccess: setSetup });
-          }}
+          })}
         >
           Set up two-factor
         </Button>
@@ -164,6 +161,7 @@ export function TwoFactorPanel({ info, recent }: { info: Schemas["SignIn"]; rece
       description="A code from an authenticator app at every password sign-in. Google, GitHub and single sign-on use their own protection."
     >
       {body}
+      {reauth}
       <Presence>
         {setup ? (
           <SetupDialog

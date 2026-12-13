@@ -241,6 +241,7 @@ SELECT sqlc.embed(a),
     latest.status AS latest_status,
     latest.created_at AS latest_created_at,
     creator.email AS latest_created_by,
+    latest.nook_cause AS latest_nook_cause,
     EXISTS (SELECT 1 FROM app_databases db WHERE db.app_id = a.id AND db.state = 'ready') AS has_ready_database
 FROM apps a
 LEFT JOIN deployments live ON live.id = a.current_deployment_id

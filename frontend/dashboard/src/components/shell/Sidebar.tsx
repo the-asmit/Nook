@@ -3,6 +3,7 @@ import {
   ChevronsUpDown,
   Database,
   Icon,
+  Mark,
   type LucideIcon,
   Menu,
   type MenuItem,
@@ -19,7 +20,6 @@ import { loadAdminPages } from "../../lib/lazyPages";
 import { useWorkspaces } from "../../lib/queries";
 import { useSession } from "../../lib/session";
 import { AccountMenu } from "./AccountMenu";
-import { Mark } from "./Mark";
 
 const preloadAdmin = () => {
   void loadAdminPages();
@@ -120,18 +120,16 @@ function NavItem({
         onPointerEnter={preload}
         onFocus={preload}
         className={({ isActive }) =>
-          `flex h-8 items-center gap-2.5 rounded-md text-sm [@media(max-height:720px)]:h-7 transition-colors duration-150 ${
-            collapsed ? "w-9 justify-center" : "px-2"
+          `flex h-8 items-center gap-2.5 rounded-md text-sm font-medium [@media(max-height:720px)]:h-7 transition-colors duration-150 ${
+            collapsed ? "w-9 justify-center" : "px-2.5"
           } ${
-            isActive
-              ? "bg-surface font-medium text-fg shadow-[0_0_0_1px_var(--line)]"
-              : "text-secondary hover:bg-hover hover:text-fg"
+            isActive ? "nook-corner bg-accent-soft text-fg" : "text-secondary hover:bg-hover hover:text-fg"
           }`
         }
       >
         {({ isActive }) => (
           <>
-            <Icon icon={icon} className={isActive ? "text-fg" : "text-muted"} />
+            <Icon icon={icon} className={isActive ? "text-accent" : "text-muted"} />
             <span className={collapsed ? "sr-only" : "min-w-0 truncate"}>{label}</span>
           </>
         )}
@@ -208,7 +206,9 @@ export function Sidebar({
     <div className="flex h-full flex-col bg-sidebar">
       <div className={`flex h-14 shrink-0 items-center gap-2 ${collapsed ? "justify-center px-2" : "px-4"}`}>
         <Mark />
-        {collapsed ? null : <span className="flex-1 text-base font-medium text-fg">Nook</span>}
+        {collapsed ? null : (
+          <span className="flex-1 text-base font-semibold tracking-heading text-fg">Nook</span>
+        )}
         {onToggle && !collapsed ? (
           <button
             type="button"

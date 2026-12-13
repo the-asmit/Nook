@@ -47,6 +47,46 @@ func TestDecide(t *testing.T) {
 	}
 }
 
+// TestDecideCountsOnlySilenceTheLeaderHeard: after a control-plane outage
+// every heartbeat looks old; a leader that has just started must not call
+// healthy nodes dead, but must not resurrect dead ones either.
+func TestDecideCountsOnlySilenceTheLeaderHeard(t *testing.T) {
+	joined := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	seen := joined.Add(time.Minute)
+	outageEnd := seen.Add(10 * time.Minute) // the new leader starts here
+	cases := []struct {
+		name   string
+		status store.NodeStatus
+		after  time.Duration // since the leader started
+		want   store.NodeStatus
+	}{
+		{"just started: ready stays ready", store.NodeStatusReady, time.Second, store.NodeStatusReady},
+		{"heard 15s of silence: suspect", store.NodeStatusReady, 15 * time.Second, store.NodeStatusSuspect},
+		{"heard the dead threshold: dead", store.NodeStatusSuspect, 30 * time.Second, store.NodeStatusDead},
+		{"already dead stays dead", store.NodeStatusDead, time.Second, store.NodeStatusDead},
+		{"already suspect is not moved back", store.NodeStatusSuspect, time.Second, store.NodeStatusSuspect},
+	}
+	for _, tc := range cases {
+		got, _ := decide(&observation{status: tc.status, joinedAt: joined, lastSeen: &seen,
+			now: outageEnd.Add(tc.after), listeningSince: outageEnd}, &cfg)
+		if got != tc.want {
+			t.Errorf("%s: got %s, want %s", tc.name, got, tc.want)
+		}
+	}
+	// A heartbeat after the outage still heals at once.
+	fresh := outageEnd.Add(time.Second)
+	if got, _ := decide(&observation{status: store.NodeStatusDead, joinedAt: joined, lastSeen: &fresh,
+		now: outageEnd.Add(2 * time.Second), listeningSince: outageEnd}, &cfg); got != store.NodeStatusReady {
+		t.Errorf("a fresh heartbeat: got %s", got)
+	}
+	// A node that never sent a heartbeat gets the full threshold from the
+	// leader's start too.
+	if got, _ := decide(&observation{status: store.NodeStatusJoining, joinedAt: joined,
+		now: outageEnd.Add(time.Second), listeningSince: outageEnd}, &cfg); got != store.NodeStatusJoining {
+		t.Errorf("a joining node right after the outage: got %s", got)
+	}
+}
+
 func TestLatestPrefersNewerHeartbeat(t *testing.T) {
 	old := time.Unix(100, 0)
 	if latest(nil, time.Time{}) != nil {

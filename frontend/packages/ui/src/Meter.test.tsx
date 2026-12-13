@@ -10,12 +10,15 @@ describe("Meter", () => {
     const { container, rerender } = render(<Meter value={3} max={10} label="Apps" />);
     const meter = screen.getByRole("meter", { name: "Apps" });
     expect(meter).toHaveAttribute("aria-valuetext", "3 of 10");
-    expect(container.querySelector("rect")).toHaveClass("fill-secondary");
+    const fill = () => container.querySelector("rect.nook-bar");
+    expect(fill()).toHaveClass("fill-fg");
+    expect(Number(fill()?.getAttribute("width"))).toBeLessThan(400);
     rerender(<Meter value={9} max={10} label="Apps" />);
-    expect(container.querySelector("rect")).toHaveClass("fill-warn");
+    expect(fill()).toHaveClass("fill-warn");
     rerender(<Meter value={12} max={10} label="Apps" />);
-    expect(container.querySelector("rect")).toHaveAttribute("width", "100");
-    expect(container.querySelector("rect")).toHaveClass("fill-bad");
+    // Over the limit: a full bar (the whole width but the gap), in red.
+    expect(fill()).toHaveAttribute("width", "996");
+    expect(fill()).toHaveClass("fill-bad");
   });
 });
 

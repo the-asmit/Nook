@@ -1,14 +1,4 @@
-import {
-  ButtonLink,
-  Details,
-  ErrorState,
-  Notice,
-  PageHeader,
-  Panel,
-  RelativeTime,
-  SkeletonPanel,
-  useToast,
-} from "@nook/ui";
+import { Details, ErrorState, PageHeader, Panel, RelativeTime, SkeletonPanel, useToast } from "@nook/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router";
@@ -16,7 +6,7 @@ import { useSearchParams } from "react-router";
 import { client, type Schemas, unwrap } from "../api/client";
 import { keys } from "../lib/queries";
 import { useSession, useTitle } from "../lib/session";
-import { type Method, methodName, reauthURL, signedInRecently } from "../lib/signin";
+import { type Method, methodName, signedInRecently } from "../lib/signin";
 import { SignInMethods } from "./account/SignInMethods";
 import { Tokens } from "./account/Tokens";
 import { TwoFactorPanel } from "./account/TwoFactorPanel";
@@ -41,19 +31,6 @@ function SignInPanels({ info, recent, email }: { info: Schemas["SignIn"]; recent
   useLinkedNotice(info.providers);
   return (
     <>
-      {recent ? null : (
-        <Notice>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p>
-              Changing how you sign in (linking, unlinking, passwords, two-factor) needs a sign-in from the
-              last 10 minutes.
-            </p>
-            <ButtonLink size="sm" href={reauthURL("/account")}>
-              Sign in again
-            </ButtonLink>
-          </div>
-        </Notice>
-      )}
       <SignInMethods info={info} email={email} recent={recent} />
       {info.passwords_enabled ? <TwoFactorPanel info={info} recent={recent} /> : null}
     </>

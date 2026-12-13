@@ -47,6 +47,9 @@ type signinPage struct {
 	Notice string
 	// Error is a failed password sign-in's message.
 	Error string
+	// EmailError and PasswordError say what is missing in a field, next
+	// to it.
+	EmailError, PasswordError string
 }
 
 // providers lists the enabled providers' buttons, coming back to returnTo.

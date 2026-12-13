@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import css from "./styles.css?raw";
 
-/** The colors a theme block defines, by token. */
+/** The colors a theme block defines, by token (opaque OKLCH colors only). */
 function colors(block: string): Map<string, string> {
-  const matches = block.matchAll(/(--[a-z-]+): (#[0-9a-f]{6}|rgb[^;]+);/g);
+  const matches = block.matchAll(/(--[a-z-]+): (oklch\([^)]*\));/g);
   return new Map(Array.from(matches, (m) => [m[1] ?? "", m[2] ?? ""]));
 }
 
@@ -14,12 +14,24 @@ const light = colors(first);
 const systemDark = colors(systemBlock);
 const chosenDark = colors(after.slice(0, after.indexOf("}")));
 
-function luminance(hex: string): number {
-  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/**
+ * The relative luminance (WCAG) of an OKLCH color: OKLCH to OKLab to
+ * linear sRGB (Björn Ottosson's matrices), clipped to the sRGB gamut.
+ */
+function luminance(color: string): number {
+  const m = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)/.exec(color);
+  if (!m) throw new Error(`not an OKLCH color: ${color}`);
+  const [L, C, h] = [Number(m[1]), Number(m[2]), (Number(m[3]) * Math.PI) / 180];
+  const a = C * Math.cos(h);
+  const b = C * Math.sin(h);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const mm = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const clip = (v: number) => Math.min(1, Math.max(0, v));
+  const r = clip(4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s);
+  const g = clip(-1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s);
+  const bl = clip(-0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * s);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
 }
 
 function contrast(theme: Map<string, string>, a: string, b: string): number {
@@ -29,7 +41,10 @@ function contrast(theme: Map<string, string>, a: string, b: string): number {
 
 describe("theme tokens", () => {
   it("reads the stylesheet", () => {
-    expect(light.size).toBeGreaterThan(25);
+    expect(light.size).toBeGreaterThan(30);
+  });
+  it("defines colors only in OKLCH", () => {
+    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(/i);
   });
   it("defines every light color in dark too", () => {
     expect(Array.from(systemDark.keys()).sort()).toEqual(Array.from(light.keys()).sort());
@@ -53,6 +68,9 @@ describe.each([
     }
   });
   it("reads button labels at 4.5:1", () => {
+    for (const b of ["--primary", "--primary-hover"]) {
+      expect(contrast(theme, "--primary-fg", b), b).toBeGreaterThanOrEqual(4.5);
+    }
     for (const b of ["--accent", "--accent-hover"]) {
       expect(contrast(theme, "--accent-fg", b), b).toBeGreaterThanOrEqual(4.5);
     }
@@ -63,7 +81,17 @@ describe.each([
   });
   it("shows lamps and focus rings at 3:1", () => {
     for (const s of surfaces) {
-      for (const l of ["--ok", "--busy", "--sleep", "--warn", "--bad", "--fail", "--off", "--focus"]) {
+      for (const l of [
+        "--ok",
+        "--busy",
+        "--sleep",
+        "--warn",
+        "--bad",
+        "--fail",
+        "--off",
+        "--focus",
+        "--accent",
+      ]) {
         expect(contrast(theme, l, s), `${l} on ${s}`).toBeGreaterThanOrEqual(3);
       }
     }

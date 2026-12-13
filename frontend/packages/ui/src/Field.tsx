@@ -8,7 +8,7 @@ import {
 } from "react";
 
 const control =
-  "w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-fg placeholder:text-muted transition-colors duration-150 hover:border-muted disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-bad";
+  "w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-fg placeholder:text-muted transition-colors duration-150 hover:border-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-bad";
 
 interface FieldProps {
   label: string;

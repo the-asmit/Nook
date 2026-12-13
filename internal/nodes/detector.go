@@ -31,6 +31,34 @@ type observation struct {
 	// lastSeen is the latest heartbeat time; nil if none ever arrived.
 	lastSeen *time.Time
 	now      time.Time
+	// listeningSince is when this leader started evaluating nodes. Silence
+	// from before it (a control-plane outage, a change of leader) was not
+	// heard by anyone and does not count against a node.
+	listeningSince time.Time
+}
+
+// severity orders the health states a heartbeat age leads to.
+func severity(s store.NodeStatus) int {
+	switch s {
+	case store.NodeStatusDead:
+		return 2
+	case store.NodeStatusSuspect:
+		return 1
+	default:
+		return 0
+	}
+}
+
+// byAge is the state a silence of age leads to.
+func byAge(age time.Duration, cfg *Config) store.NodeStatus {
+	switch {
+	case age < cfg.SuspectAfter():
+		return store.NodeStatusReady
+	case age < cfg.DeadAfter:
+		return store.NodeStatusSuspect
+	default:
+		return store.NodeStatusDead
+	}
 }
 
 // decide returns the status a node should have, and why. It is a pure
@@ -40,24 +68,35 @@ type observation struct {
 //	3 intervals <= age < dead threshold  -> suspect
 //	age >= dead threshold                -> dead
 //
-// A node that never sent a heartbeat stays "joining" until the dead
-// threshold has passed since it joined.
+// Only silence the leader could hear moves a node to a worse state: right
+// after a control-plane outage every heartbeat looks old, though the
+// agents were fine and are reconnecting, so the age is counted from when
+// this leader started listening. A node already suspect or dead stays so
+// until it sends a heartbeat. A node that never sent a heartbeat stays
+// "joining" until the dead threshold has passed since it joined (and since
+// the leader listened).
 func decide(o *observation, cfg *Config) (store.NodeStatus, string) {
 	if o.lastSeen == nil {
-		if o.now.Sub(o.joinedAt) >= cfg.DeadAfter {
+		if o.now.Sub(o.joinedAt) >= cfg.DeadAfter && o.now.Sub(o.listeningSince) >= cfg.DeadAfter {
 			return store.NodeStatusDead, fmt.Sprintf("no heartbeat in %s since joining", cfg.DeadAfter)
 		}
 		return o.status, ""
 	}
 	age := o.now.Sub(*o.lastSeen)
-	switch {
-	case age < cfg.SuspectAfter():
+	target := byAge(age, cfg)
+	if severity(target) == 0 {
 		return healthyStatus(o.draining), "heartbeats received"
-	case age < cfg.DeadAfter:
-		return store.NodeStatusSuspect, fmt.Sprintf("no heartbeat for %s", age.Truncate(time.Second))
-	default:
-		return store.NodeStatusDead, fmt.Sprintf("no heartbeat for %s", age.Truncate(time.Second))
 	}
+	// Escalate only as far as the silence this leader heard allows.
+	if heard := o.now.Sub(o.listeningSince); heard < age {
+		if allowed := byAge(heard, cfg); severity(allowed) < severity(target) {
+			target = allowed
+		}
+	}
+	if severity(target) <= severity(o.status) {
+		return o.status, ""
+	}
+	return target, fmt.Sprintf("no heartbeat for %s", age.Truncate(time.Second))
 }
 
 // Detector moves nodes between health states. Exactly one control-plane
@@ -93,12 +132,23 @@ type DB interface {
 
 // Run evaluates nodes every DetectorInterval until ctx is done. Each pass
 // runs inside with, which supplies the database handle (the leader's lock
-// connection).
+// connection). A leader judges silence only from when it started
+// listening (see decide).
 func (d *Detector) Run(ctx context.Context, with func(context.Context, func(DB) error) error) {
 	ticker := time.NewTicker(d.cfg.DetectorInterval)
 	defer ticker.Stop()
+	var since time.Time
 	for {
-		err := with(ctx, func(db DB) error { return d.Tick(ctx, db) })
+		err := with(ctx, func(db DB) error {
+			if since.IsZero() {
+				now, nowErr := d.clock.Now(ctx)
+				if nowErr != nil {
+					return nowErr
+				}
+				since = now
+			}
+			return d.tick(ctx, db, since)
+		})
 		if err != nil && ctx.Err() == nil {
 			d.logger.ErrorContext(ctx, "failure detector pass failed", "error", err.Error())
 		}
@@ -111,8 +161,13 @@ func (d *Detector) Run(ctx context.Context, with func(context.Context, func(DB) 
 }
 
 // Tick evaluates every live node once and applies the transitions due,
-// using db for every query.
+// using db for every query, judging all silence (tests and tools: no
+// leader start to count from).
 func (d *Detector) Tick(ctx context.Context, db DB) error {
+	return d.tick(ctx, db, time.Time{})
+}
+
+func (d *Detector) tick(ctx context.Context, db DB, listeningSince time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, max(d.cfg.DetectorInterval, 5*time.Second))
 	defer cancel()
 
@@ -136,7 +191,7 @@ func (d *Detector) Tick(ctx context.Context, db DB) error {
 	counts := map[store.NodeStatus]int{}
 	for i := range live {
 		n := &live[i]
-		obs := observation{status: n.Status, draining: n.Draining, joinedAt: n.JoinedAt, lastSeen: latest(n.LastHeartbeatAt, seen[n.ID]), now: now}
+		obs := observation{status: n.Status, draining: n.Draining, joinedAt: n.JoinedAt, lastSeen: latest(n.LastHeartbeatAt, seen[n.ID]), now: now, listeningSince: listeningSince}
 		target, reason := decide(&obs, &d.cfg)
 		if target != n.Status {
 			ok, err := d.transition(ctx, db, n, target, reason, obs.lastSeen)

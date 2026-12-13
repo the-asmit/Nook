@@ -104,6 +104,18 @@ func TestAppDatabaseFailoverAfterNodeDeath(t *testing.T) {
 	if after == before {
 		t.Fatal("DATABASE_URL did not change")
 	}
+	// The release that carries the new address names Nook and why: no
+	// person started it.
+	var deps struct {
+		Items []struct {
+			CreatedBy *string `json:"created_by"`
+			NookCause string  `json:"nook_cause"`
+		} `json:"items"`
+	}
+	d.as(d.alice, http.MethodGet, appURL(d.ws, "notes")+"/deployments", nil).json(t, &deps)
+	if len(deps.Items) == 0 || deps.Items[0].CreatedBy != nil || deps.Items[0].NookCause != "database_moved" {
+		t.Fatalf("the re-pointing release: %+v", deps.Items)
+	}
 	out := d.appQuery(d.ws, "notes", "SELECT string_agg(body, ',' ORDER BY id) FROM notes WHERE body <> 'maybe'")
 	if out != "ok one,two,three" {
 		t.Fatalf("archived rows after the restore: %s", out)
