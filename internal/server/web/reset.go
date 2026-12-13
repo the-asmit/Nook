@@ -42,7 +42,10 @@ func (h *Handlers) forgotSubmit(c *gin.Context) {
 }
 
 func (h *Handlers) resetPage(c *gin.Context) {
-	token := c.Query("token")
+	token, ok := h.linkToken(c, resetCookie, "/reset")
+	if !ok {
+		return
+	}
 	email, err := h.Accounts.PeekReset(c.Request.Context(), token)
 	if err != nil {
 		h.linkInvalid(c, err, "/forgot", "Ask for a new link")
@@ -55,7 +58,7 @@ func (h *Handlers) resetSubmit(c *gin.Context) {
 	if !h.sameOrigin(c) {
 		return
 	}
-	token := formField(c, "token", 128)
+	token := formField(c, "token", maxTokenField)
 	pw, again := formField(c, "password", maxPasswordField), formField(c, "password_again", maxPasswordField)
 	page := tokenPage{pageData: pageData{Title: "Choose a new password"}, Token: token, MinLength: password.MinLength}
 	if email, err := h.Accounts.PeekReset(c.Request.Context(), token); err == nil {
@@ -69,7 +72,10 @@ func (h *Handlers) resetSubmit(c *gin.Context) {
 	err := h.Accounts.Reset(c.Request.Context(), token, pw, clientIP(c))
 	switch e, isApp := apperr.As(err); {
 	case err == nil:
-		h.Auth.Site().ClearCookie(c.Writer, auth.SessionCookie)
+		site := h.Auth.Site()
+		site.ClearCookie(c.Writer, auth.SessionCookie)
+		site.ClearCookie(c.Writer, resetCookie)
+		h.rememberEmail(c, page.Email)
 		c.Redirect(http.StatusSeeOther, "/signin?notice=reset")
 	case h.slowDown(c, err):
 	case errors.Is(err, identity.ErrLinkInvalid):
@@ -95,5 +101,9 @@ func (h *Handlers) linkInvalid(c *gin.Context, err error, again, label string) {
 		h.message(c, http.StatusInternalServerError, "Something went wrong", "Your link was not used. Please open it again in a moment.", false)
 		return
 	}
+	// The link is spent: its page cannot be reloaded either.
+	site := h.Auth.Site()
+	site.ClearCookie(c.Writer, verifyCookie)
+	site.ClearCookie(c.Writer, resetCookie)
 	h.render(c, http.StatusBadRequest, "link_invalid", linkPage{pageData: pageData{Title: "Link no longer valid"}, Again: again, AgainLabel: label})
 }

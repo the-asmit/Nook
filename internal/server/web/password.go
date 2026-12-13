@@ -132,7 +132,7 @@ func (h *Handlers) signedIn(c *gin.Context, res *identity.SignInResult, ret stri
 	if res.Session.TwoFactorSetup {
 		ret = "/account/two-factor"
 	}
-	c.Redirect(http.StatusSeeOther, ret)
+	c.Redirect(http.StatusSeeOther, h.landing(c, res.User.ID, ret))
 }
 
 type codePage struct {
@@ -184,6 +184,9 @@ type signupPage struct {
 }
 
 func (h *Handlers) signupPage(c *gin.Context) {
+	if h.alreadySignedIn(c, "/") {
+		return
+	}
 	h.render(c, http.StatusOK, "signup", signupPage{pageData: pageData{Title: "Create an account"}})
 }
 
@@ -223,7 +226,10 @@ type tokenPage struct {
 }
 
 func (h *Handlers) verifyPage(c *gin.Context) {
-	token := c.Query("token")
+	token, ok := h.linkToken(c, verifyCookie, "/verify")
+	if !ok {
+		return
+	}
 	pending, err := h.Accounts.PeekVerification(c.Request.Context(), token)
 	if err != nil {
 		h.linkInvalid(c, err, "/signup", "Sign up again")
@@ -240,7 +246,7 @@ func (h *Handlers) verifySubmit(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	token := formField(c, "token", 128)
+	token := formField(c, "token", maxTokenField)
 	pw, again := formField(c, "password", maxPasswordField), formField(c, "password_again", maxPasswordField)
 	page := tokenPage{pageData: pageData{Title: "Choose your password"}, Token: token, MinLength: password.MinLength}
 	pending, err := h.Accounts.PeekVerification(ctx, token)
@@ -257,6 +263,8 @@ func (h *Handlers) verifySubmit(c *gin.Context) {
 	_, err = h.Accounts.Verify(ctx, token, pw, clientIP(c))
 	switch e, isApp := apperr.As(err); {
 	case err == nil:
+		h.Auth.Site().ClearCookie(c.Writer, verifyCookie)
+		h.rememberEmail(c, pending.Email)
 		c.Redirect(http.StatusSeeOther, "/signin?notice=verified")
 	case h.slowDown(c, err):
 	case errors.Is(err, identity.ErrLinkInvalid):

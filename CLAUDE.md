@@ -209,7 +209,10 @@ service ports, only while it runs.
   failures go through `ratelimit.Backoff`, never a lockout. Emailed
   links are single-use, hashed and expire. Emails are only enqueued
   (`mail.Queue`, sealed with `secrets.MailAAD`), never sent inline. A
-  session with `two_factor_setup` reaches only `setupRoutes`.
+  session with `two_factor_setup` reaches only `setupRoutes`. A sign-in
+  lands through `landing` (never on a workspace the user cannot open);
+  emailed link tokens move from the URL into a short cookie at once
+  (`linkToken`), and the pages redirect to the bare path.
 - **Server-rendered pages** (`internal/server/web/templates`) run no
   scripts and link the dashboard's stylesheet (`ui.Stylesheet`); their
   classes live in `frontend/dashboard/src/pages.css`, built from the

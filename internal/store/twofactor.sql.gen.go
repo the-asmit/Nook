@@ -121,6 +121,31 @@ func (q *Queries) GetTwoFactor(ctx context.Context, userID uuid.UUID) (UserTwoFa
 	return i, err
 }
 
+const listTwoFactorUsers = `-- name: ListTwoFactorUsers :many
+SELECT user_id FROM user_two_factor WHERE user_id = ANY($1::uuid[]) AND enabled_at IS NOT NULL
+`
+
+// Which of the given users have two-factor on, for the admin's user list.
+func (q *Queries) ListTwoFactorUsers(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listTwoFactorUsers, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const useRecoveryCode = `-- name: UseRecoveryCode :execrows
 UPDATE user_recovery_codes SET used_at = now()
 WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL

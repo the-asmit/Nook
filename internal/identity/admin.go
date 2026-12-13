@@ -30,9 +30,16 @@ func (a *Admin) ListUsers(ctx context.Context, afterEmail, email string, limit i
 	return users, nil
 }
 
-// SignInMethods returns each listed user's sign-in methods (password,
-// google, github, oidc), sorted by name.
-func (a *Admin) SignInMethods(ctx context.Context, users []store.User) (map[uuid.UUID][]string, error) {
+// UserSignIn is how one user signs in, as admins see it.
+type UserSignIn struct {
+	// Methods are password, google, github, oidc, sorted by name.
+	Methods []string
+	// TwoFactor says whether the password sign-ins need a code.
+	TwoFactor bool
+}
+
+// SignInMethods returns how each listed user signs in.
+func (a *Admin) SignInMethods(ctx context.Context, users []store.User) (map[uuid.UUID]UserSignIn, error) {
 	ids := make([]uuid.UUID, len(users))
 	for i := range users {
 		ids[i] = users[i].ID
@@ -41,11 +48,22 @@ func (a *Admin) SignInMethods(ctx context.Context, users []store.User) (map[uuid
 	if err != nil {
 		return nil, fmt.Errorf("list sign-in methods: %w", err)
 	}
-	out := map[uuid.UUID][]string{}
+	withCodes, err := a.store.ListTwoFactorUsers(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list two-factor users: %w", err)
+	}
+	out := map[uuid.UUID]UserSignIn{}
 	for _, r := range rows {
-		if !slices.Contains(out[r.UserID], r.Method) {
-			out[r.UserID] = append(out[r.UserID], r.Method)
+		s := out[r.UserID]
+		if !slices.Contains(s.Methods, r.Method) {
+			s.Methods = append(s.Methods, r.Method)
 		}
+		out[r.UserID] = s
+	}
+	for _, id := range withCodes {
+		s := out[id]
+		s.TwoFactor = true
+		out[id] = s
 	}
 	return out, nil
 }

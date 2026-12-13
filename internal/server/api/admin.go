@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/the-asmit/nook/internal/identity"
 	"github.com/the-asmit/nook/internal/store"
 )
 
@@ -28,13 +29,16 @@ type AdminUserView struct {
 	// SignInMethods are how the user can sign in (password, google,
 	// github, oidc).
 	SignInMethods []string `json:"sign_in_methods"`
+	// TwoFactor says whether the user's password sign-ins need a code.
+	TwoFactor bool `json:"two_factor"`
 }
 
-func adminUserView(u *store.User, methods []string) AdminUserView {
+func adminUserView(u *store.User, s identity.UserSignIn) AdminUserView {
+	methods := s.Methods
 	if methods == nil {
 		methods = []string{}
 	}
-	return AdminUserView{UserView: userView(u), DisabledAt: u.DisabledAt, SignInMethods: methods}
+	return AdminUserView{UserView: userView(u), DisabledAt: u.DisabledAt, SignInMethods: methods, TwoFactor: s.TwoFactor}
 }
 
 type emailCursor struct {

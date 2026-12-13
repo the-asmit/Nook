@@ -79,8 +79,13 @@ func (b *browser) confirm(email, pw, again string) response {
 	t := b.e.t
 	t.Helper()
 	link := verifyLink(t, email)
-	if r := b.get(link); r.status != http.StatusOK || !strings.Contains(r.body, html.EscapeString(email)) {
+	r := b.get(link)
+	if r.status != http.StatusOK || !strings.Contains(r.body, html.EscapeString(email)) {
 		t.Fatalf("verification page: %d %.300s", r.status, r.body)
+	}
+	// The token leaves the address bar (and history) once the page opens.
+	if r.url.Path != "/verify" || r.url.RawQuery != "" {
+		t.Fatalf("the verification page stayed at %s", r.url)
 	}
 	u, err := url.Parse(link)
 	if err != nil {
@@ -92,7 +97,13 @@ func (b *browser) confirm(email, pw, again string) response {
 // passwordSignIn submits the email and password form.
 func (b *browser) passwordSignIn(email, pw string) response {
 	b.e.t.Helper()
-	return b.postForm("/signin", url.Values{"email": {email}, "password": {pw}, "return_to": {"/"}}, false)
+	return b.signInTo(email, pw, "/")
+}
+
+// signInTo signs in with the password, asking to come back to returnTo.
+func (b *browser) signInTo(email, pw, returnTo string) response {
+	b.e.t.Helper()
+	return b.postForm("/signin", url.Values{"email": {email}, "password": {pw}, "return_to": {returnTo}}, false)
 }
 
 // newPasswordUser creates and verifies an account, and signs this browser

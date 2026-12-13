@@ -34,3 +34,7 @@ WHERE user_id = @user_id AND code_hash = @code_hash AND used_at IS NULL;
 
 -- name: CountUnusedRecoveryCodes :one
 SELECT count(*) FROM user_recovery_codes WHERE user_id = @user_id AND used_at IS NULL;
+
+-- name: ListTwoFactorUsers :many
+-- Which of the given users have two-factor on, for the admin's user list.
+SELECT user_id FROM user_two_factor WHERE user_id = ANY(@ids::uuid[]) AND enabled_at IS NOT NULL;
