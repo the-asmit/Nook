@@ -234,11 +234,11 @@
     animation: nook-live-glow 1.2s var(--ease) 300ms both;
   }
 
-  /* Floating layers are glossy: a light top gradient over a translucent
-     surface that blurs what is behind it. */
+  /* Floating layers (menus, popovers, dialogs, toasts, the palette) are
+     glossy but fully opaque, so nothing behind them shows through: a
+     faint top gradient over the raised surface, a border and a shadow. */
   .nook-gloss {
     background: var(--gloss), var(--glass);
-    backdrop-filter: blur(20px) saturate(1.4);
     border: 1px solid var(--line-strong);
     box-shadow: var(--float-shadow);
   }

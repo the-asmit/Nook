@@ -60,7 +60,7 @@
   --qr-dark: oklch(0.205 0 0);
   --qr-light: oklch(1 0 0);
   --overlay: oklch(0.2 0 0 / 0.28);
-  --glass: oklch(1 0 0 / 0.86);
+  --glass: oklch(1 0 0);
   --gloss: linear-gradient(180deg, oklch(1 0 0) 0%, oklch(0.985 0 0) 100%);
   --header-glow: radial-gradient(60% 140% at 10% 0%, oklch(0.8 0.1 205 / 0.16), transparent 70%);
   --accent-glow: oklch(0.75 0.11 205 / 0.16);
@@ -114,7 +114,7 @@
     --qr-dark: oklch(0.205 0 0);
     --qr-light: oklch(1 0 0);
     --overlay: oklch(0 0 0 / 0.6);
-    --glass: oklch(0.225 0 0 / 0.82);
+    --glass: oklch(0.225 0 0);
     --gloss: linear-gradient(180deg, oklch(1 0 0 / 0.07) 0%, oklch(1 0 0 / 0.02) 40%, oklch(1 0 0 / 0) 100%);
     --header-glow: radial-gradient(55% 140% at 10% 0%, oklch(0.82 0.13 200 / 0.1), transparent 70%);
     --accent-glow: oklch(0.82 0.13 200 / 0.14);
@@ -162,7 +162,7 @@
   --qr-dark: oklch(0.205 0 0);
   --qr-light: oklch(1 0 0);
   --overlay: oklch(0 0 0 / 0.6);
-  --glass: oklch(0.225 0 0 / 0.82);
+  --glass: oklch(0.225 0 0);
   --gloss: linear-gradient(180deg, oklch(1 0 0 / 0.07) 0%, oklch(1 0 0 / 0.02) 40%, oklch(1 0 0 / 0) 100%);
   --header-glow: radial-gradient(55% 140% at 10% 0%, oklch(0.82 0.13 200 / 0.1), transparent 70%);
   --accent-glow: oklch(0.82 0.13 200 / 0.14);

@@ -122,7 +122,7 @@ func (m *MinIO) CreateBucket(ctx context.Context, name string) error {
 	alias := fmt.Sprintf("http://%s:%s@127.0.0.1:9000", m.AccessKey, m.SecretKey)
 	code, out, err := m.Exec(ctx, []string{"env", "MC_HOST_local=" + alias, "mc", "mb", "--ignore-existing", "local/" + name})
 	if err != nil {
-		return fmt.Errorf("create bucket %s: %w", name, err)
+		return fmt.Errorf("create bucket %s: %w (%s)", name, err, describeExit(ctx, m.Container))
 	}
 	if code != 0 {
 		return fmt.Errorf("create bucket %s: mc exited %d: %s", name, code, readAll(out))
@@ -263,6 +263,26 @@ func MustStorage(tb testing.TB, certDir string, buckets ...string) *StorageT {
 	}
 	tb.Cleanup(cleanup)
 	return s
+}
+
+// describeExit says why a container is not running: its state, exit code,
+// whether it was killed for memory, and the end of its log.
+func describeExit(ctx context.Context, c testcontainers.Container) string {
+	st, err := c.State(ctx)
+	if err != nil {
+		return "state unknown: " + err.Error()
+	}
+	logs := ""
+	if r, err := c.Logs(ctx); err == nil {
+		text := readAll(r)
+		_ = r.Close()
+		if len(text) > 2000 {
+			text = text[len(text)-2000:]
+		}
+		logs = text
+	}
+	return fmt.Sprintf("status %s, exit %d, oom %t, error %q, finished %s; log tail: %s",
+		st.Status, st.ExitCode, st.OOMKilled, st.Error, st.FinishedAt, logs)
 }
 
 func readAll(r io.Reader) string {

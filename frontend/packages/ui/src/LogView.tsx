@@ -26,6 +26,25 @@ const timeFormat = new Intl.DateTimeFormat("en", {
   hour12: false,
 });
 
+/**
+ * The viewer's time zone as people read it ("IST", "CET"), or its offset
+ * ("GMT+5:30") where the locale has no short name: log times are shown in
+ * it, while apps often print UTC in their messages.
+ */
+function zoneName(): string {
+  const part = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+    .formatToParts(new Date())
+    .find((p) => p.type === "timeZoneName");
+  return part?.value ?? "local time";
+}
+
+/** A log line's full timestamp in UTC, for its tooltip. */
+export function utcStamp(time: string): string {
+  const d = new Date(time);
+  if (Number.isNaN(d.getTime())) return time;
+  return `${d.toISOString().replace("T", " ").replace("Z", "")} UTC`;
+}
+
 /** Time, stream and message, or (on phones) time and message. */
 const columns = "grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[6.5rem_3.5rem_minmax(0,1fr)]";
 
@@ -76,7 +95,7 @@ export function LogView({
           aria-hidden="true"
           className={`${columns} sticky top-0 border-b border-line bg-log-bg px-4 py-2 font-sans text-xs text-log-muted`}
         >
-          <span>Time</span>
+          <span>Time ({zoneName()})</span>
           <span className="hidden sm:block">Stream</span>
           <span>Message</span>
         </div>
@@ -92,7 +111,11 @@ export function LogView({
             const fast = compact ? "" : "[contain-intrinsic-size:auto_1.25rem] [content-visibility:auto]";
             return showTime ? (
               <div key={l.id} className={`${columns} px-4 ${fast}`}>
-                <time dateTime={l.time} className="text-log-muted select-none">
+                <time
+                  dateTime={l.time}
+                  title={l.time ? utcStamp(l.time) : undefined}
+                  className="text-log-muted select-none"
+                >
                   {l.time ? timeFormat.format(new Date(l.time)) : ""}
                 </time>
                 <span
