@@ -26,7 +26,7 @@ func TestFlowsAreSingleUseAndStoredByDigest(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	id, flow, err := f.Begin(ctx, "//evil.example")
+	id, flow, err := f.Begin(ctx, FlowStart{Method: MethodOIDC, ReturnTo: "//evil.example"})
 	if err != nil {
 		t.Fatal(err)
 	}

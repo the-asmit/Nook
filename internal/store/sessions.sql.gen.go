@@ -13,14 +13,14 @@ import (
 )
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (user_id, token_hash, idle_expires_at, absolute_expires_at, user_agent, ip)
+INSERT INTO sessions (user_id, token_hash, idle_expires_at, absolute_expires_at, user_agent, ip, method, two_factor_setup)
 VALUES (
     $1, $2,
     now() + make_interval(secs => $3::float8),
     now() + make_interval(secs => $4::float8),
-    $5, $6
+    $5, $6, $7, $8
 )
-RETURNING id, user_id, token_hash, created_at, last_seen_at, idle_expires_at, absolute_expires_at, user_agent, ip, revoked_at
+RETURNING id, user_id, token_hash, created_at, last_seen_at, idle_expires_at, absolute_expires_at, user_agent, ip, revoked_at, method, two_factor_setup
 `
 
 type CreateSessionParams struct {
@@ -30,6 +30,8 @@ type CreateSessionParams struct {
 	AbsoluteSeconds float64
 	UserAgent       string
 	Ip              *netip.Addr
+	Method          string
+	TwoFactorSetup  bool
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error) {
@@ -40,6 +42,8 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		arg.AbsoluteSeconds,
 		arg.UserAgent,
 		arg.Ip,
+		arg.Method,
+		arg.TwoFactorSetup,
 	)
 	var i Session
 	err := row.Scan(
@@ -53,12 +57,29 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.UserAgent,
 		&i.Ip,
 		&i.RevokedAt,
+		&i.Method,
+		&i.TwoFactorSetup,
 	)
 	return i, err
 }
 
+const finishTwoFactorSetup = `-- name: FinishTwoFactorSetup :exec
+UPDATE sessions SET two_factor_setup = false WHERE id = $1 AND user_id = $2
+`
+
+type FinishTwoFactorSetupParams struct {
+	SessionID uuid.UUID
+	UserID    uuid.UUID
+}
+
+// The session that set up two-factor is no longer limited.
+func (q *Queries) FinishTwoFactorSetup(ctx context.Context, arg FinishTwoFactorSetupParams) error {
+	_, err := q.db.Exec(ctx, finishTwoFactorSetup, arg.SessionID, arg.UserID)
+	return err
+}
+
 const getActiveSession = `-- name: GetActiveSession :one
-SELECT s.id, s.user_id, s.token_hash, s.created_at, s.last_seen_at, s.idle_expires_at, s.absolute_expires_at, s.user_agent, s.ip, s.revoked_at, u.id, u.email, u.name, u.avatar_url, u.oidc_issuer, u.oidc_subject, u.is_instance_admin, u.created_at, u.last_login_at, u.disabled_at
+SELECT s.id, s.user_id, s.token_hash, s.created_at, s.last_seen_at, s.idle_expires_at, s.absolute_expires_at, s.user_agent, s.ip, s.revoked_at, s.method, s.two_factor_setup, u.id, u.email, u.name, u.avatar_url, u.is_instance_admin, u.created_at, u.last_login_at, u.disabled_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1
@@ -87,18 +108,52 @@ func (q *Queries) GetActiveSession(ctx context.Context, tokenHash []byte) (GetAc
 		&i.Session.UserAgent,
 		&i.Session.Ip,
 		&i.Session.RevokedAt,
+		&i.Session.Method,
+		&i.Session.TwoFactorSetup,
 		&i.User.ID,
 		&i.User.Email,
 		&i.User.Name,
 		&i.User.AvatarUrl,
-		&i.User.OidcIssuer,
-		&i.User.OidcSubject,
 		&i.User.IsInstanceAdmin,
 		&i.User.CreatedAt,
 		&i.User.LastLoginAt,
 		&i.User.DisabledAt,
 	)
 	return i, err
+}
+
+const revokeLimitedSessions = `-- name: RevokeLimitedSessions :exec
+UPDATE sessions SET revoked_at = now()
+WHERE user_id = $1 AND two_factor_setup AND id <> $2 AND revoked_at IS NULL
+`
+
+type RevokeLimitedSessionsParams struct {
+	UserID uuid.UUID
+	Keep   uuid.UUID
+}
+
+// Ends a user's other sessions limited to setting up two-factor: one may be
+// someone else's who knew the password.
+func (q *Queries) RevokeLimitedSessions(ctx context.Context, arg RevokeLimitedSessionsParams) error {
+	_, err := q.db.Exec(ctx, revokeLimitedSessions, arg.UserID, arg.Keep)
+	return err
+}
+
+const revokeOtherUserSessions = `-- name: RevokeOtherUserSessions :execrows
+UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL
+`
+
+type RevokeOtherUserSessionsParams struct {
+	UserID uuid.UUID
+	Keep   uuid.UUID
+}
+
+func (q *Queries) RevokeOtherUserSessions(ctx context.Context, arg RevokeOtherUserSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeOtherUserSessions, arg.UserID, arg.Keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const revokeSession = `-- name: RevokeSession :execrows

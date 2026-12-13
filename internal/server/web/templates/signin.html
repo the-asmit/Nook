@@ -1,5 +1,27 @@
 {{define "content"}}
 <h1>Sign in to Nook</h1>
-<p>Nook hosts your team's internal tools. Sign in with your organization account to continue.</p>
-<p><a class="button" href="/auth/login?return_to={{.ReturnTo}}">Sign in with {{.ProviderName}}</a></p>
+{{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
+{{if .Password}}
+<form method="post" action="/signin" class="form" novalidate>
+  <input type="hidden" name="return_to" value="{{.ReturnTo}}">
+  {{with .Error}}<p class="error" role="alert" id="signin-error">{{.}}</p>{{end}}
+  <div class="field">
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" value="{{.Email}}"{{if .Error}} aria-describedby="signin-error" aria-invalid="true"{{end}}>
+  </div>
+  <div class="field">
+    <div class="label-row"><label for="password">Password</label><a href="/forgot">Forgot your password?</a></div>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128"{{if .Error}} aria-describedby="signin-error" aria-invalid="true"{{end}}>
+  </div>
+  <button type="submit" class="button primary">Sign in</button>
+</form>
+{{end}}
+{{if .Providers}}
+{{if .Password}}<p class="divider"><span>or</span></p>{{end}}
+<div class="providers">
+{{range .Providers}}<a class="button provider" href="{{.URL}}">Continue with {{.Label}}</a>
+{{end}}
+</div>
+{{end}}
+{{if .Password}}<p class="aside">New here? <a href="/signup">Create an account</a></p>{{end}}
 {{end}}

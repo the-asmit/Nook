@@ -19,6 +19,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -60,6 +61,27 @@ func Embedded() (fs.FS, bool) {
 		return nil, false
 	}
 	return dist, true
+}
+
+// stylesheetLink finds the bundle's stylesheet in index.html.
+var stylesheetLink = regexp.MustCompile(`<link rel="stylesheet"[^>]*href="(` + regexp.QuoteMeta(StaticPrefix) + `[A-Za-z0-9._-]+\.css)"`)
+
+// Stylesheet returns the path of the dashboard's stylesheet in files, or
+// "" without the dashboard. The server-rendered pages link it: its tokens,
+// fonts and page classes (frontend/dashboard/src/pages.css) are theirs too.
+func Stylesheet(files fs.FS) string {
+	if files == nil {
+		return ""
+	}
+	index, err := fs.ReadFile(files, "index.html")
+	if err != nil {
+		return ""
+	}
+	m := stylesheetLink.FindSubmatch(index)
+	if m == nil {
+		return ""
+	}
+	return string(m[1])
 }
 
 // Handler serves the dashboard.
@@ -144,6 +166,10 @@ func (h *Handler) serve(c *gin.Context, status int) {
 	c.Header("Cache-Control", "no-cache")
 	c.Data(status, "text/html; charset=utf-8", h.index)
 }
+
+// Static serves the dashboard's hashed files (the auth host mounts it for
+// the stylesheet and fonts of its pages).
+func (h *Handler) Static(c *gin.Context) { h.static(c) }
 
 // static serves a hashed file. Names change with their content, so they
 // can be cached forever; directories and anything else are not found.

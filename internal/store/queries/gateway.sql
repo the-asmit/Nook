@@ -75,9 +75,24 @@ VALUES (@token_hash, @host, @app_id, @email, @name, @issuer, @subject, @idle_exp
 RETURNING *;
 
 -- name: GetVisitorSession :one
--- A valid session by token hash.
-SELECT * FROM visitor_sessions
-WHERE token_hash = @token_hash AND revoked_at IS NULL AND idle_expires_at > now() AND absolute_expires_at > now();
+-- A valid session by token hash. One made with a Nook account's password
+-- (issuer 'nook:password', identity.PasswordIssuer) also needs the account
+-- to be enabled.
+SELECT * FROM visitor_sessions s
+WHERE s.token_hash = @token_hash AND s.revoked_at IS NULL AND s.idle_expires_at > now() AND s.absolute_expires_at > now()
+  AND (s.issuer <> 'nook:password'
+       OR EXISTS (SELECT 1 FROM users u WHERE u.id::text = s.subject AND u.disabled_at IS NULL));
+
+-- name: RevokeAccountVisitorSessions :execrows
+-- Ends the app sessions a Nook account signed in to with its password
+-- (after a reset, a change, or disabling the account).
+UPDATE visitor_sessions SET revoked_at = now()
+WHERE issuer = @issuer AND subject = @subject AND revoked_at IS NULL;
+
+-- name: RevokeAccountVisitorCodes :exec
+-- ... and the sign-in codes still waiting to become one.
+UPDATE visitor_codes SET used_at = now()
+WHERE issuer = @issuer AND subject = @subject AND used_at IS NULL;
 
 -- name: TouchVisitorSession :exec
 -- Extends the idle timeout (at most once a minute, within the absolute one).

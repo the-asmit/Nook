@@ -19,6 +19,7 @@ import (
 	"github.com/the-asmit/nook/internal/builds"
 	"github.com/the-asmit/nook/internal/identity"
 	"github.com/the-asmit/nook/internal/leader"
+	"github.com/the-asmit/nook/internal/mail"
 	"github.com/the-asmit/nook/internal/nodes"
 	"github.com/the-asmit/nook/internal/objstore"
 	"github.com/the-asmit/nook/internal/pki"
@@ -29,6 +30,7 @@ import (
 	"github.com/the-asmit/nook/internal/platform/redis"
 	"github.com/the-asmit/nook/internal/rollout"
 	"github.com/the-asmit/nook/internal/routes"
+	"github.com/the-asmit/nook/internal/secrets"
 	"github.com/the-asmit/nook/internal/server/api"
 	"github.com/the-asmit/nook/internal/version"
 	"github.com/the-asmit/nook/internal/visitor"
@@ -42,11 +44,18 @@ const ServiceName = "nook-server"
 // Server is a started control plane: dependencies connected, schema
 // migrated and the HTTP listener bound.
 type Server struct {
-	logger   *slog.Logger
-	pool     *pgxpool.Pool
-	redis    *goredis.Client
-	provider *identity.Provider
-	http     *httpserver.Server
+	logger *slog.Logger
+	pool   *pgxpool.Pool
+	redis  *goredis.Client
+	// connectors are the enabled sign-in providers (control-plane callbacks).
+	connectors *identity.Connectors
+	http       *httpserver.Server
+	keyring    *secrets.Keyring
+	// mail sends verification and reset emails (nil when not configured).
+	mail       *mail.Queue
+	mailWorker *mail.Worker
+	// accounts finish work started after an answer before Close.
+	accounts *identity.Accounts
 
 	// Worker-node link (stage 3).
 	instance string
@@ -120,9 +129,11 @@ func (s *Server) connect(ctx context.Context, cfg *Config) error {
 	// One discovery attempt now, so a misconfigured issuer shows up in the
 	// startup logs. Failure is not fatal: sign-in retries discovery on
 	// demand, and API clients holding tokens never need the provider.
-	s.provider = identity.NewProvider(&cfg.Identity, cfg.Identity.ResolveRedirectURL(cfg.PublicURLParsed()))
-	if err := s.provider.Discover(startupCtx); err != nil {
-		s.logger.WarnContext(ctx, "identity provider not reachable yet; sign-in will retry", "error", err.Error())
+	s.connectors = identity.NewConnectors(&cfg.Identity, cfg.PublicURLParsed(), false)
+	for _, c := range s.connectors.All() {
+		if err := c.Discover(startupCtx); err != nil {
+			s.logger.WarnContext(ctx, "identity provider not reachable yet; sign-in will retry", "method", c.Method(), "error", err.Error())
+		}
 	}
 	return nil
 }
@@ -249,6 +260,12 @@ func (s *Server) Serve(ctx context.Context) error {
 		return nil
 	})
 	start("build dispatcher", s.dispatcher.Run)
+	if s.mailWorker != nil {
+		start("mail", func(ctx context.Context) error {
+			s.mailWorker.Run(ctx)
+			return nil
+		})
+	}
 	start("build janitor", func(ctx context.Context) error {
 		s.janitor.Run(ctx)
 		return nil
@@ -261,6 +278,9 @@ func (s *Server) Serve(ctx context.Context) error {
 // Close releases the database and Redis connections. It runs after the
 // HTTP server has drained, so no request is cut off mid-query.
 func (s *Server) Close() {
+	if s.accounts != nil {
+		s.accounts.Wait()
+	}
 	if s.grpc != nil {
 		s.grpc.Close()
 	}

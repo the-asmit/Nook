@@ -1,0 +1,7 @@
+No account for this address
+
+Someone asked to reset the password of a Nook account at {{.Site}} for this address, but no account here signs in with this address and a password. If you have an account, try the address you signed up with, or the provider you use to sign in:
+
+{{.Link}}
+
+If this was not you, ignore this email.

@@ -134,6 +134,224 @@ paths:
               schema: { $ref: "#/components/schemas/Me" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
 
+  /api/v1/me/sign-in:
+    get:
+      tags: [auth]
+      operationId: getSignIn
+      summary: How the caller signs in
+      description: |
+        The caller's sign-in methods, the providers the installation offers,
+        two-factor, and whether changes that need a recent sign-in (within
+        10 minutes: linking, unlinking, turning two-factor off) can be made now.
+      responses:
+        "200":
+          description: The caller's sign-in methods.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SignIn" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/me/sign-in/link/{method}:
+    parameters:
+      - name: method
+        in: path
+        required: true
+        schema: { type: string, enum: [google, github, oidc] }
+    post:
+      tags: [auth]
+      operationId: startLink
+      summary: Start linking a provider account
+      description: |
+        Starts the provider's sign-in for adding its account to the caller's
+        and sets a short-lived cookie binding it to this browser; the
+        browser then goes to `redirect_url`. The provider sends it back to
+        the control plane's callback, which links the account and returns to
+        `/account?linked=<method>`, or shows why it could not (that provider
+        account already belongs to another Nook account, or its email address
+        is not verified). Needs a recent sign-in (`403 recent_sign_in_required`);
+        `404` for a method the installation does not offer, `503
+        provider_unavailable` when the provider cannot be reached.
+      responses:
+        "200":
+          description: Where to send the browser.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redirect_url]
+                properties:
+                  redirect_url: { type: string, format: uri }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/v1/me/sign-in/methods/{method_id}:
+    parameters:
+      - name: method_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [auth]
+      operationId: unlinkSignInMethod
+      summary: Remove a linked provider account
+      description: |
+        Needs a recent sign-in (`403 recent_sign_in_required`). The last way
+        to sign in cannot be removed (`409 last_sign_in_method`).
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/me/password:
+    post:
+      tags: [auth]
+      operationId: addPassword
+      summary: Add a password to an account that signs in with providers
+      description: |
+        The password is for the account's email address. Needs a recent
+        sign-in (`403 recent_sign_in_required`). Weak passwords give
+        `400 weak_password`; an account with a password gives
+        `409 password_exists`; `409 password_disabled` when the installation
+        does not use passwords.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        "204": { description: Added. }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+    put:
+      tags: [auth]
+      operationId: changePassword
+      summary: Change the password
+      description: |
+        Needs the current password (`400 wrong_password`; repeated wrong
+        ones are slowed down with `429`). Ends every other session and
+        emails a notice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [current, new]
+              properties:
+                current: { type: string, maxLength: 512 }
+                new: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        "204": { description: Changed. }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    delete:
+      tags: [auth]
+      operationId: removePassword
+      summary: Remove the password
+      description: |
+        Two-factor goes with it. Needs a recent sign-in; refused for the last
+        way to sign in (`409 last_sign_in_method`).
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/me/two-factor/setup:
+    post:
+      tags: [auth]
+      operationId: beginTwoFactor
+      summary: Start setting up two-factor
+      description: |
+        A new authenticator secret for the account's password sign-ins: its
+        key to type in, its otpauth:// address and the rows of its QR code.
+        It works once confirmed with a code (`/enable`).
+      responses:
+        "200":
+          description: The new secret.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TwoFactorSetup" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/me/two-factor/enable:
+    post:
+      tags: [auth]
+      operationId: enableTwoFactor
+      summary: Turn two-factor on
+      description: |
+        Confirms the secret from `/setup` with a current code (`400
+        wrong_code`) and returns the 10 recovery codes, shown only now.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 16 }
+      responses:
+        "200":
+          description: Two-factor is on.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecoveryCodes" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/me/two-factor:
+    delete:
+      tags: [auth]
+      operationId: disableTwoFactor
+      summary: Turn two-factor off
+      description: |
+        Needs a recent sign-in. Refused while the installation requires
+        two-factor for password accounts (`409 two_factor_required`).
+      responses:
+        "204": { description: Turned off. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/me/two-factor/recovery-codes:
+    post:
+      tags: [auth]
+      operationId: renewRecoveryCodes
+      summary: Replace the recovery codes
+      description: The old codes stop working. Needs a recent sign-in.
+      responses:
+        "200":
+          description: The new codes, shown only now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecoveryCodes" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /api/v1/server:
     get:
       tags: [auth]
@@ -572,6 +790,44 @@ paths:
         "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/settings:
+    get:
+      tags: [admin]
+      operationId: getSettings
+      summary: The installation's sign-in settings
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [admin]
+      operationId: updateSettings
+      summary: Change the sign-in settings
+      description: |
+        `open_signup` lets anyone with a verified email create an account
+        (otherwise only invited people, allowed domains and bootstrap admins
+        can). `require_two_factor` makes password accounts set up two-factor
+        at their next sign-in. Audited as `settings.update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Settings" }
+      responses:
+        "200":
+          description: The new settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
 
   /api/v1/admin/users/{user_id}:
     parameters:
@@ -2187,13 +2443,78 @@ components:
           description: True when `version` is a release tag (v1.2.3, v1.2.3-rc.1), false for development builds.
     Me:
       type: object
-      required: [user, auth_method]
+      required: [user, auth_method, sign_in_method, two_factor_setup_required]
       properties:
         user: { $ref: "#/components/schemas/User" }
         auth_method: { type: string, enum: [session, token] }
         csrf_token:
           type: string
           description: Present for session authentication; send as X-CSRF-Token.
+        sign_in_method:
+          type: string
+          description: How the session signed in (password, google, github, oidc); empty for an API token.
+        two_factor_setup_required:
+          type: boolean
+          description: The session may only set up two-factor (the installation requires it and the account has none).
+    SignInMethod:
+      type: object
+      required: [id, method, email, linked_at, last_used_at]
+      properties:
+        id: { type: string, description: The linked provider account's ID; empty for the password. }
+        method: { type: string, enum: [password, google, github, oidc] }
+        email: { type: string }
+        linked_at: { type: string, format: date-time }
+        last_used_at: { type: [string, "null"], format: date-time }
+    SignIn:
+      type: object
+      required: [methods, providers, passwords_enabled, two_factor, recent_sign_in, recent_until]
+      properties:
+        methods:
+          type: array
+          items: { $ref: "#/components/schemas/SignInMethod" }
+        providers:
+          type: array
+          description: The providers the installation offers, to link.
+          items:
+            type: object
+            required: [method, label]
+            properties:
+              method: { type: string, enum: [google, github, oidc] }
+              label: { type: string }
+        passwords_enabled: { type: boolean }
+        two_factor:
+          type: object
+          required: [enabled, recovery_codes, required]
+          properties:
+            enabled: { type: boolean }
+            recovery_codes: { type: integer, format: int64, description: Unused recovery codes. }
+            required: { type: boolean, description: The installation requires two-factor for password accounts. }
+        recent_sign_in: { type: boolean }
+        recent_until: { type: string, format: date-time }
+    TwoFactorSetup:
+      type: object
+      required: [key, uri, qr]
+      properties:
+        key: { type: string, description: The secret to type into an authenticator (base32). }
+        uri: { type: string, description: "The otpauth:// address." }
+        qr:
+          type: array
+          description: The QR code's rows of modules, "1" dark and "0" light.
+          items: { type: string }
+    RecoveryCodes:
+      type: object
+      required: [recovery_codes]
+      properties:
+        recovery_codes:
+          type: array
+          items: { type: string }
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [open_signup, require_two_factor]
+      properties:
+        open_signup: { type: boolean }
+        require_two_factor: { type: boolean }
     Workspace:
       type: object
       required: [id, name, slug, personal, role, created_at]
@@ -2252,9 +2573,12 @@ components:
       allOf:
         - $ref: "#/components/schemas/User"
         - type: object
-          required: [disabled_at]
+          required: [disabled_at, sign_in_methods]
           properties:
             disabled_at: { type: [string, "null"], format: date-time }
+            sign_in_methods:
+              type: array
+              items: { type: string, enum: [password, google, github, oidc] }
     NodeStatus:
       type: string
       enum: [joining, ready, suspect, dead, draining, removed]

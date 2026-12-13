@@ -12,6 +12,7 @@ import (
 	"github.com/the-asmit/nook/internal/appdb"
 	"github.com/the-asmit/nook/internal/apps"
 	"github.com/the-asmit/nook/internal/builds"
+	"github.com/the-asmit/nook/internal/mail"
 	"github.com/the-asmit/nook/internal/nodes"
 	"github.com/the-asmit/nook/internal/objstore"
 	"github.com/the-asmit/nook/internal/registry"
@@ -37,6 +38,7 @@ func (s *Server) startBuilds(ctx context.Context, st *store.Store, cfg *Config, 
 	if verifyErr := secrets.Verify(verifyCtx, st, keyring); verifyErr != nil {
 		return verifyErr
 	}
+	s.keyring = keyring
 	objects, err := objstore.New(&cfg.Storage, nil)
 	if err != nil {
 		return err
@@ -82,6 +84,18 @@ func (s *Server) startBuilds(ctx context.Context, st *store.Store, cfg *Config, 
 	// the failure detector's lock.
 	s.janitor = builds.NewJanitor(deps, queue, &cfg.Builds, func() bool { return s.elector != nil && s.elector.IsLeader() })
 	s.janitor.Also(s.visitors.Cleanup)
+	s.janitor.Also(func(ctx context.Context) error {
+		if _, delErr := st.DeleteExpiredEmailTokens(ctx); delErr != nil {
+			return fmt.Errorf("delete expired email links: %w", delErr)
+		}
+		return nil
+	})
+	if cfg.Mail.Configured() {
+		s.mail = mail.NewQueue(s.redis, keyring)
+		if s.mailWorker, err = mail.NewWorker(s.mail, mail.NewSender(&cfg.Mail), s.instance, s.logger, reg); err != nil {
+			return err
+		}
+	}
 	s.gcWindow = builds.NewGCWindow(st, s.redis)
 	return nil
 }

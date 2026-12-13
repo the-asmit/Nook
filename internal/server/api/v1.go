@@ -78,6 +78,13 @@ type V1Deps struct {
 	LastRequest func(ctx context.Context, app uuid.UUID) *time.Time
 	// Databases manages app databases.
 	Databases *appdb.Controller
+	// SignIn manages linked sign-in methods; Connectors are the enabled
+	// providers; Accounts are password accounts (nil: passwords off).
+	SignIn     *identity.Service
+	Connectors *identity.Connectors
+	Accounts   *identity.Accounts
+	// Flows keep provider flows started to link a method.
+	Flows *identity.Flows
 }
 
 // RouteBuildLog streams build logs; it is exempt from the request timeout.
@@ -95,8 +102,18 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 	v1.POST("/auth/device", h.deviceStart)
 	v1.POST("/auth/device/token", h.deviceToken)
 
-	authed := v1.Group("", h.Auth.RequireAPI(), h.limitWrites)
+	authed := v1.Group("", h.Auth.RequireAPI(), h.limitTwoFactorSetup, h.limitWrites)
 	authed.GET("/me", h.me)
+	authed.GET("/me/sign-in", h.signInInfo)
+	authed.POST("/me/sign-in/link/:method", h.startLink)
+	authed.DELETE("/me/sign-in/methods/:method_id", h.unlinkMethod)
+	authed.POST("/me/password", h.addPassword)
+	authed.PUT("/me/password", h.changePassword)
+	authed.DELETE("/me/password", h.removePassword)
+	authed.POST("/me/two-factor/setup", h.beginTwoFactor)
+	authed.POST("/me/two-factor/enable", h.enableTwoFactor)
+	authed.DELETE("/me/two-factor", h.disableTwoFactor)
+	authed.POST("/me/two-factor/recovery-codes", h.renewRecoveryCodes)
 	authed.GET("/server", h.server)
 	authed.POST("/auth/logout", h.logout)
 
@@ -162,6 +179,8 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 
 	admin := authed.Group("", h.requireInstanceAdmin)
 	admin.GET("/admin/users", h.listUsers)
+	admin.GET("/admin/settings", h.getSettings)
+	admin.PUT("/admin/settings", h.updateSettings)
 	admin.PATCH("/admin/users/:user_id", h.updateUser)
 
 	admin.GET("/nodes", h.listNodes)
@@ -250,11 +269,16 @@ type MeResponse struct {
 	// CSRFToken must be sent as X-CSRF-Token on state-changing requests
 	// made with the session cookie. Absent for token authentication.
 	CSRFToken string `json:"csrf_token,omitempty"`
+	// SignInMethod is how the session signed in ("" for an API token).
+	SignInMethod string `json:"sign_in_method"`
+	// TwoFactorSetupRequired means the session may only set up two-factor.
+	TwoFactorSetupRequired bool `json:"two_factor_setup_required"`
 }
 
 func (h *V1) me(c *gin.Context) {
 	p := principal(c)
-	c.JSON(http.StatusOK, MeResponse{User: userView(&p.User), AuthMethod: string(p.Method), CSRFToken: p.CSRFToken})
+	c.JSON(http.StatusOK, MeResponse{User: userView(&p.User), AuthMethod: string(p.Method), CSRFToken: p.CSRFToken,
+		SignInMethod: p.SignInMethod, TwoFactorSetupRequired: p.TwoFactorSetup})
 }
 
 // ServerInfo is what the dashboard shows about the installation.

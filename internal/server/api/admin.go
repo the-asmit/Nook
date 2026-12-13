@@ -25,10 +25,16 @@ func (h *V1) requireInstanceAdmin(c *gin.Context) {
 type AdminUserView struct {
 	UserView
 	DisabledAt *time.Time `json:"disabled_at"`
+	// SignInMethods are how the user can sign in (password, google,
+	// github, oidc).
+	SignInMethods []string `json:"sign_in_methods"`
 }
 
-func adminUserView(u *store.User) AdminUserView {
-	return AdminUserView{UserView: userView(u), DisabledAt: u.DisabledAt}
+func adminUserView(u *store.User, methods []string) AdminUserView {
+	if methods == nil {
+		methods = []string{}
+	}
+	return AdminUserView{UserView: userView(u), DisabledAt: u.DisabledAt, SignInMethods: methods}
 }
 
 type emailCursor struct {
@@ -52,7 +58,13 @@ func (h *V1) listUsers(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
-	c.JSON(http.StatusOK, page(users, limit, adminUserView, func(u *store.User) any { return emailCursor{Email: u.Email} }))
+	methods, err := h.Admin.SignInMethods(c.Request.Context(), users)
+	if err != nil {
+		writeError(c, h.Logger, err)
+		return
+	}
+	view := func(u *store.User) AdminUserView { return adminUserView(u, methods[u.ID]) }
+	c.JSON(http.StatusOK, page(users, limit, view, func(u *store.User) any { return emailCursor{Email: u.Email} }))
 }
 
 // UpdateUserRequest changes a user's account state.
@@ -81,7 +93,12 @@ func (h *V1) updateUser(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
-	c.JSON(http.StatusOK, adminUserView(&u))
+	methods, err := h.Admin.SignInMethods(c.Request.Context(), []store.User{u})
+	if err != nil {
+		writeError(c, h.Logger, err)
+		return
+	}
+	c.JSON(http.StatusOK, adminUserView(&u, methods[u.ID]))
 }
 
 // JoinTokenView is a join token's metadata (never the token itself).

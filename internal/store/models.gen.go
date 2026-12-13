@@ -994,6 +994,17 @@ type DeviceAuthorization struct {
 	ApiTokenID          *uuid.UUID
 }
 
+type EmailToken struct {
+	TokenHash []byte
+	Purpose   string
+	Email     string
+	UserID    *uuid.UUID
+	Name      string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+}
+
 type EnvSnapshot struct {
 	ID        uuid.UUID
 	AppID     uuid.UUID
@@ -1014,6 +1025,14 @@ type GatewayCertificate struct {
 	Data       []byte
 	KeyVersion int32
 	UpdatedAt  time.Time
+}
+
+type InstanceSetting struct {
+	ID               bool
+	OpenSignup       bool
+	RequireTwoFactor bool
+	UpdatedAt        time.Time
+	UpdatedBy        *uuid.UUID
 }
 
 type Invitation struct {
@@ -1115,6 +1134,8 @@ type Session struct {
 	UserAgent         string
 	Ip                *netip.Addr
 	RevokedAt         *time.Time
+	Method            string
+	TwoFactorSetup    bool
 }
 
 type User struct {
@@ -1122,12 +1143,45 @@ type User struct {
 	Email           string
 	Name            string
 	AvatarUrl       string
-	OidcIssuer      string
-	OidcSubject     string
 	IsInstanceAdmin bool
 	CreatedAt       time.Time
 	LastLoginAt     *time.Time
 	DisabledAt      *time.Time
+}
+
+type UserIdentity struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Method     string
+	Issuer     string
+	Subject    string
+	Email      string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+}
+
+type UserPassword struct {
+	UserID    uuid.UUID
+	Hash      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type UserRecoveryCode struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	CodeHash  []byte
+	CreatedAt time.Time
+	UsedAt    *time.Time
+}
+
+type UserTwoFactor struct {
+	UserID       uuid.UUID
+	Secret       []byte
+	KeyVersion   int32
+	CreatedAt    time.Time
+	EnabledAt    *time.Time
+	LastUsedStep int64
 }
 
 type VisitorCode struct {

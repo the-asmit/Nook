@@ -301,6 +301,10 @@ func TestVisitorsThroughTheGateway(t *testing.T) {
 		})
 	})
 
+	t.Run("a Nook password account signs in with two-factor", func(t *testing.T) {
+		testVisitorPassword(t, r, alice, tool)
+	})
+
 	t.Run("changes are audited", func(t *testing.T) {
 		actions := r.auditActions()
 		for _, want := range []string{"access.grant", "access.revoke", "access.set_mode", "visitor.sign_in"} {

@@ -62,7 +62,7 @@ func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) 
 }
 
 const getActiveAPIToken = `-- name: GetActiveAPIToken :one
-SELECT t.id, t.user_id, t.name, t.token_hash, t.prefix, t.created_at, t.last_used_at, t.expires_at, t.revoked_at, u.id, u.email, u.name, u.avatar_url, u.oidc_issuer, u.oidc_subject, u.is_instance_admin, u.created_at, u.last_login_at, u.disabled_at
+SELECT t.id, t.user_id, t.name, t.token_hash, t.prefix, t.created_at, t.last_used_at, t.expires_at, t.revoked_at, u.id, u.email, u.name, u.avatar_url, u.is_instance_admin, u.created_at, u.last_login_at, u.disabled_at
 FROM api_tokens t
 JOIN users u ON u.id = t.user_id
 WHERE t.token_hash = $1
@@ -93,8 +93,6 @@ func (q *Queries) GetActiveAPIToken(ctx context.Context, tokenHash []byte) (GetA
 		&i.User.Email,
 		&i.User.Name,
 		&i.User.AvatarUrl,
-		&i.User.OidcIssuer,
-		&i.User.OidcSubject,
 		&i.User.IsInstanceAdmin,
 		&i.User.CreatedAt,
 		&i.User.LastLoginAt,
