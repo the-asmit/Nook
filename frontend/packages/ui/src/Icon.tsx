@@ -29,6 +29,7 @@ export {
   Ellipsis,
   Gauge,
   HardDrive,
+  KeyRound,
   LayoutGrid,
   LogOut,
   Menu as MenuIcon,

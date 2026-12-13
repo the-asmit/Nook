@@ -103,3 +103,8 @@ export async function unwrap<T>(
   if (result.response.status === 401) signInAgain();
   throw apiError(result.response, result.error);
 }
+
+/** Whether error is the API's 404: the resource does not exist or the caller may not see it. */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}

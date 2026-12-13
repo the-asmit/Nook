@@ -311,6 +311,18 @@
   tr:hover > td:has(> [data-row-actions]) {
     background-color: var(--hover);
   }
+  /* A scroll area whose scrollbar stays out of the way: thin, in the
+     hairline color, shown while the pointer is over it, and always taking
+     its room so nothing shifts. */
+  .nook-scroll-quiet {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    scrollbar-gutter: stable;
+  }
+  .nook-scroll-quiet:hover,
+  .nook-scroll-quiet:focus-within {
+    scrollbar-color: var(--line-strong) transparent;
+  }
   .nook-layer {
     --from: scale(0.97);
     opacity: 0;

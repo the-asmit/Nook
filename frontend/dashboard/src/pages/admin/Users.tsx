@@ -99,7 +99,14 @@ export function Users() {
                     }
                   />
                 </Td>
-                <Td className="text-secondary">{methodList(u.sign_in_methods)}</Td>
+                <Td className="text-secondary">
+                  <div>{methodList(u.sign_in_methods)}</div>
+                  {u.sign_in_methods.includes("password") ? (
+                    <div className="mt-0.5 text-xs text-muted">
+                      {u.two_factor ? "Two-factor on" : "No two-factor"}
+                    </div>
+                  ) : null}
+                </Td>
                 <Td className="whitespace-nowrap text-secondary">
                   <RelativeTime at={u.last_login_at} />
                 </Td>

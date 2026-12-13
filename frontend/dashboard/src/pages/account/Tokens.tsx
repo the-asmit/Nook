@@ -2,7 +2,6 @@ import {
   Button,
   ConfirmDialog,
   Dialog,
-  EmptyState,
   ErrorState,
   Icon,
   InlineError,
@@ -168,12 +167,12 @@ export function Tokens() {
       ) : tokens.isError ? (
         <ErrorState error={tokens.error} onRetry={() => void tokens.refetch()} />
       ) : tokens.items.length === 0 ? (
-        <EmptyState title="No API tokens" action={create}>
-          <p>
-            Create one for scripts and CI, and send it as Authorization: Bearer. The nook CLI does not need
-            one: nook login signs it in.
+        <Panel title="API tokens" actions={create}>
+          <p className="text-base text-secondary">
+            None yet. Create one for scripts and CI, and send it as Authorization: Bearer. The nook CLI does
+            not need one: nook login signs it in.
           </p>
-        </EmptyState>
+        </Panel>
       ) : (
         <Panel
           title="API tokens"

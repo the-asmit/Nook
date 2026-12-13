@@ -1,25 +1,20 @@
 import {
-  Activity,
   AppWindow,
   ChevronsUpDown,
   Database,
-  Gauge,
-  HardDrive,
   Icon,
   type LucideIcon,
   Menu,
   type MenuItem,
   PanelLeftClose,
   PanelLeftOpen,
-  Server,
   Settings,
-  Ticket,
-  UserCog,
   Users,
 } from "@nook/ui";
 import type { ReactNode } from "react";
 import { NavLink, useParams } from "react-router";
 
+import { adminPages } from "../../lib/adminPages";
 import { loadAdminPages } from "../../lib/lazyPages";
 import { useWorkspaces } from "../../lib/queries";
 import { useSession } from "../../lib/session";
@@ -125,7 +120,7 @@ function NavItem({
         onPointerEnter={preload}
         onFocus={preload}
         className={({ isActive }) =>
-          `flex h-8 items-center gap-2.5 rounded-md text-sm transition-colors duration-150 ${
+          `flex h-8 items-center gap-2.5 rounded-md text-sm [@media(max-height:720px)]:h-7 transition-colors duration-150 ${
             collapsed ? "w-9 justify-center" : "px-2"
           } ${
             isActive
@@ -155,7 +150,7 @@ function NavSection({
   children: ReactNode;
 }) {
   return (
-    <div className="mt-6 first:mt-0">
+    <div className="mt-6 first:mt-0 [@media(max-height:720px)]:mt-3">
       <h2 className={collapsed ? "sr-only" : "mb-2 px-2 text-xs text-muted"}>{label}</h2>
       <ul className="space-y-0.5">{children}</ul>
     </div>
@@ -176,15 +171,12 @@ const workspaceNav = (slug: string): NavEntry[] => [
   { to: `/w/${slug}/settings`, label: "Settings", icon: Settings, end: true },
 ];
 
-const adminNav: NavEntry[] = [
-  { to: "/admin", label: "Overview", icon: Activity, end: true },
-  { to: "/admin/nodes", label: "Nodes", icon: Server },
-  { to: "/admin/join-tokens", label: "Join tokens", icon: Ticket },
-  { to: "/admin/users", label: "Users", icon: UserCog },
-  { to: "/admin/quotas", label: "Quotas", icon: Gauge },
-  { to: "/admin/database", label: "App database server", icon: HardDrive },
-  { to: "/admin/settings", label: "Settings", icon: Settings },
-];
+const adminNav: NavEntry[] = adminPages.map((p) => ({
+  to: p.path,
+  label: p.label,
+  icon: p.icon,
+  end: p.path === "/admin",
+}));
 
 /**
  * The navigation: workspace switcher, the workspace's pages, the instance
@@ -232,7 +224,12 @@ export function Sidebar({
       <div className={collapsed ? "px-2.5" : "px-3"}>
         <WorkspaceSwitcher collapsed={collapsed} onCreate={onCreateWorkspace} />
       </div>
-      <nav aria-label="Main" className={`mt-6 flex-1 overflow-y-auto ${collapsed ? "px-2.5" : "px-3"}`}>
+      {/* Only the navigation scrolls, and only when the window is too short
+          for it: the header, switcher and account menu stay in place. */}
+      <nav
+        aria-label="Main"
+        className={`nook-scroll-quiet mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 [@media(max-height:720px)]:mt-3 ${collapsed ? "px-2.5" : "px-3"}`}
+      >
         {slug ? (
           <NavSection label="Workspace" collapsed={collapsed}>
             {workspaceNav(slug).map((n) => (
