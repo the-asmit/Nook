@@ -4,22 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="same-origin">
+<meta name="color-scheme" content="light dark">
 <title>{{.Title}} · Nook</title>
-<link rel="stylesheet" href="/assets/nook.css">
+{{with stylesheet}}<link rel="stylesheet" href="{{.}}">{{end}}
 </head>
-<body>
-<header class="bar">
-  <a class="brand" href="/">Nook</a>
+<body class="nook-page">
+<header class="page-bar">
+  <a class="brand" href="/"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><rect width="20" height="20" rx="5"/><path d="M6.5 16V9.75a3.5 3.5 0 0 1 7 0V16z"/></svg>Nook</a>
   {{with .User}}
-  <form method="post" action="/auth/logout" class="inline">
+  <form method="post" action="/auth/logout" class="who">
     <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-    <span class="who">{{.Email}}</span>
+    <span>{{.Email}}</span>
     <button type="submit" class="link">Sign out</button>
   </form>
   {{end}}
 </header>
-<main class="card">
+<main class="page-main{{block "width" .}}{{end}}">
+<div class="card">
 {{template "content" .}}
+</div>
 </main>
 </body>
 </html>{{end}}

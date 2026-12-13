@@ -1,5 +1,7 @@
-// Package web serves Nook's few server-rendered HTML pages: sign-in,
-// sign-out, "not invited" and device approval. They use html/template,
+// Package web serves Nook's server-rendered HTML pages: signing in with
+// every enabled method (providers, email and password, the second factor),
+// signing up, verifying an address, resetting a password, signing out,
+// device approval and the auth host. They use html/template,
 // whose contextual auto-escaping prevents injection, under a strict
 // Content-Security-Policy that allows no scripts at all. Everything else a
 // signed-in browser sees is the dashboard (package ui), which talks to the
@@ -28,25 +30,31 @@ import (
 //go:embed templates/*.html
 var templateFS embed.FS
 
-//go:embed assets/nook.css
-var stylesheet []byte
-
-// pageCSP allows only our own stylesheet, HTTPS avatar images and forms
-// posting back to us; no scripts, frames, plugins or base-URI tricks.
-const pageCSP = "default-src 'none'; style-src 'self'; img-src 'self' https:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+// pageCSP allows only our own stylesheet and fonts, HTTPS avatar images
+// and forms posting back to us; no scripts, frames, plugins or base-URI
+// tricks.
+const pageCSP = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' https:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 // Deps are the collaborators of the web handlers.
 type Deps struct {
-	Logger   *slog.Logger
-	Store    *store.Store
-	Auth     *auth.Authenticator
-	Flows    *identity.Flows
-	Provider *identity.Provider
-	SignIn   *identity.Service
+	Logger *slog.Logger
+	Store  *store.Store
+	Auth   *auth.Authenticator
+	Flows  *identity.Flows
+	// Connectors are the enabled providers, with the control plane's
+	// callbacks.
+	Connectors *identity.Connectors
+	SignIn     *identity.Service
+	// Accounts are email and password accounts; nil when the password
+	// method is off.
+	Accounts *identity.Accounts
 	Devices  *device.Service
 	Limiter  *ratelimit.Limiter
-	// ProviderName labels the sign-in button.
-	ProviderName string
+	// PasswordEnabled shows the email and password forms.
+	PasswordEnabled bool
+	// Stylesheet is the dashboard bundle's stylesheet ("": built without
+	// the dashboard, the pages are unstyled but work).
+	Stylesheet string
 }
 
 // Handlers serves the HTML pages.
@@ -67,7 +75,8 @@ func New(d *Deps) (*Handlers, error) {
 		if name == "templates/layout.html" {
 			continue
 		}
-		t, err := template.ParseFS(templateFS, "templates/layout.html", name)
+		t, err := template.New("layout").Funcs(template.FuncMap{"stylesheet": func() string { return d.Stylesheet }}).
+			ParseFS(templateFS, "templates/layout.html", name)
 		if err != nil {
 			return nil, fmt.Errorf("parse template %s: %w", name, err)
 		}
@@ -80,13 +89,17 @@ func New(d *Deps) (*Handlers, error) {
 func (h *Handlers) Register(r gin.IRouter) {
 	r.GET("/signin", h.signinPage)
 	r.GET("/auth/login", h.login)
+	r.GET("/auth/login/:method", h.login)
 	r.GET(identity.CallbackPath, h.callback)
+	r.GET(identity.CallbackPath+"/:method", h.callback)
+	if h.PasswordEnabled {
+		h.registerPassword(r)
+	}
 	r.POST("/auth/logout", h.logout)
 	r.GET("/signed-out", h.signedOut)
 	r.GET("/device", h.devicePage)
 	r.POST("/device", h.deviceLookup)
 	r.POST("/device/decision", h.deviceDecision)
-	r.GET("/assets/nook.css", h.css)
 }
 
 // pageData is common to every page.
@@ -130,11 +143,6 @@ func (h *Handlers) message(c *gin.Context, status int, heading, msg string, show
 	})
 }
 
-func (h *Handlers) css(c *gin.Context) {
-	c.Header("Cache-Control", "public, max-age=3600")
-	c.Data(http.StatusOK, "text/css; charset=utf-8", stylesheet)
-}
-
 // currentUser authenticates the browser by session cookie only; API
 // tokens are not accepted on HTML pages.
 func (h *Handlers) currentUser(c *gin.Context) (*auth.Principal, error) {
@@ -165,14 +173,26 @@ func withoutAuthorization(r *http.Request) *http.Request {
 
 // SignedIn reports whether the browser has a session; if not, it has
 // already answered with a redirect to sign-in (or an error page). It
-// guards the dashboard's routes.
+// guards the dashboard's routes, which also serve a session limited to
+// setting up two-factor (the dashboard shows only that).
 func (h *Handlers) SignedIn(c *gin.Context) bool {
-	return h.requireUser(c) != nil
+	return h.anyUser(c) != nil
 }
 
 // requireUser returns the signed-in user, or redirects to the sign-in page
-// (coming back to the current URL afterwards) and returns nil.
+// (coming back to the current URL afterwards) and returns nil. A session
+// limited to setting up two-factor is sent to do that first.
 func (h *Handlers) requireUser(c *gin.Context) *auth.Principal {
+	p := h.anyUser(c)
+	if p != nil && p.TwoFactorSetup {
+		c.Redirect(http.StatusSeeOther, "/account/two-factor")
+		return nil
+	}
+	return p
+}
+
+// anyUser is requireUser without the two-factor setup check.
+func (h *Handlers) anyUser(c *gin.Context) *auth.Principal {
 	p, err := h.currentUser(c)
 	if err != nil {
 		h.Logger.ErrorContext(c.Request.Context(), "authenticate browser", "error", err.Error())

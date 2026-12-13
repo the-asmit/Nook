@@ -17,6 +17,7 @@ import (
 	"github.com/the-asmit/nook/internal/builds"
 	"github.com/the-asmit/nook/internal/device"
 	"github.com/the-asmit/nook/internal/identity"
+	"github.com/the-asmit/nook/internal/mail"
 	"github.com/the-asmit/nook/internal/nodes"
 	"github.com/the-asmit/nook/internal/objstore"
 	"github.com/the-asmit/nook/internal/platform/config"
@@ -46,7 +47,9 @@ type Config struct {
 	Redis     redis.Config
 	Auth      auth.Config
 	Identity  identity.Config
-	Device    device.Config
+	// Mail is the SMTP server for verification and reset emails.
+	Mail   mail.Config
+	Device device.Config
 	// GRPC is the agent-facing gRPC endpoint and its CA.
 	GRPC  agentlink.Config
 	Nodes nodes.Config
@@ -109,6 +112,8 @@ func (c *Config) Validate() error {
 		c.Redis.Validate(),
 		c.Auth.Validate(),
 		c.Identity.Validate(),
+		c.Mail.Validate(),
+		c.validateMail(),
 		c.Device.Validate(),
 		c.GRPC.Validate(),
 		c.Nodes.Validate(),
@@ -164,8 +169,8 @@ func (c *Config) validatePublicURL() error {
 	if u.Scheme == "http" && (!c.Environment.IsDevelopment() || !config.IsLoopbackHost(u.Hostname())) {
 		return errors.New("NOOK_PUBLIC_URL: http:// is only allowed for localhost in development; use https://")
 	}
-	if c.Identity.RedirectURL != "" {
-		r, err := url.Parse(c.Identity.RedirectURL)
+	if c.Identity.OIDC.RedirectURL != "" {
+		r, err := url.Parse(c.Identity.OIDC.RedirectURL)
 		if err == nil && (r.Scheme != u.Scheme || r.Host != u.Host) {
 			return errors.New("NOOK_OIDC_REDIRECT_URL: must be on the same origin as NOOK_PUBLIC_URL")
 		}
@@ -196,4 +201,13 @@ func (c *Config) validateApps() error {
 		errs = append(errs, errors.New("NOOK_GATEWAY_SECRET: at least 32 characters required"))
 	}
 	return errors.Join(errs...)
+}
+
+// validateMail requires an SMTP server when people sign up with a
+// password: verification and reset links travel by email.
+func (c *Config) validateMail() error {
+	if c.Identity.Enabled(identity.MethodPassword) && !c.Mail.Configured() {
+		return errors.New("NOOK_AUTH_METHODS includes password, which needs NOOK_SMTP_HOST (verification and reset emails)")
+	}
+	return nil
 }

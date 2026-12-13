@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"net/url"
 	"time"
+	"uuid"
 
 	"github.com/gin-gonic/gin"
 
@@ -27,86 +28,103 @@ func clientIP(c *gin.Context) *netip.Addr {
 	return &addr
 }
 
+// providerButton is a "Continue with ..." button on a sign-in page.
+type providerButton struct {
+	Method, Label, URL string
+}
+
 type signinPage struct {
 	pageData
-	ProviderName string
-	ReturnTo     string
+	ReturnTo  string
+	Providers []providerButton
+	// Password shows the email and password form (and the sign-up and
+	// reset links).
+	Password bool
+	Email    string
+	// Notice explains why the page is shown (sign in again, verified).
+	Notice string
+	// Error is a failed password sign-in's message.
+	Error string
+}
+
+// providers lists the enabled providers' buttons, coming back to returnTo.
+func (h *Handlers) providers(returnTo string) []providerButton {
+	var out []providerButton
+	for _, c := range h.Connectors.All() {
+		out = append(out, providerButton{Method: c.Method(), Label: c.Label(),
+			URL: "/auth/login/" + c.Method() + "?" + url.Values{"return_to": {returnTo}}.Encode()})
+	}
+	return out
+}
+
+// signinNotices are the messages a link to /signin can ask for.
+var signinNotices = map[string]string{
+	"reauth":   "Sign in again to confirm it is you. Some account changes need a sign-in from the last 10 minutes.",
+	"verified": "Your email address is verified. Sign in to continue.",
+	"reset":    "Your password was changed and you were signed out everywhere. Sign in with the new password.",
 }
 
 func (h *Handlers) signinPage(c *gin.Context) {
+	ret := auth.SafeReturnPath(c.Query("return_to"))
 	h.render(c, http.StatusOK, "signin", signinPage{
-		pageData:     pageData{Title: "Sign in"},
-		ProviderName: h.ProviderName,
-		ReturnTo:     auth.SafeReturnPath(c.Query("return_to")),
+		pageData: pageData{Title: "Sign in"}, ReturnTo: ret, Providers: h.providers(ret),
+		Password: h.PasswordEnabled, Notice: signinNotices[c.Query("notice")],
 	})
 }
 
-// login starts the authorization-code flow: it stores a new flow (state,
-// nonce, PKCE verifier) server-side, binds it to this browser with a
-// short-lived cookie and redirects to the identity provider.
+// login starts a provider's authorization-code flow for signing in. The
+// method-less path is the original OIDC one, kept for existing links.
 func (h *Handlers) login(c *gin.Context) {
-	id, flow, err := h.Flows.Begin(c.Request.Context(), c.Query("return_to"))
+	method := c.Param("method")
+	if method == "" {
+		method = identity.MethodOIDC
+	}
+	h.startFlow(c, method, identity.FlowStart{Method: method, Mode: identity.FlowSignIn, ReturnTo: c.Query("return_to")})
+}
+
+// startFlow stores a new flow (state, nonce, PKCE verifier) server-side,
+// binds it to this browser with a short-lived cookie and redirects to the
+// provider.
+func (h *Handlers) startFlow(c *gin.Context, method string, start identity.FlowStart) {
+	ctx := c.Request.Context()
+	conn, ok := h.Connectors.Get(method)
+	if !ok {
+		h.message(c, http.StatusNotFound, "Sign-in method not available", "This installation does not offer that way to sign in.", true)
+		return
+	}
+	id, flow, err := h.Flows.Begin(ctx, start)
 	if err != nil {
-		h.Logger.ErrorContext(c.Request.Context(), "begin sign-in", "error", err.Error())
+		h.Logger.ErrorContext(ctx, "begin sign-in", "error", err.Error())
 		h.message(c, http.StatusInternalServerError, "Sign-in is unavailable", "Please try again in a moment.", false)
 		return
 	}
-	target, err := h.Provider.AuthCodeURL(c.Request.Context(), flow.State, flow.Nonce, flow.Verifier)
+	target, err := conn.AuthCodeURL(ctx, flow.State, flow.Nonce, flow.Verifier)
 	if err != nil {
-		h.Logger.WarnContext(c.Request.Context(), "identity provider unavailable", "error", err.Error())
+		h.Logger.WarnContext(ctx, "identity provider unavailable", "method", method, "error", err.Error())
 		h.message(c, http.StatusServiceUnavailable, "Sign-in is unavailable",
-			"Nook cannot reach its identity provider right now. Please try again in a moment.", false)
+			conn.Label()+" cannot be reached right now. Please try again in a moment.", false)
 		return
 	}
 	h.Auth.Site().SetCookie(c.Writer, identity.FlowCookie, id, time.Now().Add(identity.FlowTTL))
 	c.Redirect(http.StatusFound, target)
 }
 
-// callback completes the flow when the provider redirects back.
+// callback completes a provider flow when the provider redirects back.
 func (h *Handlers) callback(c *gin.Context) {
 	ctx := c.Request.Context()
+	method := c.Param("method")
+	if method == "" {
+		method = identity.MethodOIDC
+	}
+	flow, ident, ok := h.finishFlow(c, method)
+	if !ok {
+		return
+	}
+	if flow.Mode == identity.FlowLink {
+		h.finishLink(c, &flow, &ident)
+		return
+	}
 	site := h.Auth.Site()
-	flowID, _ := site.Cookie(c.Request, identity.FlowCookie)
-	site.ClearCookie(c.Writer, identity.FlowCookie)
-
-	if errCode := c.Query("error"); errCode != "" {
-		h.Logger.InfoContext(ctx, "identity provider returned an error", "oidc_error", truncate(errCode, 64))
-		h.message(c, http.StatusBadRequest, "Sign-in was canceled",
-			"The identity provider did not complete the sign-in. You can try again.", true)
-		return
-	}
-	// Take consumes the flow, so a callback URL can be used at most once.
-	flow, err := h.Flows.Take(ctx, flowID)
-	if err != nil {
-		if !errors.Is(err, identity.ErrFlowNotFound) {
-			h.Logger.ErrorContext(ctx, "load sign-in flow", "error", err.Error())
-		}
-		h.message(c, http.StatusBadRequest, "Sign-in expired",
-			"This sign-in attempt has expired or was started in another browser. Please start again.", true)
-		return
-	}
-	// The state parameter must match the value we generated for *this*
-	// browser's flow; otherwise someone is trying to inject their own
-	// authorization code (login CSRF).
-	if subtle.ConstantTimeCompare([]byte(c.Query("state")), []byte(flow.State)) != 1 {
-		h.Logger.WarnContext(ctx, "sign-in rejected: state mismatch")
-		h.message(c, http.StatusBadRequest, "Sign-in failed",
-			"The sign-in response did not match the request. Please start again.", true)
-		return
-	}
-	code := c.Query("code")
-	if code == "" || len(code) > 2048 {
-		h.message(c, http.StatusBadRequest, "Sign-in failed", "The sign-in response was incomplete. Please start again.", true)
-		return
-	}
-	ident, err := h.Provider.Exchange(ctx, code, flow.Verifier, flow.Nonce)
-	if err != nil {
-		h.Logger.WarnContext(ctx, "sign-in rejected: token exchange or verification failed", "error", err.Error())
-		h.message(c, http.StatusBadRequest, "Sign-in failed",
-			"Nook could not verify the identity provider's response. Please start again.", true)
-		return
-	}
-
 	previous, _ := site.Cookie(c.Request, auth.SessionCookie)
 	res, err := h.SignIn.SignIn(ctx, &ident, identity.RequestMeta{
 		UserAgent: c.Request.UserAgent(), IP: clientIP(c), PreviousSession: previous,
@@ -119,6 +137,99 @@ func (h *Handlers) callback(c *gin.Context) {
 	c.Redirect(http.StatusSeeOther, flow.ReturnTo)
 }
 
+// finishFlow checks the callback against the stored flow and redeems the
+// code; on failure it has rendered the page and reports false.
+func (h *Handlers) finishFlow(c *gin.Context, method string) (identity.Flow, identity.Identity, bool) {
+	ctx := c.Request.Context()
+	site := h.Auth.Site()
+	flowID, _ := site.Cookie(c.Request, identity.FlowCookie)
+	site.ClearCookie(c.Writer, identity.FlowCookie)
+	conn, known := h.Connectors.Get(method)
+	if errCode := c.Query("error"); errCode != "" {
+		h.Logger.InfoContext(ctx, "identity provider returned an error", "method", method, "oidc_error", truncate(errCode, 64))
+		h.message(c, http.StatusBadRequest, "Sign-in was canceled", "The provider did not complete the sign-in. You can try again.", true)
+		return identity.Flow{}, identity.Identity{}, false
+	}
+	// Take consumes the flow, so a callback URL can be used at most once.
+	flow, err := h.Flows.Take(ctx, flowID)
+	if err != nil || !known || flow.Method != method {
+		if err != nil && !errors.Is(err, identity.ErrFlowNotFound) {
+			h.Logger.ErrorContext(ctx, "load sign-in flow", "error", err.Error())
+		}
+		h.message(c, http.StatusBadRequest, "Sign-in expired",
+			"This sign-in attempt has expired or was started in another browser. Please start again.", true)
+		return identity.Flow{}, identity.Identity{}, false
+	}
+	// The state must match the value generated for *this* browser's flow;
+	// otherwise someone is injecting their own authorization code (login
+	// CSRF).
+	if subtle.ConstantTimeCompare([]byte(c.Query("state")), []byte(flow.State)) != 1 {
+		h.Logger.WarnContext(ctx, "sign-in rejected: state mismatch", "method", method)
+		h.message(c, http.StatusBadRequest, "Sign-in failed", "The sign-in response did not match the request. Please start again.", true)
+		return identity.Flow{}, identity.Identity{}, false
+	}
+	code := c.Query("code")
+	if code == "" || len(code) > 2048 {
+		h.message(c, http.StatusBadRequest, "Sign-in failed", "The sign-in response was incomplete. Please start again.", true)
+		return identity.Flow{}, identity.Identity{}, false
+	}
+	ident, err := conn.Exchange(ctx, code, flow.Verifier, flow.Nonce)
+	if err != nil && identity.Unreachable(err) {
+		h.Logger.WarnContext(ctx, "identity provider unavailable", "method", method, "error", err.Error())
+		h.message(c, http.StatusServiceUnavailable, "Sign-in is unavailable",
+			conn.Label()+" cannot be reached right now. Please try again in a moment.", true)
+		return identity.Flow{}, identity.Identity{}, false
+	}
+	if err != nil {
+		h.Logger.WarnContext(ctx, "sign-in rejected: code exchange or verification failed", "method", method, "error", err.Error())
+		h.message(c, http.StatusBadRequest, "Sign-in failed", "Nook could not verify the provider's response. Please start again.", true)
+		return identity.Flow{}, identity.Identity{}, false
+	}
+	return flow, ident, true
+}
+
+// finishLink adds the identity to the account the flow was started for,
+// which must still be the browser's signed-in account.
+func (h *Handlers) finishLink(c *gin.Context, flow *identity.Flow, ident *identity.Identity) {
+	p := h.requireUser(c)
+	if p == nil {
+		return
+	}
+	if p.User.ID.String() != flow.UserID {
+		h.message(c, http.StatusBadRequest, "Linking failed", "You signed in as someone else in the meantime. Start again from your account page.", false)
+		return
+	}
+	userID, err := uuid.Parse(flow.UserID)
+	if err == nil {
+		err = h.SignIn.Link(c.Request.Context(), userID, ident, clientIP(c))
+	}
+	switch {
+	case err == nil:
+		c.Redirect(http.StatusSeeOther, flow.ReturnTo+"?linked="+url.QueryEscape(ident.Method))
+	case errors.Is(err, identity.ErrIdentityInUse):
+		h.message(c, http.StatusConflict, "Already used by another account",
+			"That "+methodLabel(ident.Method)+" account already signs in to a different Nook account, so it cannot be added to yours.", false)
+	case errors.Is(err, identity.ErrEmailNotVerified):
+		h.message(c, http.StatusForbidden, "Email address not verified",
+			methodLabel(ident.Method)+" has not verified the email address of that account. Verify it there, then try again.", false)
+	default:
+		h.Logger.ErrorContext(c.Request.Context(), "link sign-in method", "error", err.Error())
+		h.message(c, http.StatusInternalServerError, "Linking failed", "Something went wrong. Please try again in a moment.", false)
+	}
+}
+
+// methodLabel names a provider method in messages.
+func methodLabel(method string) string {
+	switch method {
+	case identity.MethodGoogle:
+		return "Google"
+	case identity.MethodGitHub:
+		return "GitHub"
+	default:
+		return "single sign-on"
+	}
+}
+
 func (h *Handlers) signInRefused(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, identity.ErrNotInvited):
@@ -126,12 +237,12 @@ func (h *Handlers) signInRefused(c *gin.Context, err error) {
 			"Your account is not allowed to use this Nook installation. Ask a workspace administrator to invite your email address, then sign in again.", false)
 	case errors.Is(err, identity.ErrEmailNotVerified):
 		h.message(c, http.StatusForbidden, "Email address not verified",
-			"Your identity provider has not verified your email address. Verify it there, then sign in again.", false)
+			"Your provider has not verified your email address. Verify it there, then sign in again.", false)
 	case errors.Is(err, identity.ErrUserDisabled):
 		h.message(c, http.StatusForbidden, "Account disabled", "Your Nook account has been disabled. Contact an administrator.", false)
 	case errors.Is(err, identity.ErrEmailInUse):
 		h.message(c, http.StatusConflict, "Account conflict",
-			"Another Nook account already uses this email address. Contact an administrator.", false)
+			"Another Nook account already uses this email address. Sign in to it with its usual method, then add this one on your account page.", false)
 	default:
 		h.Logger.ErrorContext(c.Request.Context(), "sign-in failed", "error", err.Error())
 		h.message(c, http.StatusInternalServerError, "Sign-in failed", "Something went wrong. Please try again in a moment.", false)

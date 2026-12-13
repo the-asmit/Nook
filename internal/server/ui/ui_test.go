@@ -181,3 +181,22 @@ func r2(t *testing.T) *Handler {
 	}
 	return h
 }
+
+func TestStylesheetIsFoundInTheIndex(t *testing.T) {
+	built := fstest.MapFS{"index.html": {Data: []byte(`<head><link rel="stylesheet" crossorigin href="/static/index-c3d4.css"></head>`)}}
+	if got := Stylesheet(built); got != "/static/index-c3d4.css" {
+		t.Fatalf("Stylesheet = %q", got)
+	}
+	for name, fsys := range map[string]fstest.MapFS{
+		"no link":      files(),
+		"foreign link": {"index.html": {Data: []byte(`<link rel="stylesheet" href="https://cdn.example/x.css">`)}},
+		"no index":     {},
+	} {
+		if got := Stylesheet(fsys); got != "" {
+			t.Errorf("%s: Stylesheet = %q", name, got)
+		}
+	}
+	if Stylesheet(nil) != "" {
+		t.Error("a stylesheet without the dashboard")
+	}
+}

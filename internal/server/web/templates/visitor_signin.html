@@ -1,0 +1,26 @@
+{{define "content"}}
+<h1>Sign in to open the app</h1>
+<p>The app is private. Sign in so its owners can check that you may open it.</p>
+{{if .Password}}
+<form method="post" action="/signin" class="form" novalidate>
+  <input type="hidden" name="next" value="{{.Next}}">
+  {{with .Error}}<p class="error" role="alert" id="signin-error">{{.}}</p>{{end}}
+  <div class="field">
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" value="{{.Email}}"{{if .Error}} aria-describedby="signin-error" aria-invalid="true"{{end}}>
+  </div>
+  <div class="field">
+    <label for="password">Password of your Nook account</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128"{{if .Error}} aria-describedby="signin-error" aria-invalid="true"{{end}}>
+  </div>
+  <button type="submit" class="button primary">Sign in</button>
+</form>
+{{end}}
+{{if .Providers}}
+{{if .Password}}<p class="divider"><span>or</span></p>{{end}}
+<div class="providers">
+{{range .Providers}}<a class="button provider" href="{{.URL}}">Continue with {{.Label}}</a>
+{{end}}
+</div>
+{{end}}
+{{end}}

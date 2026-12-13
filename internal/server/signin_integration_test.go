@@ -57,7 +57,7 @@ func TestBrowserSignInProvisionsAccount(t *testing.T) {
 		t.Fatalf("personal workspaces = %d, want 1", n)
 	}
 	// The issuer+subject pair is the identity, not the email.
-	if n := e.count("SELECT count(*) FROM users WHERE oidc_issuer = $1 AND oidc_subject <> ''", shared.dex.IssuerURL); n != 1 {
+	if n := e.count("SELECT count(*) FROM user_identities WHERE method = 'oidc' AND issuer = $1 AND subject <> ''", shared.dex.IssuerURL); n != 1 {
 		t.Fatal("user not linked to the issuer")
 	}
 	if n := e.count("SELECT count(*) FROM sessions WHERE octet_length(token_hash) = 32 AND revoked_at IS NULL"); n != 1 {
@@ -323,7 +323,7 @@ func TestUnverifiedEmailIsRejected(t *testing.T) {
 	svc := identity.NewService(st, auth.NewSessions(st, auth.Config{SessionIdleTimeout: time.Hour, SessionAbsoluteTimeout: 2 * time.Hour}),
 		identity.NewPolicy(&identity.Config{AllowedEmailDomains: []string{"nook.test"}}), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	_, err := svc.SignIn(context.Background(), &identity.Identity{
-		Issuer: shared.dex.IssuerURL, Subject: "unverified", Email: "carol@nook.test", EmailVerified: false,
+		Method: identity.MethodOIDC, Issuer: shared.dex.IssuerURL, Subject: "unverified", Email: "carol@nook.test", EmailVerified: false,
 	}, identity.RequestMeta{})
 	if !errors.Is(err, identity.ErrEmailNotVerified) {
 		t.Fatalf("err = %v, want ErrEmailNotVerified", err)

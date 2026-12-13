@@ -33,22 +33,36 @@ func NewSessions(s *store.Store, cfg Config) *Sessions {
 	return &Sessions{store: s, cfg: cfg}
 }
 
-// Create starts a session for userID using q (normally the sign-in
-// transaction) and returns the raw token for the cookie. A brand-new token
-// is always generated: Nook never adopts a session ID offered by the
-// client, which is what defeats session fixation.
-func (s *Sessions) Create(ctx context.Context, q *store.Queries, userID uuid.UUID, userAgent string, ip *netip.Addr) (string, store.Session, error) {
+// NewSession describes a sign-in to start a session for.
+type NewSession struct {
+	UserID    uuid.UUID
+	UserAgent string
+	IP        *netip.Addr
+	// Method is how the sign-in happened.
+	Method string
+	// TwoFactorSetup limits the session to setting up two-factor.
+	TwoFactorSetup bool
+}
+
+// Create starts a session using q (normally the sign-in transaction) and
+// returns the raw token for the cookie. A brand-new token is always
+// generated: Nook never adopts a session ID offered by the client, which is
+// what defeats session fixation.
+func (s *Sessions) Create(ctx context.Context, q *store.Queries, n *NewSession) (string, store.Session, error) {
+	userAgent := n.UserAgent
 	raw := NewSecret()
 	if len(userAgent) > maxUserAgentLength {
 		userAgent = userAgent[:maxUserAgentLength]
 	}
 	sess, err := q.CreateSession(ctx, store.CreateSessionParams{
-		UserID:          userID,
+		UserID:          n.UserID,
 		TokenHash:       Hash(raw),
 		IdleSeconds:     s.cfg.SessionIdleTimeout.Seconds(),
 		AbsoluteSeconds: s.cfg.SessionAbsoluteTimeout.Seconds(),
 		UserAgent:       userAgent,
-		Ip:              ip,
+		Ip:              n.IP,
+		Method:          n.Method,
+		TwoFactorSetup:  n.TwoFactorSetup,
 	})
 	if err != nil {
 		return "", store.Session{}, fmt.Errorf("create session: %w", err)
@@ -83,6 +97,7 @@ func (s *Sessions) Authenticate(ctx context.Context, raw string) (*Principal, er
 		Method:       MethodSession,
 		CredentialID: row.Session.ID,
 		CSRFToken:    CSRFToken(raw),
+		SignedInAt:   row.Session.CreatedAt, SignInMethod: row.Session.Method, TwoFactorSetup: row.Session.TwoFactorSetup,
 	}, nil
 }
 

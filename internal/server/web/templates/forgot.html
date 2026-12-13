@@ -1,0 +1,13 @@
+{{define "content"}}
+<h1>Reset your password</h1>
+<p>Enter the email address you sign in with. If it has an account with a password, we send a link to choose a new one.</p>
+<form method="post" action="/forgot" class="form" novalidate>
+  {{with .Message}}<p class="error" role="alert" id="forgot-error">{{.}}</p>{{end}}
+  <div class="field">
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" value="{{.Email}}"{{if .Message}} aria-describedby="forgot-error" aria-invalid="true"{{end}}>
+  </div>
+  <button type="submit" class="button primary">Send reset link</button>
+</form>
+<p class="aside"><a href="/signin">Back to sign-in</a></p>
+{{end}}

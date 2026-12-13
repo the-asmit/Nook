@@ -1,0 +1,7 @@
+Reset your password
+
+Someone, hopefully you, asked to reset the password of your Nook account at {{.Site}}. Open this link within {{.Expires}} to choose a new one:
+
+{{.Link}}
+
+Resetting signs you out everywhere. If you did not ask for this, ignore this email; your password stays as it is.

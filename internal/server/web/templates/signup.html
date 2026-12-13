@@ -1,0 +1,17 @@
+{{define "content"}}
+<h1>Create an account</h1>
+<p>Use the email address you were invited with, or one of your organization's. We send a link to it; you choose your password there.</p>
+<form method="post" action="/signup" class="form" novalidate>
+  {{with .Error}}<p class="error" role="alert" id="signup-error">{{.}}</p>{{end}}
+  <div class="field">
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" value="{{.Email}}"{{if .Error}} aria-describedby="signup-error" aria-invalid="true"{{end}}>
+  </div>
+  <div class="field">
+    <label for="name">Name <span class="optional">optional</span></label>
+    <input id="name" name="name" type="text" autocomplete="name" maxlength="200" value="{{.Name}}">
+  </div>
+  <button type="submit" class="button primary">Send the link</button>
+</form>
+<p class="aside">Already have an account? <a href="/signin">Sign in</a></p>
+{{end}}
