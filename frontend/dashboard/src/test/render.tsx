@@ -19,6 +19,8 @@ export const alice: Schemas["Me"] = {
   },
   auth_method: "session",
   csrf_token: "csrf-token",
+  sign_in_method: "oidc",
+  two_factor_setup_required: false,
 };
 
 /**

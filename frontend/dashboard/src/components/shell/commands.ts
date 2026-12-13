@@ -162,6 +162,7 @@ export function useCommands(
         page("/admin/users", "Users", UserCog, "admin"),
         page("/admin/quotas", "Quotas", Gauge, "admin limits"),
         page("/admin/database", "App database server", HardDrive, "admin postgres backups"),
+        page("/admin/settings", "Instance settings", Settings, "admin sign-up two-factor"),
       );
     }
     for (const w of workspaces.items) {

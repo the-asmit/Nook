@@ -183,6 +183,7 @@ const adminNav: NavEntry[] = [
   { to: "/admin/users", label: "Users", icon: UserCog },
   { to: "/admin/quotas", label: "Quotas", icon: Gauge },
   { to: "/admin/database", label: "App database server", icon: HardDrive },
+  { to: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
 /**
