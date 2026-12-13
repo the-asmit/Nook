@@ -1161,10 +1161,11 @@ type UserIdentity struct {
 }
 
 type UserPassword struct {
-	UserID    uuid.UUID
-	Hash      string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	UserID     uuid.UUID
+	Hash       string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	LastUsedAt *time.Time
 }
 
 type UserRecoveryCode struct {

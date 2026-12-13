@@ -62,7 +62,7 @@ func (q *Queries) DeletePassword(ctx context.Context, userID uuid.UUID) (int64, 
 }
 
 const getPassword = `-- name: GetPassword :one
-SELECT user_id, hash, created_at, updated_at FROM user_passwords WHERE user_id = $1
+SELECT user_id, hash, created_at, updated_at, last_used_at FROM user_passwords WHERE user_id = $1
 `
 
 func (q *Queries) GetPassword(ctx context.Context, userID uuid.UUID) (UserPassword, error) {
@@ -73,6 +73,7 @@ func (q *Queries) GetPassword(ctx context.Context, userID uuid.UUID) (UserPasswo
 		&i.Hash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastUsedAt,
 	)
 	return i, err
 }
@@ -134,6 +135,16 @@ type SetPasswordParams struct {
 
 func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) error {
 	_, err := q.db.Exec(ctx, setPassword, arg.UserID, arg.Hash)
+	return err
+}
+
+const touchPassword = `-- name: TouchPassword :exec
+UPDATE user_passwords SET last_used_at = now() WHERE user_id = $1
+`
+
+// The password was right: record when it last signed someone in.
+func (q *Queries) TouchPassword(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, touchPassword, userID)
 	return err
 }
 

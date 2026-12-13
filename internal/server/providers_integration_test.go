@@ -59,9 +59,10 @@ func (b *browser) link(method string) response {
 
 type signInInfo struct {
 	Methods []struct {
-		ID     string `json:"id"`
-		Method string `json:"method"`
-		Email  string `json:"email"`
+		ID       string  `json:"id"`
+		Method   string  `json:"method"`
+		Email    string  `json:"email"`
+		LastUsed *string `json:"last_used_at"`
 	} `json:"methods"`
 	Providers []struct {
 		Method string `json:"method"`

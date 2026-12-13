@@ -32,3 +32,7 @@ WHERE email = @email AND purpose = @purpose AND used_at IS NULL;
 
 -- name: DeleteExpiredEmailTokens :execrows
 DELETE FROM email_tokens WHERE expires_at < now() - interval '1 day';
+
+-- name: TouchPassword :exec
+-- The password was right: record when it last signed someone in.
+UPDATE user_passwords SET last_used_at = now() WHERE user_id = @user_id;
