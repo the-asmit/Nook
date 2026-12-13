@@ -29,14 +29,21 @@ export const alice: Schemas["Me"] = {
  */
 export function renderPage(
   ui: ReactElement,
-  { outlet, me = alice }: { outlet?: unknown; me?: Schemas["Me"] } = {},
+  {
+    outlet,
+    me = alice,
+    path = "/",
+    url = "/",
+  }: { outlet?: unknown; me?: Schemas["Me"]; path?: string; url?: string } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  const router = createMemoryRouter([
-    { path: "/", element: <Outlet context={outlet} />, children: [{ index: true, element: ui }] },
-  ]);
+  // path is the route pattern (for params such as :ws), url where the router starts.
+  const router = createMemoryRouter(
+    [{ path, element: <Outlet context={outlet} />, children: [{ index: true, element: ui }] }],
+    { initialEntries: [url] },
+  );
   return render(
     <QueryClientProvider client={queryClient}>
       <SessionProvider me={me}>

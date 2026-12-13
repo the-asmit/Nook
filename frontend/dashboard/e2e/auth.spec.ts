@@ -45,18 +45,18 @@ test("the sign-in page offers the enabled methods and works by keyboard", async 
   await checkAccessibility(page);
   await shots(page, "signin");
 
-  // Tab order: the brand, the address, the reset link, the password, the button.
-  const order: string[] = [];
-  for (let i = 0; i < 5; i++) {
-    await page.keyboard.press("Tab");
-    order.push(
-      await page.evaluate(
-        () =>
-          document.activeElement?.getAttribute("name") ?? document.activeElement?.textContent.trim() ?? "",
-      ),
+  // The address has focus; then Tab goes to the reset link, the password, the button.
+  const focused = () =>
+    page.evaluate(
+      () => document.activeElement?.getAttribute("name") ?? document.activeElement?.textContent.trim() ?? "",
     );
+  expect(await focused()).toBe("email");
+  const order: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("Tab");
+    order.push(await focused());
   }
-  expect(order).toEqual(["Nook", "email", "Forgot your password?", "password", "Sign in"]);
+  expect(order).toEqual(["Forgot your password?", "password", "Sign in"]);
 });
 
 test("a new account works only after its address is confirmed", async ({ page }) => {
@@ -86,11 +86,10 @@ test("a new account works only after its address is confirmed", async ({ page })
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("status")).toContainText("Your email address is verified");
 
-  // By keyboard: the address and password, then Enter.
-  await page.getByLabel("Email address").focus();
-  await page.keyboard.type(address);
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  // The address is filled in and the password has focus: type it, then Enter.
+  await expect(page.getByLabel("Email address")).toHaveValue(address);
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
+  expect(page.url()).not.toContain("token");
   await page.keyboard.type(first);
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/w\//);
@@ -147,6 +146,7 @@ test("a reset sets a new password; a recovery code stands in for the phone", asy
   await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
 
   await page.goto(linkIn(await waitForMail(address, "Reset your Nook password"), "/reset?token="));
+  await expect(page).toHaveURL(/\/reset$/);
   await page.getByLabel("New password", { exact: true }).fill(second);
   await page.getByLabel("New password again").fill(second);
   await checkAccessibility(page);
@@ -241,8 +241,14 @@ test.describe("instance admins", () => {
 
   test("see how people sign in and change the sign-in settings", async ({ page }) => {
     await page.goto("/admin/users");
-    await expect(page.getByRole("row", { name: new RegExp(address) })).toContainText("Password");
+    const row = page.getByRole("row", { name: new RegExp(address) });
+    await expect(row).toContainText("Password");
+    await expect(row).toContainText("Two-factor on");
     await page.goto("/admin/settings");
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Sign-in settings");
+    const methods = page.getByRole("list", { name: "Enabled sign-in methods" });
+    await expect(methods).toContainText("Email and password");
+    await expect(methods).toContainText("Dex (development)");
     const open = page.getByLabel("Open sign-up");
     await expect(open).not.toBeChecked();
     await checkAccessibility(page);

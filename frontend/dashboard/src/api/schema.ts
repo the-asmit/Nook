@@ -1788,6 +1788,14 @@ export interface components {
       open_signup: boolean;
       require_two_factor: boolean;
     };
+    SignInSettings: components["schemas"]["Settings"] & {
+      /** @description The sign-in methods the installation offers (NOOK_AUTH_METHODS; set in the server's configuration, not here). */
+      methods: {
+        /** @enum {string} */
+        method: "password" | "google" | "github" | "oidc";
+        label: string;
+      }[];
+    };
     Workspace: {
       /** Format: uuid */
       id: string;
@@ -1854,6 +1862,8 @@ export interface components {
       /** Format: date-time */
       disabled_at: string | null;
       sign_in_methods: ("password" | "google" | "github" | "oidc")[];
+      /** @description Whether the user's password sign-ins need a code from an authenticator. */
+      two_factor: boolean;
     };
     /** @enum {string} */
     NodeStatus: "joining" | "ready" | "suspect" | "dead" | "draining" | "removed";
@@ -3402,13 +3412,13 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description The settings. */
+      /** @description The settings, and the sign-in methods the installation offers. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Settings"];
+          "application/json": components["schemas"]["SignInSettings"];
         };
       };
       401: components["responses"]["Unauthenticated"];
@@ -3428,13 +3438,13 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The new settings. */
+      /** @description The new settings, and the sign-in methods the installation offers. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Settings"];
+          "application/json": components["schemas"]["SignInSettings"];
         };
       };
       400: components["responses"]["Invalid"];

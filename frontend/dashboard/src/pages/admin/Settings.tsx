@@ -6,6 +6,7 @@ import {
   PageHeader,
   Panel,
   SkeletonPanel,
+  Tag,
   useToast,
 } from "@nook/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ import { type SubmitEvent, useState } from "react";
 import { client, type Schemas, unwrap } from "../../api/client";
 import { keys } from "../../lib/queries";
 
-type Settings = Schemas["Settings"];
+type Settings = Schemas["SignInSettings"];
 
 /** The form, starting from the saved settings. */
 function SettingsForm({ saved }: { saved: Settings }) {
@@ -22,7 +23,13 @@ function SettingsForm({ saved }: { saved: Settings }) {
   const notify = useToast();
   const [form, setForm] = useState(saved);
   const save = useMutation({
-    mutationFn: () => unwrap(client.PUT("/api/v1/admin/settings", { body: form })),
+    mutationFn: () =>
+      unwrap(
+        client.PUT("/api/v1/admin/settings", {
+          // Only the switches: the methods come from the server's configuration.
+          body: { open_signup: form.open_signup, require_two_factor: form.require_two_factor },
+        }),
+      ),
     onSuccess: (data) => {
       queryClient.setQueryData(keys.settings, data);
       notify("Settings saved");
@@ -74,6 +81,28 @@ function SettingsForm({ saved }: { saved: Settings }) {
   );
 }
 
+/** The sign-in methods the installation offers: set in its configuration, shown here. */
+function MethodsPanel({ methods }: { methods: Settings["methods"] }) {
+  return (
+    <Panel
+      title="Sign-in methods"
+      description="Set with NOOK_AUTH_METHODS in the server's configuration; a change takes effect when the server restarts."
+    >
+      {methods.length === 0 ? (
+        <p className="text-base text-secondary">None.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2" aria-label="Enabled sign-in methods">
+          {methods.map((m) => (
+            <li key={m.method}>
+              <Tag>{m.label}</Tag>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 /** Installation-wide settings an admin can change at runtime. */
 export function AdminSettings() {
   const settings = useQuery({
@@ -83,7 +112,7 @@ export function AdminSettings() {
   return (
     <>
       <PageHeader
-        title="Settings"
+        title="Sign-in settings"
         description="Who can create an account and how password accounts sign in. Changes apply at once and are audited."
       />
       {settings.isPending ? (
@@ -91,11 +120,14 @@ export function AdminSettings() {
       ) : settings.isError ? (
         <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
       ) : (
-        // Keyed by the saved values, so the form restarts from them after a save.
-        <SettingsForm
-          key={`${settings.data.open_signup}-${settings.data.require_two_factor}`}
-          saved={settings.data}
-        />
+        <div className="space-y-6">
+          <MethodsPanel methods={settings.data.methods} />
+          {/* Keyed by the saved values, so the form restarts from them after a save. */}
+          <SettingsForm
+            key={`${settings.data.open_signup}-${settings.data.require_two_factor}`}
+            saved={settings.data}
+          />
+        </div>
       )}
     </>
   );
