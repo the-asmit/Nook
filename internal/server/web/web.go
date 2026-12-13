@@ -97,6 +97,7 @@ func (h *Handlers) Register(r gin.IRouter) {
 	}
 	r.POST("/auth/logout", h.logout)
 	r.GET("/signed-out", h.signedOut)
+	r.GET("/theme", h.setTheme)
 	r.GET("/device", h.devicePage)
 	r.POST("/device", h.deviceLookup)
 	r.POST("/device/decision", h.deviceDecision)
@@ -125,7 +126,7 @@ func (h *Handlers) render(c *gin.Context, status int, page string, data any) {
 		return
 	}
 	c.Header("Content-Security-Policy", pageCSP)
-	c.Data(status, "text/html; charset=utf-8", buf.Bytes())
+	c.Data(status, "text/html; charset=utf-8", withTheme(c, buf.Bytes()))
 }
 
 // messagePage is the data for the generic message template.
