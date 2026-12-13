@@ -30,6 +30,8 @@ services:
     profiles: [never]
   dex:
     restart: !override "no"
+  mailpit:
+    restart: !override "no"
 
 networks:
   default:

@@ -1,0 +1,13 @@
+{{define "content"}}
+<h1>Two-factor</h1>
+<p>Enter the 6-digit code from your authenticator app. Lost it? Use one of your recovery codes instead.</p>
+<form method="post" action="/signin/two-factor" class="form" novalidate>
+  {{with .Error}}<p class="error" role="alert" id="code-error">{{.}}</p>{{end}}
+  <div class="field">
+    <label for="code">Code</label>
+    <input id="code" name="code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required maxlength="24" autofocus{{if .Error}} aria-describedby="code-error" aria-invalid="true"{{end}}>
+  </div>
+  <button type="submit" class="button primary">Continue</button>
+</form>
+<p class="aside"><a href="/signin">Sign in another way</a></p>
+{{end}}

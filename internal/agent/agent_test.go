@@ -121,7 +121,7 @@ func TestConfigValidate(t *testing.T) {
 		t.Fatalf("defaults: %v", err)
 	}
 	if c.BuildSlots != 2 || !strings.Contains(c.BuildImage, "@sha256:") || c.BuildProxy || c.BuildNetwork != defaultBuildNetwork ||
-		!c.EgressFilter || c.FirewallChain != "NOOK" || !strings.Contains(c.FirewallImage, "@sha256:") {
+		!c.EgressFilter || c.FirewallChain != "NOOK" || !strings.Contains(c.FirewallImage, "@sha256:") || c.AppBridgePrefix != "nka" {
 		t.Fatalf("defaults %+v", c)
 	}
 	for name, mutate := range map[string]func(*Config){
@@ -140,6 +140,12 @@ func TestConfigValidate(t *testing.T) {
 		"public v6":       func(c *Config) { c.AdvertiseAddr = "2001:db8::7" },
 		"link-local":      func(c *Config) { c.AdvertiseAddr = "169.254.10.1" },
 		"bad chain":       func(c *Config) { c.FirewallChain = "nook; rm" },
+		"bridge not nk":   func(c *Config) { c.AppBridgePrefix = "br" },
+		"bridge too long": func(c *Config) { c.AppBridgePrefix = "nkabcd" },
+		"bridge = nk":     func(c *Config) { c.AppBridgePrefix = "nk" },
+		"bridge on build": func(c *Config) { c.AppBridgePrefix = "nkb" },
+		"bridge on db":    func(c *Config) { c.AppBridgePrefix = "nkdb" },
+		"bridge upper":    func(c *Config) { c.AppBridgePrefix = "nkA" },
 		"unpinned fw":     func(c *Config) { c.FirewallImage = "registry.k8s.io/build-image/distroless-iptables:v0.9.6" },
 		"bad allow":       func(c *Config) { c.BuildEgressAllow = []string{"registry.internal"} },
 		"bad block":       func(c *Config) { c.EgressBlock = []string{"10.0.0.0/33"} },

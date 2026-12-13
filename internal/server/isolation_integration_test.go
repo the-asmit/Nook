@@ -146,7 +146,7 @@ func TestAppContainersAreLockedDown(t *testing.T) {
 	// The network keeps containers apart.
 	nw, err := d.NetworkInspect(context.Background(), "nook-app-"+appID.String(), client.NetworkInspectOptions{})
 	if err != nil || nw.Network.Options["com.docker.network.bridge.enable_icc"] != "false" ||
-		!strings.HasPrefix(nw.Network.Options["com.docker.network.bridge.name"], "nka") {
+		!strings.HasPrefix(nw.Network.Options["com.docker.network.bridge.name"], shared.bridgePrefix) {
 		t.Errorf("app network %+v: %v", nw.Network.Options, err)
 	}
 }
@@ -168,7 +168,7 @@ func startStandIn(t *testing.T, name, subnet, ip string) {
 	ctx := context.Background()
 	d := dockerClient(t)
 	prefix := netip.MustParsePrefix(subnet)
-	_, _ = d.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true})
+	_, _ = d.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	_, _ = d.NetworkRemove(ctx, name, client.NetworkRemoveOptions{})
 	if _, err := d.NetworkCreate(ctx, name, client.NetworkCreateOptions{
 		Driver:  "bridge",
@@ -212,7 +212,7 @@ func startStandIn(t *testing.T, name, subnet, ip string) {
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		_, _ = d.ContainerRemove(ctx, created.ID, client.ContainerRemoveOptions{Force: true})
+		_, _ = d.ContainerRemove(ctx, created.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 		_, _ = d.NetworkRemove(ctx, name, client.NetworkRemoveOptions{})
 	})
 }
@@ -239,7 +239,9 @@ func runProbe(t *testing.T, nw string, cmd []string) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _, _ = d.ContainerRemove(ctx, created.ID, client.ContainerRemoveOptions{Force: true}) }()
+	defer func() {
+		_, _ = d.ContainerRemove(ctx, created.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
+	}()
 	wait := d.ContainerWait(ctx, created.ID, client.ContainerWaitOptions{Condition: container.WaitConditionNextExit})
 	if _, err := d.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
 		t.Fatal(err)

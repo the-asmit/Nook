@@ -121,7 +121,7 @@ func (d *databases) backup(cmd *agentv1.BackupDatabaseCommand) error {
 	key := "backup:" + id
 	ctx, ok := d.claim(key, "backup")
 	if !ok {
-		return errBusy
+		return errDatabaseBusy
 	}
 	retain := cmd.GetRetainAfter().AsTime().UTC().Format(time.RFC3339)
 	go func() {
@@ -182,7 +182,7 @@ func (d *databases) dump(cmd *agentv1.DumpDatabaseCommand) error {
 	}
 	ctx, ok := d.claim(cmd.GetDumpId(), "dump")
 	if !ok {
-		return errBusy
+		return errDatabaseBusy
 	}
 	go func() {
 		defer d.release(cmd.GetDumpId())
@@ -257,7 +257,7 @@ func (d *databases) upload(cmd *agentv1.UploadDumpCommand) error {
 	}
 	ctx, ok := d.claim(cmd.GetDumpId(), "upload")
 	if !ok {
-		return errBusy
+		return errDatabaseBusy
 	}
 	go func() {
 		defer d.release(cmd.GetDumpId())

@@ -14,8 +14,6 @@ import (
 	"time"
 	"uuid"
 
-	"google.golang.org/protobuf/types/known/timestamppb"
-
 	"github.com/the-asmit/nook/internal/secrets"
 	"github.com/the-asmit/nook/internal/store"
 	agentv1 "github.com/the-asmit/nook/proto/nook/agent/v1"
@@ -317,26 +315,6 @@ func (c *Controller) sendStop(ctx context.Context, srv *store.AppDbServer, final
 		return false
 	}
 	return true
-}
-
-// sendBackup starts a base backup; a failure to hand it over releases the
-// claim.
-func (c *Controller) sendBackup(ctx context.Context, with With, srv *store.AppDbServer) {
-	cmd := &agentv1.Command{Kind: &agentv1.Command_BackupDatabase{BackupDatabase: &agentv1.BackupDatabaseCommand{
-		ServerId: srv.ID.String(), RetainAfter: timestamppb.New(c.now().Add(-c.cfg.Retention)),
-	}}}
-	res, err := c.Commander.Dispatch(ctx, *srv.NodeID, cmd, dispatchTimeout)
-	if err == nil && res.GetError() != nil {
-		err = errors.New(res.GetError().GetMessage())
-	}
-	if err == nil {
-		c.Logger.InfoContext(ctx, "base backup started", "server", srv.ID.String())
-		return
-	}
-	c.Logger.WarnContext(ctx, "could not start a base backup; retrying", "error", err.Error())
-	_ = with(ctx, func(db DB) error {
-		return store.New(db).DBServerBackupFinished(ctx, store.DBServerBackupFinishedParams{ID: srv.ID, Ok: false, BackupError: truncate(err.Error(), 1000)})
-	})
 }
 
 func truncate(s string, n int) string {

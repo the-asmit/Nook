@@ -23,6 +23,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
 
 import { BackupHelp } from "../../components/help";
+import { clockTime, historyRows } from "./databaseHistory";
 import { client, type Schemas, unwrap } from "../../api/client";
 import { keys, poll, usePaged } from "../../lib/queries";
 import type { Status } from "../../lib/status";
@@ -264,18 +265,31 @@ export function AdminDatabase() {
                 </tr>
               </thead>
               <tbody>
-                {generations.map((g) => (
-                  <Tr key={g.id}>
-                    <Td className="whitespace-nowrap">
-                      <StatusLabel status={states[g.state]} />
-                    </Td>
-                    <Td>{g.node}</Td>
-                    <Td className="text-secondary">{causes[g.cause]}</Td>
-                    <Td className="whitespace-nowrap text-secondary">
-                      <RelativeTime at={g.running_at} />
-                    </Td>
-                  </Tr>
-                ))}
+                {historyRows(generations).map((row) =>
+                  row.kind === "failed" ? (
+                    <Tr key={row.key}>
+                      <Td className="whitespace-nowrap">
+                        <StatusLabel status={states.failed} />
+                      </Td>
+                      <Td>{row.nodes.join(", ")}</Td>
+                      <Td className="text-secondary">
+                        Failed to start {row.count} times, last at {clockTime(row.last)}
+                      </Td>
+                      <Td className="whitespace-nowrap text-secondary">Never</Td>
+                    </Tr>
+                  ) : (
+                    <Tr key={row.server.id}>
+                      <Td className="whitespace-nowrap">
+                        <StatusLabel status={states[row.server.state]} />
+                      </Td>
+                      <Td>{row.server.node}</Td>
+                      <Td className="text-secondary">{causes[row.server.cause]}</Td>
+                      <Td className="whitespace-nowrap text-secondary">
+                        <RelativeTime at={row.server.running_at} />
+                      </Td>
+                    </Tr>
+                  ),
+                )}
               </tbody>
             </Table>
           )}

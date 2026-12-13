@@ -17,6 +17,7 @@ const pages = [
   { name: "members", path: `/w/${workspace}/members`, ready: "Members" },
   { name: "databases", path: `/w/${workspace}/databases`, ready: "Databases" },
   { name: "join-tokens", path: "/admin/join-tokens", ready: "Join tokens" },
+  { name: "admin-settings", path: "/admin/settings", ready: "Sign-in settings" },
 ];
 
 for (const p of pages) {
@@ -39,3 +40,18 @@ for (const p of pages) {
     });
   }
 }
+
+// The sign-in page as a signed-out visitor sees it (a signed-in browser is
+// sent on to the dashboard).
+test.describe("signed out", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`signin looks as designed in the ${colorScheme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.goto("/signin");
+      await expect(page.getByRole("heading", { level: 1, name: "Sign in to Nook" })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page).toHaveScreenshot(`signin-${colorScheme}.png`, { fullPage: true });
+    });
+  }
+});

@@ -1,11 +1,14 @@
+{{define "width"}} wide{{end}}
 {{define "content"}}
 <h1>Connect a device</h1>
-<p>Enter the code shown by <code>nook login</code> on your device.</p>
-{{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
-<form method="post" action="/device">
+<p>Enter the code that <code>nook login</code> shows on your device.</p>
+<form method="post" action="/device" class="form">
   <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-  <label for="user_code">Code</label>
-  <input id="user_code" name="user_code" value="{{.UserCode}}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" required autofocus>
-  <button type="submit" class="button">Continue</button>
+  {{with .Error}}<p class="error" role="alert" id="code-error">{{.}}</p>{{end}}
+  <div class="field">
+    <label for="user_code">Code</label>
+    <input id="user_code" name="user_code" class="code-input" value="{{.UserCode}}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" required autofocus{{if .Error}} aria-describedby="code-error" aria-invalid="true"{{end}}>
+  </div>
+  <button type="submit" class="button primary">Continue</button>
 </form>
 {{end}}

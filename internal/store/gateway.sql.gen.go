@@ -303,11 +303,15 @@ func (q *Queries) GetRoute(ctx context.Context, appID uuid.UUID) (GetRouteRow, e
 }
 
 const getVisitorSession = `-- name: GetVisitorSession :one
-SELECT id, token_hash, host, app_id, email, name, issuer, subject, created_at, last_seen_at, idle_expires_at, absolute_expires_at, revoked_at FROM visitor_sessions
-WHERE token_hash = $1 AND revoked_at IS NULL AND idle_expires_at > now() AND absolute_expires_at > now()
+SELECT id, token_hash, host, app_id, email, name, issuer, subject, created_at, last_seen_at, idle_expires_at, absolute_expires_at, revoked_at FROM visitor_sessions s
+WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.idle_expires_at > now() AND s.absolute_expires_at > now()
+  AND (s.issuer <> 'nook:password'
+       OR EXISTS (SELECT 1 FROM users u WHERE u.id::text = s.subject AND u.disabled_at IS NULL))
 `
 
-// A valid session by token hash.
+// A valid session by token hash. One made with a Nook account's password
+// (issuer 'nook:password', identity.PasswordIssuer) also needs the account
+// to be enabled.
 func (q *Queries) GetVisitorSession(ctx context.Context, tokenHash []byte) (VisitorSession, error) {
 	row := q.db.QueryRow(ctx, getVisitorSession, tokenHash)
 	var i VisitorSession
@@ -518,6 +522,42 @@ func (q *Queries) ReencryptGatewayCertificate(ctx context.Context, arg Reencrypt
 		arg.Name,
 		arg.OldVersion,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeAccountVisitorCodes = `-- name: RevokeAccountVisitorCodes :exec
+UPDATE visitor_codes SET used_at = now()
+WHERE issuer = $1 AND subject = $2 AND used_at IS NULL
+`
+
+type RevokeAccountVisitorCodesParams struct {
+	Issuer  string
+	Subject string
+}
+
+// ... and the sign-in codes still waiting to become one.
+func (q *Queries) RevokeAccountVisitorCodes(ctx context.Context, arg RevokeAccountVisitorCodesParams) error {
+	_, err := q.db.Exec(ctx, revokeAccountVisitorCodes, arg.Issuer, arg.Subject)
+	return err
+}
+
+const revokeAccountVisitorSessions = `-- name: RevokeAccountVisitorSessions :execrows
+UPDATE visitor_sessions SET revoked_at = now()
+WHERE issuer = $1 AND subject = $2 AND revoked_at IS NULL
+`
+
+type RevokeAccountVisitorSessionsParams struct {
+	Issuer  string
+	Subject string
+}
+
+// Ends the app sessions a Nook account signed in to with its password
+// (after a reset, a change, or disabling the account).
+func (q *Queries) RevokeAccountVisitorSessions(ctx context.Context, arg RevokeAccountVisitorSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeAccountVisitorSessions, arg.Issuer, arg.Subject)
 	if err != nil {
 		return 0, err
 	}

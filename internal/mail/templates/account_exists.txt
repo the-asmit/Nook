@@ -1,0 +1,7 @@
+You already have a Nook account
+
+Someone tried to create a Nook account at {{.Site}} with this address, but it already has one. Sign in instead, or reset your password if you have forgotten it:
+
+{{.Link}}
+
+If this was not you, you can ignore this email; your account was not changed.

@@ -1,0 +1,7 @@
+Confirm your email address
+
+Someone, hopefully you, asked to create a Nook account at {{.Site}} with this address. To finish, open this link within {{.Expires}} and choose your password:
+
+{{.Link}}
+
+If you did not ask for an account, ignore this email; nothing is created until the address is confirmed.

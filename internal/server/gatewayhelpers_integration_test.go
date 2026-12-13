@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -127,11 +128,22 @@ func (v *appVisitor) noFollow(target string, header http.Header) response {
 	return send(v.t, &c, req)
 }
 
+// dexChoice is the auth host's "Continue with Dex" link.
+var dexChoice = regexp.MustCompile(`href="(/login/oidc\?[^"]+)"`)
+
 // signInAt opens target (an app URL); when the gateway sends the visitor
-// to sign in, they sign in at Dex as email. It returns the final response.
+// to sign in, they choose Dex on the auth host and sign in there as email.
+// It returns the final response.
 func (v *appVisitor) signInAt(target, email string) response {
 	v.t.Helper()
 	r := v.get(target)
+	if m := dexChoice.FindStringSubmatch(r.body); m != nil {
+		next, err := r.url.Parse(html.UnescapeString(m[1]))
+		if err != nil {
+			v.t.Fatal(err)
+		}
+		r = v.get(next.String())
+	}
 	m := formAction.FindStringSubmatch(r.body)
 	if m == nil {
 		return r // already signed in (or no sign-in needed)

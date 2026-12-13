@@ -50,6 +50,9 @@
   --log-fg: #e6e6e8;
   --log-muted: #a3a3aa;
   --log-err: #ff9b94;
+  /* A QR code reads dark on light in both themes: scanners expect it. */
+  --qr-dark: #18181a;
+  --qr-light: #ffffff;
   --overlay: rgb(24 24 26 / 0.32);
   --float-shadow: 0 8px 24px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.06);
 
@@ -92,6 +95,8 @@
     --log-fg: #e6e6e8;
     --log-muted: #a3a3aa;
     --log-err: #ff9b94;
+    --qr-dark: #18181a;
+    --qr-light: #ffffff;
     --overlay: rgb(0 0 0 / 0.56);
     --float-shadow: 0 0 0 1px var(--line);
   }
@@ -128,6 +133,8 @@
   --log-fg: #e6e6e8;
   --log-muted: #a3a3aa;
   --log-err: #ff9b94;
+  --qr-dark: #18181a;
+  --qr-light: #ffffff;
   --overlay: rgb(0 0 0 / 0.56);
   --float-shadow: 0 0 0 1px var(--line);
 }
@@ -195,6 +202,8 @@
   --color-log-fg: var(--log-fg);
   --color-log-muted: var(--log-muted);
   --color-log-err: var(--log-err);
+  --color-qr-dark: var(--qr-dark);
+  --color-qr-light: var(--qr-light);
   --color-overlay: var(--overlay);
 }
 
@@ -301,6 +310,18 @@
   }
   tr:hover > td:has(> [data-row-actions]) {
     background-color: var(--hover);
+  }
+  /* A scroll area whose scrollbar stays out of the way: thin, in the
+     hairline color, shown while the pointer is over it, and always taking
+     its room so nothing shifts. */
+  .nook-scroll-quiet {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    scrollbar-gutter: stable;
+  }
+  .nook-scroll-quiet:hover,
+  .nook-scroll-quiet:focus-within {
+    scrollbar-color: var(--line-strong) transparent;
   }
   .nook-layer {
     --from: scale(0.97);

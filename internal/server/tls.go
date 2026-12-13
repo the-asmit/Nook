@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -13,15 +14,21 @@ import (
 // exception: with NOOK_ALLOW_PLAINTEXT_INTERNAL=true, Postgres and Redis
 // may be reached without TLS when every host they name is internal (Unix
 // socket, loopback, private address or single-label service name), which
-// is common for a database on the same host or Docker network. HTTP, the
-// public URL and the identity provider always need TLS.
+// is common for a database on the same host or Docker network; so may an
+// internal SMTP relay. HTTP, the public URL and the identity providers
+// always need TLS.
 func (c *Config) validateTLS() error {
 	var errs []error
 	if !c.HTTP.TLSEnabled() {
 		errs = append(errs, fmt.Errorf("NOOK_ENV=%s requires NOOK_HTTP_TLS_CERT_PATH and NOOK_HTTP_TLS_KEY_PATH", c.Environment))
 	}
-	if !c.Identity.UsesTLS() {
-		errs = append(errs, fmt.Errorf("NOOK_ENV=%s requires an https:// NOOK_OIDC_ISSUER_URL", c.Environment))
+	for _, name := range slices.Sorted(maps.Keys(c.Identity.ProviderURLs())) {
+		if !strings.HasPrefix(c.Identity.ProviderURLs()[name], "https://") {
+			errs = append(errs, fmt.Errorf("NOOK_ENV=%s requires an https:// %s", c.Environment, name))
+		}
+	}
+	if c.Mail.Configured() && !c.Mail.UsesTLS() && !c.plaintextAllowed(c.Mail.Host) {
+		errs = append(errs, fmt.Errorf("NOOK_ENV=%s requires NOOK_SMTP_TLS=starttls or tls%s", c.Environment, c.exceptionHint(c.Mail.Host)))
 	}
 	if !c.Postgres.UsesTLS() && !c.plaintextAllowed(c.Postgres.Hosts()...) {
 		errs = append(errs, fmt.Errorf("NOOK_ENV=%s requires NOOK_POSTGRES_URL with sslmode=verify-full (or require/verify-ca)%s",
@@ -67,6 +74,9 @@ func (c *Config) PlaintextWarnings() []string {
 	}
 	if !c.Redis.UsesTLS() {
 		out = append(out, "redis ("+c.Redis.Host()+")")
+	}
+	if c.Mail.Configured() && !c.Mail.UsesTLS() {
+		out = append(out, "smtp ("+c.Mail.Host+")")
 	}
 	return out
 }

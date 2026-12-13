@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"mime"
 	"net/http"
 	"strconv"
@@ -14,6 +15,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/the-asmit/nook/internal/apperr"
+	"github.com/the-asmit/nook/internal/identity"
+	"github.com/the-asmit/nook/internal/password"
 	"github.com/the-asmit/nook/internal/platform/httpserver"
 )
 
@@ -45,6 +48,18 @@ func statusFor(k apperr.Kind) int {
 // their code and message; anything else is logged and reported as a
 // generic internal error, so internals never leak to clients.
 func writeError(c *gin.Context, logger *slog.Logger, err error) {
+	if errors.Is(err, password.ErrBusy) {
+		c.Header("Retry-After", "2")
+		httpserver.AbortWithError(c, http.StatusServiceUnavailable, "busy", "too many password checks at once; try again in a few seconds")
+		return
+	}
+	var slow *identity.SlowDownError
+	if errors.As(err, &slow) {
+		// Too many wrong passwords or codes: the client waits, nothing failed.
+		c.Header("Retry-After", strconv.Itoa(int(math.Ceil(slow.Wait.Seconds()))))
+		httpserver.AbortWithError(c, http.StatusTooManyRequests, "rate_limited", "too many attempts; try again later")
+		return
+	}
 	if e, ok := apperr.As(err); ok {
 		httpserver.AbortWithError(c, statusFor(e.Kind), e.Code, e.Message)
 		return

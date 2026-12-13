@@ -64,6 +64,12 @@ func Forbidden(format string, args ...any) *Error {
 	return newError(KindForbidden, "forbidden", format, args...)
 }
 
+// ForbiddenCode is Forbidden with a code of its own, for refusals the
+// client handles specially (such as "sign in again").
+func ForbiddenCode(code, format string, args ...any) *Error {
+	return newError(KindForbidden, code, format, args...)
+}
+
 // NotFound reports a missing resource. Use it also for resources that
 // exist but belong to another tenant, so existence is not leaked.
 func NotFound(format string, args ...any) *Error {

@@ -22,6 +22,7 @@ import { useState } from "react";
 import { client, type Schemas, unwrap } from "../../api/client";
 import { keys, usePaged } from "../../lib/queries";
 import { useSession } from "../../lib/session";
+import { methodList } from "../../lib/signin";
 
 /** Every user of the installation; disabling and enabling accounts. */
 export function Users() {
@@ -52,7 +53,7 @@ export function Users() {
     return (
       <>
         {header}
-        <SkeletonTable label="Loading users" columns={5} rows={3} />
+        <SkeletonTable label="Loading users" columns={6} rows={3} />
       </>
     );
   }
@@ -73,6 +74,7 @@ export function Users() {
             <tr>
               <Th>User</Th>
               <Th>Status</Th>
+              <Th>Signs in with</Th>
               <Th>Last sign-in</Th>
               <Th>Joined</Th>
               <Th>
@@ -96,6 +98,14 @@ export function Users() {
                       u.disabled_at ? { label: "Disabled", tone: "off" } : { label: "Active", tone: "ok" }
                     }
                   />
+                </Td>
+                <Td className="text-secondary">
+                  <div>{methodList(u.sign_in_methods)}</div>
+                  {u.sign_in_methods.includes("password") ? (
+                    <div className="mt-0.5 text-xs text-muted">
+                      {u.two_factor ? "Two-factor on" : "No two-factor"}
+                    </div>
+                  ) : null}
                 </Td>
                 <Td className="whitespace-nowrap text-secondary">
                   <RelativeTime at={u.last_login_at} />

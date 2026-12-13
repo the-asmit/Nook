@@ -4,4 +4,5 @@ export { JoinTokens } from "./JoinTokens";
 export { Nodes } from "./Nodes";
 export { AdminOverview } from "./Overview";
 export { Quotas } from "./Quotas";
+export { AdminSettings } from "./Settings";
 export { Users } from "./Users";

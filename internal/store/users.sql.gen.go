@@ -23,17 +23,15 @@ func (q *Queries) CountEnabledInstanceAdmins(ctx context.Context) (int64, error)
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (email, name, avatar_url, oidc_issuer, oidc_subject, is_instance_admin, last_login_at)
-VALUES ($1, $2, $3, $4, $5, $6, now())
-RETURNING id, email, name, avatar_url, oidc_issuer, oidc_subject, is_instance_admin, created_at, last_login_at, disabled_at
+INSERT INTO users (email, name, avatar_url, is_instance_admin, last_login_at)
+VALUES ($1, $2, $3, $4, now())
+RETURNING id, email, name, avatar_url, is_instance_admin, created_at, last_login_at, disabled_at
 `
 
 type CreateUserParams struct {
 	Email           string
 	Name            string
 	AvatarUrl       string
-	OidcIssuer      string
-	OidcSubject     string
 	IsInstanceAdmin bool
 }
 
@@ -42,8 +40,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.Email,
 		arg.Name,
 		arg.AvatarUrl,
-		arg.OidcIssuer,
-		arg.OidcSubject,
 		arg.IsInstanceAdmin,
 	)
 	var i User
@@ -52,8 +48,46 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Email,
 		&i.Name,
 		&i.AvatarUrl,
-		&i.OidcIssuer,
-		&i.OidcSubject,
+		&i.IsInstanceAdmin,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+		&i.DisabledAt,
+	)
+	return i, err
+}
+
+const getUser = `-- name: GetUser :one
+SELECT id, email, name, avatar_url, is_instance_admin, created_at, last_login_at, disabled_at FROM users WHERE id = $1
+`
+
+func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUser, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.AvatarUrl,
+		&i.IsInstanceAdmin,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+		&i.DisabledAt,
+	)
+	return i, err
+}
+
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, email, name, avatar_url, is_instance_admin, created_at, last_login_at, disabled_at FROM users WHERE email = $1
+`
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.AvatarUrl,
 		&i.IsInstanceAdmin,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -63,25 +97,24 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const getUserByIdentity = `-- name: GetUserByIdentity :one
-SELECT id, email, name, avatar_url, oidc_issuer, oidc_subject, is_instance_admin, created_at, last_login_at, disabled_at FROM users
-WHERE oidc_issuer = $1 AND oidc_subject = $2
+SELECT u.id, u.email, u.name, u.avatar_url, u.is_instance_admin, u.created_at, u.last_login_at, u.disabled_at FROM users u JOIN user_identities i ON i.user_id = u.id
+WHERE i.issuer = $1 AND i.subject = $2
 `
 
 type GetUserByIdentityParams struct {
-	OidcIssuer  string
-	OidcSubject string
+	Issuer  string
+	Subject string
 }
 
+// The account an identity (issuer, subject) belongs to.
 func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error) {
-	row := q.db.QueryRow(ctx, getUserByIdentity, arg.OidcIssuer, arg.OidcSubject)
+	row := q.db.QueryRow(ctx, getUserByIdentity, arg.Issuer, arg.Subject)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.Name,
 		&i.AvatarUrl,
-		&i.OidcIssuer,
-		&i.OidcSubject,
 		&i.IsInstanceAdmin,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -121,7 +154,7 @@ func (q *Queries) ListUserEmails(ctx context.Context, ids []uuid.UUID) ([]ListUs
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, name, avatar_url, oidc_issuer, oidc_subject, is_instance_admin, created_at, last_login_at, disabled_at FROM users
+SELECT id, email, name, avatar_url, is_instance_admin, created_at, last_login_at, disabled_at FROM users
 WHERE email > $1::citext
   AND ($2::citext = '' OR email = $2::citext)
 ORDER BY email
@@ -148,8 +181,6 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 			&i.Email,
 			&i.Name,
 			&i.AvatarUrl,
-			&i.OidcIssuer,
-			&i.OidcSubject,
 			&i.IsInstanceAdmin,
 			&i.CreatedAt,
 			&i.LastLoginAt,
@@ -166,7 +197,7 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 }
 
 const lockUser = `-- name: LockUser :one
-SELECT id, email, name, avatar_url, oidc_issuer, oidc_subject, is_instance_admin, created_at, last_login_at, disabled_at FROM users WHERE id = $1 FOR UPDATE
+SELECT id, email, name, avatar_url, is_instance_admin, created_at, last_login_at, disabled_at FROM users WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -177,8 +208,6 @@ func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Email,
 		&i.Name,
 		&i.AvatarUrl,
-		&i.OidcIssuer,
-		&i.OidcSubject,
 		&i.IsInstanceAdmin,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -206,7 +235,7 @@ SET email = $1,
     last_login_at = now(),
     is_instance_admin = is_instance_admin OR $4::boolean
 WHERE id = $5
-RETURNING id, email, name, avatar_url, oidc_issuer, oidc_subject, is_instance_admin, created_at, last_login_at, disabled_at
+RETURNING id, email, name, avatar_url, is_instance_admin, created_at, last_login_at, disabled_at
 `
 
 type RecordUserSignInParams struct {
@@ -233,8 +262,6 @@ func (q *Queries) RecordUserSignIn(ctx context.Context, arg RecordUserSignInPara
 		&i.Email,
 		&i.Name,
 		&i.AvatarUrl,
-		&i.OidcIssuer,
-		&i.OidcSubject,
 		&i.IsInstanceAdmin,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -247,7 +274,7 @@ const setUserDisabled = `-- name: SetUserDisabled :one
 UPDATE users
 SET disabled_at = CASE WHEN $1::boolean THEN coalesce(disabled_at, now()) ELSE NULL END
 WHERE id = $2
-RETURNING id, email, name, avatar_url, oidc_issuer, oidc_subject, is_instance_admin, created_at, last_login_at, disabled_at
+RETURNING id, email, name, avatar_url, is_instance_admin, created_at, last_login_at, disabled_at
 `
 
 type SetUserDisabledParams struct {
@@ -263,8 +290,6 @@ func (q *Queries) SetUserDisabled(ctx context.Context, arg SetUserDisabledParams
 		&i.Email,
 		&i.Name,
 		&i.AvatarUrl,
-		&i.OidcIssuer,
-		&i.OidcSubject,
 		&i.IsInstanceAdmin,
 		&i.CreatedAt,
 		&i.LastLoginAt,

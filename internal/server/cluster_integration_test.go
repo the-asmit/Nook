@@ -377,7 +377,7 @@ func TestDisablingUserRevokesAccessAtOnce(t *testing.T) {
 
 	st := store.NewStore(e.db)
 	raw, _, err := auth.NewSessions(st, auth.Config{SessionIdleTimeout: time.Hour, SessionAbsoluteTimeout: 2 * time.Hour}).
-		Create(context.Background(), st.Queries, bob.id, "test", nil)
+		Create(context.Background(), st.Queries, &auth.NewSession{UserID: bob.id, UserAgent: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}

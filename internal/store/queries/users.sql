@@ -1,10 +1,17 @@
 -- name: GetUserByIdentity :one
-SELECT * FROM users
-WHERE oidc_issuer = @oidc_issuer AND oidc_subject = @oidc_subject;
+-- The account an identity (issuer, subject) belongs to.
+SELECT u.* FROM users u JOIN user_identities i ON i.user_id = u.id
+WHERE i.issuer = @issuer AND i.subject = @subject;
+
+-- name: GetUserByEmail :one
+SELECT * FROM users WHERE email = @email;
+
+-- name: GetUser :one
+SELECT * FROM users WHERE id = @id;
 
 -- name: CreateUser :one
-INSERT INTO users (email, name, avatar_url, oidc_issuer, oidc_subject, is_instance_admin, last_login_at)
-VALUES (@email, @name, @avatar_url, @oidc_issuer, @oidc_subject, @is_instance_admin, now())
+INSERT INTO users (email, name, avatar_url, is_instance_admin, last_login_at)
+VALUES (@email, @name, @avatar_url, @is_instance_admin, now())
 RETURNING *;
 
 -- name: RecordUserSignIn :one

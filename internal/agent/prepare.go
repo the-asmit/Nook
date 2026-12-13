@@ -146,7 +146,7 @@ func firewallSpecFor(cfg *Config) (firewallSpec, error) {
 		return firewallSpec{}, err
 	}
 	spec := firewallSpec{
-		Chain: cfg.FirewallChain, AppBridge: appBridgePrefix, BuildAllow: allow, Block: block, Gateways: gateways,
+		Chain: cfg.FirewallChain, AppBridge: cfg.AppBridgePrefix, BuildAllow: allow, Block: block, Gateways: gateways,
 		DBBridge: dbBridge(cfg.Database.Network), DBAllow: dbAllow, DBClients: dbClients,
 	}
 	if cfg.BuildSlots > 0 {

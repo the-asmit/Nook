@@ -1,0 +1,19 @@
+{{define "content"}}
+<h1>Choose your password</h1>
+<p>For <strong>{{.Email}}</strong>. Your Nook account is created when you save it; then you sign in.</p>
+<form method="post" action="/verify" class="form" novalidate>
+  <input type="hidden" name="token" value="{{.Token}}">
+  <input type="hidden" name="username" autocomplete="username" value="{{.Email}}">
+  {{with .Error}}<p class="error" role="alert" id="verify-error">{{.}}</p>{{end}}
+  <div class="field">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" required minlength="{{.MinLength}}" maxlength="128" aria-describedby="password-hint{{if .Error}} verify-error{{end}}">
+    <p class="hint" id="password-hint">At least {{.MinLength}} characters. A few unrelated words work well; very common passwords are refused.</p>
+  </div>
+  <div class="field">
+    <label for="password_again">Password again</label>
+    <input id="password_again" name="password_again" type="password" autocomplete="new-password" required minlength="{{.MinLength}}" maxlength="128">
+  </div>
+  <button type="submit" class="button primary">Create account</button>
+</form>
+{{end}}

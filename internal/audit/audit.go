@@ -71,6 +71,23 @@ const (
 	ActionDatabaseDump           = "database.dump"
 	ActionDatabaseFailover       = "database.failover"
 	ActionDatabaseRemoveServer   = "database.remove_server"
+	// Sign-in methods and credentials. Metadata never holds a password, a
+	// code or a link.
+	ActionSignInFailed         = "auth.sign_in_failed"
+	ActionSignUpRequest        = "auth.sign_up_request"
+	ActionEmailVerify          = "auth.email_verify"
+	ActionPasswordSet          = "auth.password_set"
+	ActionPasswordChange       = "auth.password_change"
+	ActionPasswordResetRequest = "auth.password_reset_request"
+	ActionPasswordReset        = "auth.password_reset"
+	ActionPasswordRemove       = "auth.password_remove"
+	ActionIdentityLink         = "auth.identity_link"
+	ActionIdentityUnlink       = "auth.identity_unlink"
+	ActionTwoFactorEnable      = "auth.two_factor_enable"
+	ActionTwoFactorDisable     = "auth.two_factor_disable"
+	ActionRecoveryCodesRenew   = "auth.recovery_codes_renew"
+	ActionRecoveryCodeUse      = "auth.recovery_code_use"
+	ActionSettingsUpdate       = "settings.update"
 )
 
 // Target types.
@@ -87,6 +104,8 @@ const (
 	TargetApp        = "app"
 	TargetDeployment = "deployment"
 	TargetDBServer   = "database_server"
+	TargetIdentity   = "identity"
+	TargetSettings   = "settings"
 )
 
 // Actor is the authenticated user performing an action, plus the request

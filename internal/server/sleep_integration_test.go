@@ -6,14 +6,11 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/the-asmit/nook/internal/testinfra"
 )
 
 // TestIdleAppsSleepAndOneWakeServesEveryone: an app sleeps exactly when
@@ -75,11 +72,8 @@ func TestIdleAppsSleepAndOneWakeServesEveryone(t *testing.T) {
 
 	// Two gateways, 50 concurrent requests each.
 	g1 := r.startGateway(nil)
-	port2, err := testinfra.FreePort()
-	if err != nil {
-		t.Fatal(err)
-	}
-	g2 := r.startGateway(map[string]string{"NOOK_GATEWAY_HTTP_ADDR": "127.0.0.1:" + strconv.Itoa(port2)})
+	// Any port: the requests use the address the gateway reports.
+	g2 := r.startGateway(map[string]string{"NOOK_GATEWAY_HTTP_ADDR": "127.0.0.1:0"})
 	host := "sleepy--" + r.ws + ".apps.localhost"
 	const n = 100
 	results := make([]response, n)

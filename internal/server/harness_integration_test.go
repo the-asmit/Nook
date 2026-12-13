@@ -28,6 +28,7 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 	"github.com/testcontainers/testcontainers-go"
 
+	"github.com/the-asmit/nook/internal/identity/idptest"
 	"github.com/the-asmit/nook/internal/pki"
 	"github.com/the-asmit/nook/internal/platform/config"
 	"github.com/the-asmit/nook/internal/platform/logging"
@@ -56,6 +57,17 @@ var shared struct {
 	// developer's own, or another package's tests) filters nook-builds
 	// with its own registry allowed, which would block this package's.
 	buildNetwork string
+	// dbNetwork is the app database network of this package's agents, and
+	// bridgePrefix starts their app bridges, for the same reason: the
+	// developer's agent filters nook-db and nka... bridges with its own
+	// endpoint and object store allowed, so it can keep running (and its
+	// database server need not fail over) while the suite runs.
+	dbNetwork, bridgePrefix string
+	// mailpit receives every email the servers send; google and github
+	// are fake providers, so all four sign-in methods are on in every test.
+	mailpit *testinfra.Mailpit
+	google  *idptest.OIDC
+	github  *idptest.GitHub
 }
 
 func TestMain(m *testing.M) {
@@ -78,17 +90,17 @@ func runIntegration(m *testing.M) int {
 	}
 	defer func() { _ = testcontainers.TerminateContainer(rd) }()
 
-	serverPort, err := testinfra.FreePort()
+	serverPort, err := testinfra.ReservePort()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	dexPort, err := testinfra.FreePort()
+	dexPort, err := testinfra.ReservePort()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	gatewayPort, err := testinfra.FreePort()
+	gatewayPort, err := testinfra.ReservePort()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -101,6 +113,26 @@ func runIntegration(m *testing.M) int {
 	}
 	defer func() { _ = testcontainers.TerminateContainer(dexC) }()
 
+	mailpit, mailpitC, err := testinfra.StartMailpit(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer func() { _ = testcontainers.TerminateContainer(mailpitC) }()
+	shared.mailpit = mailpit
+	callbacks := func(method string) []string {
+		return []string{fmt.Sprintf("http://127.0.0.1:%d/auth/callback/%s", serverPort, method),
+			fmt.Sprintf("http://auth.apps.localhost:%d/callback/%s", gatewayPort, method)}
+	}
+	shared.google, err = idptest.NewOIDC(idptest.Client{ID: "google-client", Secret: rand.Text(), RedirectURIs: callbacks("google")})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer shared.google.Close()
+	shared.github = idptest.NewGitHub(idptest.Client{ID: "github-client", Secret: rand.Text(), RedirectURIs: callbacks("github")})
+	defer shared.github.Close()
+
 	caDir, err := os.MkdirTemp("", "nook-ca-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -112,6 +144,11 @@ func runIntegration(m *testing.M) int {
 	shared.gatewayPort = gatewayPort
 	shared.buildNetwork = "nook-builds-it-" + strings.ToLower(rand.Text()[:8])
 	defer removeNetwork(shared.buildNetwork)
+	shared.dbNetwork = "nook-db-it-" + strings.ToLower(rand.Text()[:8])
+	defer removeNetwork(shared.dbNetwork)
+	// nks: this package's family (internal/agent's tests use nkt, the
+	// dashboard's end-to-end installation nke, a real agent nka).
+	shared.bridgePrefix = "nks" + strings.ToLower(rand.Text()[:2])
 	shared.caPath = filepath.Join(caDir, "ca.pem")
 
 	// The registry's certificate comes from the same CA the control plane
@@ -192,15 +229,29 @@ type instance struct {
 // baseEnviron returns a development configuration for the shared stack.
 func baseEnviron(pgURL string) map[string]string {
 	return map[string]string{
-		"NOOK_ENV":                    "development",
-		"NOOK_LOG_LEVEL":              "debug",
-		"NOOK_HTTP_ADDR":              "127.0.0.1:" + strconv.Itoa(shared.serverPort),
-		"NOOK_PUBLIC_URL":             "http://127.0.0.1:" + strconv.Itoa(shared.serverPort),
-		"NOOK_POSTGRES_URL":           pgURL,
-		"NOOK_REDIS_URL":              shared.redisURL,
-		"NOOK_OIDC_ISSUER_URL":        shared.dex.IssuerURL,
-		"NOOK_OIDC_CLIENT_ID":         shared.dex.ClientID,
-		"NOOK_OIDC_CLIENT_SECRET":     shared.dex.ClientSecret,
+		"NOOK_ENV":                "development",
+		"NOOK_LOG_LEVEL":          "debug",
+		"NOOK_HTTP_ADDR":          "127.0.0.1:" + strconv.Itoa(shared.serverPort),
+		"NOOK_PUBLIC_URL":         "http://127.0.0.1:" + strconv.Itoa(shared.serverPort),
+		"NOOK_POSTGRES_URL":       pgURL,
+		"NOOK_REDIS_URL":          shared.redisURL,
+		"NOOK_OIDC_ISSUER_URL":    shared.dex.IssuerURL,
+		"NOOK_OIDC_CLIENT_ID":     shared.dex.ClientID,
+		"NOOK_OIDC_CLIENT_SECRET": shared.dex.ClientSecret,
+		// Every sign-in method, so each test also shows that the others
+		// do not get in the way.
+		"NOOK_AUTH_METHODS":           "password,google,github,oidc",
+		"NOOK_GOOGLE_CLIENT_ID":       shared.google.Client.ID,
+		"NOOK_GOOGLE_CLIENT_SECRET":   shared.google.Client.Secret,
+		"NOOK_GOOGLE_ISSUER_URL":      shared.google.Issuer(),
+		"NOOK_GITHUB_CLIENT_ID":       shared.github.Client.ID,
+		"NOOK_GITHUB_CLIENT_SECRET":   shared.github.Client.Secret,
+		"NOOK_GITHUB_URL":             shared.github.URL,
+		"NOOK_GITHUB_API_URL":         shared.github.URL,
+		"NOOK_SMTP_HOST":              shared.mailpit.SMTPHost,
+		"NOOK_SMTP_PORT":              strconv.Itoa(shared.mailpit.SMTPPort),
+		"NOOK_SMTP_TLS":               "none",
+		"NOOK_SMTP_FROM":              "Nook <nook@nook.test>",
 		"NOOK_ALLOWED_EMAIL_DOMAINS":  "nook.test",
 		"NOOK_BOOTSTRAP_ADMIN_EMAILS": testinfra.DexAlice,
 		"NOOK_DEVICE_POLL_INTERVAL":   "1s",
