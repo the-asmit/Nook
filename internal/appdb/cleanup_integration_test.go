@@ -59,10 +59,12 @@ func TestVolumesOfReplacedServersAreRemovedAfterTheirRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ready, dead uuid.UUID
-	if err := pool.QueryRow(ctx, `INSERT INTO nodes (name, status) VALUES ('up', 'ready') RETURNING id`).Scan(&ready); err != nil {
+	err = pool.QueryRow(ctx, `INSERT INTO nodes (name, status) VALUES ('up', 'ready') RETURNING id`).Scan(&ready)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `INSERT INTO nodes (name, status) VALUES ('down', 'dead') RETURNING id`).Scan(&dead); err != nil {
+	err = pool.QueryRow(ctx, `INSERT INTO nodes (name, status) VALUES ('down', 'dead') RETURNING id`).Scan(&dead)
+	if err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
@@ -85,10 +87,11 @@ func TestVolumesOfReplacedServersAreRemovedAfterTheirRetention(t *testing.T) {
 		{"current", 5, "running", ready, false, 2 * day},
 	} {
 		var id uuid.UUID
-		if err := pool.QueryRow(ctx, `INSERT INTO app_db_servers (generation, state, mode, cause, cause_at, node_id, node_name, memory_mb,
+		err = pool.QueryRow(ctx, `INSERT INTO app_db_servers (generation, state, mode, cause, cause_at, node_id, node_name, memory_mb,
 			superuser_password, password_key_version, backup_key_version, running_at, stopped_at)
 			VALUES ($1, $2, 'restore', 'failover', $3, $4, 'n', 256, '\x00', 1, 1, $3, CASE WHEN $5 THEN $3::timestamptz END) RETURNING id`,
-			s.gen, s.state, now.Add(-s.created), s.node, s.stopped).Scan(&id); err != nil {
+			s.gen, s.state, now.Add(-s.created), s.node, s.stopped).Scan(&id)
+		if err != nil {
 			t.Fatal(err)
 		}
 		servers[s.name] = id
@@ -100,12 +103,12 @@ func TestVolumesOfReplacedServersAreRemovedAfterTheirRetention(t *testing.T) {
 	}
 	pass := func() {
 		t.Helper()
-		after, err := ctl.planNeverRan(ctx, store.New(pool))
-		if err != nil {
-			t.Fatal(err)
+		after, planErr := ctl.planNeverRan(ctx, store.New(pool))
+		if planErr != nil {
+			t.Fatal(planErr)
 		}
 		for _, f := range after {
-			f(ctx, func(ctx context.Context, fn func(DB) error) error { return fn(pool) })
+			f(ctx, func(_ context.Context, fn func(DB) error) error { return fn(pool) })
 		}
 	}
 
@@ -113,7 +116,7 @@ func TestVolumesOfReplacedServersAreRemovedAfterTheirRetention(t *testing.T) {
 	if len(agent.removed) != 0 {
 		t.Fatalf("removed %v before any newer server had a base backup", agent.removed)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE app_db_servers SET last_backup_at = now() WHERE generation = 5`); err != nil {
+	if _, err = pool.Exec(ctx, `UPDATE app_db_servers SET last_backup_at = now() WHERE generation = 5`); err != nil {
 		t.Fatal(err)
 	}
 	pass()

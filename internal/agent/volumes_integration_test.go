@@ -45,12 +45,14 @@ func TestHelperAndAppContainersLeaveNoVolumes(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.close() })
-	if err := testinfra.EnsureImage(ctx, testinfra.BusyboxImage); err != nil {
+	err = testinfra.EnsureImage(ctx, testinfra.BusyboxImage)
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	helper := uuid.NewV7().String()
-	if code, _, err := d.runOnce(ctx, anonymousVolumeSpec(helper)); err != nil || code != 0 {
+	code, _, err := d.runOnce(ctx, anonymousVolumeSpec(helper))
+	if err != nil || code != 0 {
 		t.Fatalf("run the helper: %d, %v", code, err)
 	}
 	if n := volumesLabeled(t, d, helper); n != 0 {
