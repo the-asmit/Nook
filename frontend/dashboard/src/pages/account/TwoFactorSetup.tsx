@@ -1,4 +1,4 @@
-import { Button, CopyButton, CopyValue, InlineError, TextField } from "@nook/ui";
+import { Button, CopyButton, InlineError, TextField } from "@nook/ui";
 import { useMutation } from "@tanstack/react-query";
 import { type SubmitEvent, useId, useState } from "react";
 
@@ -65,11 +65,13 @@ export function ScanStep({
           <p>Scan the code with an authenticator app, such as 1Password, Google Authenticator or Authy.</p>
           <div>
             <p className="text-sm">Cannot scan it? Enter this key instead:</p>
-            <CopyValue
-              value={setup.key}
-              display={setup.key.replace(/(.{4})/g, "$1 ").trim()}
-              label="Copy the key"
-            />
+            {/* The whole key, wrapped: it is there to be typed. */}
+            <span className="mt-1 flex items-start gap-1">
+              <code className="min-w-0 font-mono text-sm break-words text-fg">
+                {setup.key.replace(/(.{4})/g, "$1 ").trim()}
+              </code>
+              <CopyButton value={setup.key} label="Copy the key" />
+            </span>
           </div>
         </div>
       </div>

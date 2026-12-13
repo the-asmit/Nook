@@ -42,7 +42,7 @@ func (s *Service) Methods(ctx context.Context, userID uuid.UUID) ([]MethodInfo, 
 		if userErr != nil {
 			return nil, fmt.Errorf("read the user: %w", userErr)
 		}
-		out = append(out, MethodInfo{Method: MethodPassword, Email: user.Email, LinkedAt: pw.CreatedAt})
+		out = append(out, MethodInfo{Method: MethodPassword, Email: user.Email, LinkedAt: pw.CreatedAt, LastUsed: pw.LastUsedAt})
 	case !store.IsNotFound(err):
 		return nil, fmt.Errorf("read the password: %w", err)
 	}

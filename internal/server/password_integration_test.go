@@ -74,6 +74,9 @@ func TestPasswordSignUpVerifyAndSignIn(t *testing.T) {
 	if n := e.count("SELECT count(*) FROM sessions WHERE method = 'password' AND revoked_at IS NULL"); n != 1 {
 		t.Fatal("expected one password session")
 	}
+	if info := b.signInInfo(); len(info.Methods) != 1 || info.Methods[0].LastUsed == nil {
+		t.Fatalf("the password's last use is not shown: %+v", info.Methods)
+	}
 	for _, want := range []string{"user.create", "auth.email_verify", "auth.sign_in_failed", "auth.sign_in"} {
 		e.eventuallyAudited(want)
 	}

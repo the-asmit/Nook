@@ -79,6 +79,10 @@ func (a *Accounts) passwordStep(ctx context.Context, rawEmail, pw string, ip *ne
 		return nil, ErrBadCredentials
 	}
 	a.succeed(ctx, backoffAccount, accountKey)
+	if err := a.store.TouchPassword(ctx, user.ID); err != nil {
+		// Only the "last used" shown on the Account page is affected.
+		a.logger.WarnContext(ctx, "record the password's use", "user_id", user.ID.String(), "error", err.Error())
+	}
 	if user.DisabledAt != nil {
 		return nil, ErrUserDisabled
 	}
