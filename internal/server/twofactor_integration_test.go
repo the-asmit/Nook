@@ -163,7 +163,29 @@ func TestRequiredTwoFactor(t *testing.T) {
 	// owner enrolling must not turn it into a full one.
 	other := e.browser()
 	other.passwordSignIn(ida, testPassword)
+	twoFactorOf := func() bool {
+		var users struct {
+			Items []struct {
+				Email     string `json:"email"`
+				TwoFactor bool   `json:"two_factor"`
+			} `json:"items"`
+		}
+		admin.api(http.MethodGet, "/api/v1/admin/users?limit=100", nil, nil).json(t, &users)
+		for _, u := range users.Items {
+			if u.Email == ida {
+				return u.TwoFactor
+			}
+		}
+		t.Fatalf("%s not in the admin's user list", ida)
+		return false
+	}
+	if twoFactorOf() {
+		t.Fatal("admins see two-factor before it was set up")
+	}
 	b.enableTwoFactor()
+	if !twoFactorOf() {
+		t.Fatal("admins do not see that two-factor is on")
+	}
 	if s := other.api(http.MethodGet, "/api/v1/me", nil, nil).status; s != http.StatusUnauthorized {
 		t.Fatalf("the other limited session survived the enrollment: %d", s)
 	}

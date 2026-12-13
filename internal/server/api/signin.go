@@ -227,13 +227,31 @@ type SettingsView struct {
 	RequireTwoFactor bool `json:"require_two_factor"`
 }
 
+// SignInSettingsView are the settings with the sign-in methods the
+// installation offers (NOOK_AUTH_METHODS: read-only here).
+type SignInSettingsView struct {
+	SettingsView
+	Methods []ProviderView `json:"methods"`
+}
+
+func (h *V1) settingsView(s identity.Settings) SignInSettingsView {
+	out := SignInSettingsView{SettingsView: SettingsView{OpenSignup: s.OpenSignup, RequireTwoFactor: s.RequireTwoFactor}, Methods: []ProviderView{}}
+	if h.Accounts != nil {
+		out.Methods = append(out.Methods, ProviderView{Method: identity.MethodPassword, Label: "Email and password"})
+	}
+	for _, conn := range h.Connectors.All() {
+		out.Methods = append(out.Methods, ProviderView{Method: conn.Method(), Label: conn.Label()})
+	}
+	return out
+}
+
 func (h *V1) getSettings(c *gin.Context) {
 	s, err := h.Admin.Settings(c.Request.Context())
 	if err != nil {
 		writeError(c, h.Logger, err)
 		return
 	}
-	c.JSON(http.StatusOK, SettingsView{OpenSignup: s.OpenSignup, RequireTwoFactor: s.RequireTwoFactor})
+	c.JSON(http.StatusOK, h.settingsView(s))
 }
 
 func (h *V1) updateSettings(c *gin.Context) {
@@ -246,5 +264,5 @@ func (h *V1) updateSettings(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
-	c.JSON(http.StatusOK, SettingsView{OpenSignup: s.OpenSignup, RequireTwoFactor: s.RequireTwoFactor})
+	c.JSON(http.StatusOK, h.settingsView(s))
 }

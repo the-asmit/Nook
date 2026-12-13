@@ -4,6 +4,7 @@ package server
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/url"
 	"slices"
@@ -35,16 +36,24 @@ func TestPasswordSignUpVerifyAndSignIn(t *testing.T) {
 		t.Fatal("the link must be stored hashed")
 	}
 	// The password is chosen on the link's page, by whoever got the email.
-	if r := b.confirm(carol, testPassword, testPassword+"x"); r.status != http.StatusBadRequest || !strings.Contains(r.body, "not the same") {
-		t.Fatalf("different passwords: %d", r.status)
+	if bad := b.confirm(carol, testPassword, testPassword+"x"); bad.status != http.StatusBadRequest || !strings.Contains(bad.body, "not the same") {
+		t.Fatalf("different passwords: %d", bad.status)
 	}
 	for _, pw := range []string{"short", "password1234", carol + "1"} {
-		if r := b.confirm(carol, pw, pw); r.status != http.StatusBadRequest || !strings.Contains(r.body, `role="alert"`) {
-			t.Errorf("weak password %q: %d", pw, r.status)
+		if weak := b.confirm(carol, pw, pw); weak.status != http.StatusBadRequest || !strings.Contains(weak.body, `role="alert"`) {
+			t.Errorf("weak password %q: %d", pw, weak.status)
 		}
 	}
-	if r := b.confirm(carol, testPassword, testPassword); r.url.Path != "/signin" || r.url.Query().Get("notice") != "verified" {
+	r = b.confirm(carol, testPassword, testPassword)
+	if r.url.Path != "/signin" || r.url.Query().Get("notice") != "verified" {
 		t.Fatalf("after confirming: %s", r.url)
+	}
+	// The sign-in page knows the address (from a cookie, not the URL), once.
+	if !strings.Contains(r.body, `value="`+html.EscapeString(carol)+`"`) || strings.Contains(r.url.RawQuery, "carol") {
+		t.Fatalf("the verified address is not prefilled: %s %.500s", r.url, r.body)
+	}
+	if strings.Contains(b.get("/signin").body, html.EscapeString(carol)) {
+		t.Fatal("the address is prefilled again on a later visit")
 	}
 	if n := e.count("SELECT count(*) FROM users u JOIN user_passwords p ON p.user_id = u.id WHERE u.email = $1 AND p.hash LIKE '$argon2id$%'", carol); n != 1 {
 		t.Fatal("confirming did not create the account with its argon2id-hashed password")
@@ -122,7 +131,26 @@ func TestOpenSignUpSetting(t *testing.T) {
 	e.browser().signUp(outsider)
 	shared.mailpit.WaitFor(t, outsider, "Your Nook sign-up")
 
-	mustStatus(t, admin.write(http.MethodPut, "/api/v1/admin/settings", map[string]bool{"open_signup": true, "require_two_factor": false}), http.StatusOK, "open sign-up")
+	var settings struct {
+		OpenSignup bool `json:"open_signup"`
+		Methods    []struct {
+			Method string `json:"method"`
+		} `json:"methods"`
+	}
+	r := admin.write(http.MethodPut, "/api/v1/admin/settings", map[string]bool{"open_signup": true, "require_two_factor": false})
+	mustStatus(t, r, http.StatusOK, "open sign-up")
+	r.json(t, &settings)
+	var methods []string
+	for _, m := range settings.Methods {
+		methods = append(methods, m.Method)
+	}
+	if !settings.OpenSignup || !slices.Equal(methods, []string{"password", "google", "github", "oidc"}) {
+		t.Fatalf("settings = %+v (the methods come from NOOK_AUTH_METHODS)", settings)
+	}
+	// The methods are configuration, not a setting.
+	if r := admin.write(http.MethodPut, "/api/v1/admin/settings", map[string]any{"open_signup": true, "require_two_factor": false, "methods": []string{}}); r.status != http.StatusBadRequest {
+		t.Fatalf("methods accepted as a setting: %d", r.status)
+	}
 	b := e.browser()
 	b.signUp(outsider)
 	if r := b.confirm(outsider, testPassword, testPassword); r.url.Query().Get("notice") != "verified" {
@@ -164,12 +192,19 @@ func TestPasswordResetSignsOutEverywhere(t *testing.T) {
 	token := link[strings.Index(link, "token=")+len("token="):]
 
 	r := e.browser()
-	mustStatus(t, r.get(link), http.StatusOK, "reset page")
+	page := r.get(link)
+	mustStatus(t, page, http.StatusOK, "reset page")
+	if page.url.Path != "/reset" || page.url.RawQuery != "" {
+		t.Fatalf("the reset page stayed at %s", page.url)
+	}
 	mustStatus(t, r.postForm("/reset", url.Values{"token": {token}, "password": {"short"}, "password_again": {"short"}}, false), http.StatusBadRequest, "weak new password")
 	const next = "amber valley compass 9083"
 	done := r.postForm("/reset", url.Values{"token": {token}, "password": {next}, "password_again": {next}}, false)
 	if done.url.Path != "/signin" || done.url.Query().Get("notice") != "reset" {
 		t.Fatalf("after reset: %s %d", done.url, done.status)
+	}
+	if !strings.Contains(done.body, `value="`+html.EscapeString(dave)+`"`) {
+		t.Fatal("the address is not prefilled after a reset")
 	}
 	for i, b := range []*browser{b1, b2} {
 		if s := b.api(http.MethodGet, "/api/v1/me", nil, nil).status; s != http.StatusUnauthorized {
@@ -247,5 +282,46 @@ func TestPasswordSignInSlowsDown(t *testing.T) {
 		if r.status != http.StatusTooManyRequests || r.header.Get("Retry-After") != "1" {
 			t.Fatalf("%s after 6 failures: %d Retry-After %q", addr, r.status, r.header.Get("Retry-After"))
 		}
+	}
+}
+
+// TestSignInGoesWhereTheUserBelongs: a return path left in the browser by
+// someone else (their workspace) is not followed; one's own is; and a
+// signed-in browser opening /signin is sent on, unless it is signing in
+// again on purpose.
+func TestSignInGoesWhereTheUserBelongs(t *testing.T) {
+	e := startEnv(t)
+	amy, ben := newAddress("amy"), newAddress("ben")
+	a, b := e.browser(), e.browser()
+	a.newPasswordUser(amy)
+	b.newPasswordUser(ben)
+	slugOf := func(br *browser) string {
+		var ws struct {
+			Items []struct {
+				Slug string `json:"slug"`
+			} `json:"items"`
+		}
+		br.api(http.MethodGet, "/api/v1/workspaces", nil, nil).json(t, &ws)
+		if len(ws.Items) != 1 {
+			t.Fatalf("workspaces = %+v", ws.Items)
+		}
+		return ws.Items[0].Slug
+	}
+	amyWS, benWS := slugOf(a), slugOf(b)
+
+	again := e.browser()
+	if r := again.signInTo(ben, testPassword, "/w/"+amyWS+"/members"); !landedOnDashboard(r) {
+		t.Fatalf("someone else's workspace: landed on %s (%d)", r.url, r.status)
+	}
+	other := e.browser()
+	if r := other.signInTo(ben, testPassword, "/w/"+benWS+"/members"); r.url.Path != "/w/"+benWS+"/members" {
+		t.Fatalf("own workspace: landed on %s", r.url)
+	}
+
+	if r := other.get("/signin?return_to=%2Faccount"); r.url.Path != "/account" {
+		t.Fatalf("a signed-in browser stayed on the sign-in page: %s", r.url)
+	}
+	if r := other.get("/signin?notice=reauth&return_to=%2Faccount"); r.url.Path != "/signin" || !strings.Contains(r.body, `name="password"`) {
+		t.Fatalf("signing in again on purpose: %s %d", r.url, r.status)
 	}
 }

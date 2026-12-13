@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strings"
 	"time"
 	"uuid"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/the-asmit/nook/internal/auth"
 	"github.com/the-asmit/nook/internal/identity"
+	"github.com/the-asmit/nook/internal/store"
 )
 
 func urlQueryEscape(s string) string {
@@ -66,10 +68,36 @@ var signinNotices = map[string]string{
 
 func (h *Handlers) signinPage(c *gin.Context) {
 	ret := auth.SafeReturnPath(c.Query("return_to"))
+	notice := c.Query("notice")
+	// Signing in again on purpose (a change that needs a recent sign-in)
+	// shows the form even with a session.
+	if notice != "reauth" && h.alreadySignedIn(c, ret) {
+		return
+	}
 	h.render(c, http.StatusOK, "signin", signinPage{
 		pageData: pageData{Title: "Sign in"}, ReturnTo: ret, Providers: h.providers(ret),
-		Password: h.PasswordEnabled, Notice: signinNotices[c.Query("notice")],
+		Password: h.PasswordEnabled, Notice: signinNotices[notice], Email: h.rememberedEmail(c),
 	})
+}
+
+// alreadySignedIn sends a browser that has a session on (to ret, or to
+// setting up two-factor) and reports whether it did.
+func (h *Handlers) alreadySignedIn(c *gin.Context, ret string) bool {
+	p, err := h.currentUser(c)
+	if err != nil {
+		// The form still works; signing in replaces whatever is there.
+		h.Logger.ErrorContext(c.Request.Context(), "check for a session", "error", err.Error())
+		return false
+	}
+	if p == nil {
+		return false
+	}
+	if p.TwoFactorSetup {
+		c.Redirect(http.StatusSeeOther, "/account/two-factor")
+		return true
+	}
+	c.Redirect(http.StatusSeeOther, h.landing(c, p.User.ID, ret))
+	return true
 }
 
 // login starts a provider's authorization-code flow for signing in. The
@@ -134,7 +162,30 @@ func (h *Handlers) callback(c *gin.Context) {
 		return
 	}
 	site.SetCookie(c.Writer, auth.SessionCookie, res.RawSession, res.Session.AbsoluteExpiresAt)
-	c.Redirect(http.StatusSeeOther, flow.ReturnTo)
+	c.Redirect(http.StatusSeeOther, h.landing(c, res.User.ID, flow.ReturnTo))
+}
+
+// landing is where a fresh sign-in goes: returnTo, unless it is a
+// workspace page the user cannot open. Such a link is usually left in the
+// browser by someone else who was signed in before (their page sent the
+// browser to sign in again); the user then starts at their own workspace.
+func (h *Handlers) landing(c *gin.Context, userID uuid.UUID, returnTo string) string {
+	ret := auth.SafeReturnPath(returnTo)
+	rest, isWorkspace := strings.CutPrefix(ret, "/w/")
+	if !isWorkspace {
+		return ret
+	}
+	slug, _, _ := strings.Cut(rest, "/")
+	slug, _, _ = strings.Cut(slug, "?")
+	slug, _, _ = strings.Cut(slug, "#")
+	_, err := h.Store.GetWorkspaceForMember(c.Request.Context(), store.GetWorkspaceForMemberParams{Slug: slug, UserID: userID})
+	if err != nil {
+		if !store.IsNotFound(err) {
+			h.Logger.ErrorContext(c.Request.Context(), "check the page to return to", "error", err.Error())
+		}
+		return "/"
+	}
+	return ret
 }
 
 // finishFlow checks the callback against the stored flow and redeems the

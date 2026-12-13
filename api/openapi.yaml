@@ -798,10 +798,10 @@ paths:
       summary: The installation's sign-in settings
       responses:
         "200":
-          description: The settings.
+          description: The settings, and the sign-in methods the installation offers.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Settings" }
+              schema: { $ref: "#/components/schemas/SignInSettings" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
     put:
@@ -820,10 +820,10 @@ paths:
             schema: { $ref: "#/components/schemas/Settings" }
       responses:
         "200":
-          description: The new settings.
+          description: The new settings, and the sign-in methods the installation offers.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Settings" }
+              schema: { $ref: "#/components/schemas/SignInSettings" }
         "400": { $ref: "#/components/responses/Invalid" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2515,6 +2515,21 @@ components:
       properties:
         open_signup: { type: boolean }
         require_two_factor: { type: boolean }
+    SignInSettings:
+      allOf:
+        - $ref: "#/components/schemas/Settings"
+        - type: object
+          required: [methods]
+          properties:
+            methods:
+              type: array
+              description: The sign-in methods the installation offers (NOOK_AUTH_METHODS; set in the server's configuration, not here).
+              items:
+                type: object
+                required: [method, label]
+                properties:
+                  method: { type: string, enum: [password, google, github, oidc] }
+                  label: { type: string }
     Workspace:
       type: object
       required: [id, name, slug, personal, role, created_at]
@@ -2573,12 +2588,15 @@ components:
       allOf:
         - $ref: "#/components/schemas/User"
         - type: object
-          required: [disabled_at, sign_in_methods]
+          required: [disabled_at, sign_in_methods, two_factor]
           properties:
             disabled_at: { type: [string, "null"], format: date-time }
             sign_in_methods:
               type: array
               items: { type: string, enum: [password, google, github, oidc] }
+            two_factor:
+              type: boolean
+              description: Whether the user's password sign-ins need a code from an authenticator.
     NodeStatus:
       type: string
       enum: [joining, ready, suspect, dead, draining, removed]
