@@ -144,8 +144,10 @@ type DeploymentSummary struct {
 	Number    int32     `json:"number"`
 	Status    string    `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
-	// CreatedBy is the email of who started it (null if unknown).
+	// CreatedBy is the email of who started it (null if Nook did).
 	CreatedBy *string `json:"created_by"`
+	// NookCause says why Nook made the release ("" when a person did).
+	NookCause string `json:"nook_cause"`
 }
 
 func (h *V1) appListItem(ctx context.Context, ws string, row *store.ListAppSummariesRow) AppListItem {
@@ -155,6 +157,9 @@ func (h *V1) appListItem(ctx context.Context, ws string, row *store.ListAppSumma
 	if row.LatestNumber != nil && row.LatestStatus != nil && row.LatestCreatedAt != nil {
 		v.LatestDeployment = &DeploymentSummary{
 			Number: *row.LatestNumber, Status: string(*row.LatestStatus), CreatedAt: *row.LatestCreatedAt, CreatedBy: row.LatestCreatedBy,
+		}
+		if row.LatestNookCause != nil {
+			v.LatestDeployment.NookCause = *row.LatestNookCause
 		}
 	}
 	return v
