@@ -57,6 +57,10 @@ type BuildEvents interface {
 	// AgentConnected reconciles the node's builds with the ones its agent
 	// still reports as running.
 	AgentConnected(ctx context.Context, nodeID uuid.UUID, activeIDs []string) error
+	// CancelStaleBuilds stops builds the agent still runs but the control
+	// plane no longer counts as the node's (declared lost meanwhile). It
+	// sends commands, so it runs once the session can deliver them.
+	CancelStaleBuilds(ctx context.Context, nodeID uuid.UUID, activeIDs []string)
 }
 
 // RuntimeEvents receives what agents report about app instances and logs
