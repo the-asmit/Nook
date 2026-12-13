@@ -150,7 +150,7 @@ function MenuLayer({
       aria-label={label}
       popover="manual"
       inert={leaving}
-      className={`fixed inset-auto m-0 rounded-lg border border-line bg-surface p-1 text-fg shadow-float ${
+      className={`nook-gloss fixed inset-auto m-0 rounded-lg p-1 text-fg ${
         leaving ? "animate-pop-out" : "animate-pop-in"
       } ${className}`}
     >

@@ -135,7 +135,7 @@ export function Access() {
                 key={m.value}
                 className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 ${
                   mode === m.value
-                    ? "border-fg bg-surface"
+                    ? "nook-corner border-fg bg-surface shadow-card"
                     : "border-line bg-surface hover:border-line-strong"
                 } ${unavailable ? "cursor-not-allowed opacity-60" : ""}`}
               >

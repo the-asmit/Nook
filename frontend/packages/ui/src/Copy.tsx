@@ -46,7 +46,7 @@ export function CommandBlock({ command, label = "Copy command" }: { command: str
       <code className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden py-1 text-xs leading-5 whitespace-pre">
         {command}
       </code>
-      <span className="text-log-muted [&_button:hover]:bg-white/10 [&_button:hover]:text-log-fg [&_button]:text-log-muted">
+      <span className="text-log-muted [&_button:hover]:bg-hover [&_button:hover]:text-log-fg [&_button]:text-log-muted">
         <CopyButton value={command} label={label} />
       </span>
     </div>

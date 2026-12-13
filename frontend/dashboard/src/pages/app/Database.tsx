@@ -60,7 +60,7 @@ export function Database() {
     const err = db.error;
     if (err instanceof ApiError && err.code === "databases_not_configured") {
       return (
-        <EmptyState title="App databases are not set up on this installation">
+        <EmptyState title="App databases are not set up on this installation" art="databases">
           <p>{err.message}</p>
           <p>An instance admin enables them on the App database server page.</p>
         </EmptyState>
@@ -68,7 +68,7 @@ export function Database() {
     }
     if (err instanceof ApiError && err.status === 404) {
       return (
-        <EmptyState title="This app has no database yet">
+        <EmptyState title="This app has no database yet" art="databases">
           <p>
             Give it its own PostgreSQL database. Nook sets DATABASE_URL for the app, redeploys it and backs
             the database up continuously.

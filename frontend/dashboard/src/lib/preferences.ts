@@ -4,7 +4,9 @@ import { useCallback, useSyncExternalStore } from "react";
  * UI preferences, the only things the dashboard keeps in the browser: the
  * theme and whether the sidebar is collapsed. Never tokens, never user
  * data. Storage can be unavailable (private windows, blocked site data), so
- * every access falls back to the default.
+ * every access falls back to the default. The theme is also kept in the
+ * nook_theme cookie, which the server-rendered pages read and their theme
+ * link sets (internal/server/web/theme.go), so both agree.
  */
 interface Preferences {
   theme: "system" | "light" | "dark";
@@ -17,7 +19,27 @@ const allowed: { [K in keyof Preferences]: readonly Preferences[K][] } = {
   sidebar: ["expanded", "collapsed"],
 };
 
+const themeCookie = "nook_theme";
+
+/** The theme the server-rendered pages remembered, if any. */
+function cookieTheme(): Preferences["theme"] | null {
+  // eslint-disable-next-line no-restricted-properties -- UI preferences only (see above).
+  const match = /(?:^|;\s*)nook_theme=(light|dark)(?:;|$)/.exec(document.cookie);
+  return (match?.[1] as "light" | "dark" | undefined) ?? null;
+}
+
+function writeThemeCookie(theme: Preferences["theme"]) {
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  const value = theme === "system" ? "=; Max-Age=0" : `=${theme}; Max-Age=31536000`;
+  // eslint-disable-next-line no-restricted-properties -- UI preferences only (see above).
+  document.cookie = `${themeCookie}${value}; Path=/; SameSite=Lax${secure}`;
+}
+
 function read<K extends keyof Preferences>(key: K): Preferences[K] {
+  if (key === "theme") {
+    const fromCookie = cookieTheme();
+    if (fromCookie) return fromCookie as Preferences[K];
+  }
   try {
     // eslint-disable-next-line no-restricted-globals -- UI preferences only (see above).
     const value = localStorage.getItem(`nook.${key}`) as Preferences[K] | null;
@@ -67,7 +89,16 @@ function subscribe(listener: () => void) {
 export function setPreference<K extends keyof Preferences>(key: K, value: Preferences[K]) {
   current[key] = value;
   write(key, value);
-  if (key === "theme") applyTheme(value as Preferences["theme"]);
+  if (key === "theme") writeThemeCookie(value as Preferences["theme"]);
+  if (key === "theme") {
+    const apply = () => {
+      applyTheme(value as Preferences["theme"]);
+    };
+    // The page crossfades into the new theme (View Transitions; the CSS
+    // turns it off under reduced motion).
+    if (typeof document.startViewTransition === "function") document.startViewTransition(apply);
+    else apply();
+  }
   for (const l of listeners) l();
 }
 

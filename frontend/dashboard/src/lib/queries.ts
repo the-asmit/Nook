@@ -41,6 +41,7 @@ export const keys = {
   members: (ws: string) => ["ws", ws, "members"] as const,
   invitations: (ws: string) => ["ws", ws, "invitations"] as const,
   databases: (ws: string) => ["ws", ws, "databases"] as const,
+  workspaceUsage: (ws: string) => ["ws", ws, "usage"] as const,
   tokens: ["tokens"] as const,
   signIn: ["me", "sign-in"] as const,
   settings: ["admin", "settings"] as const,
@@ -84,6 +85,15 @@ export function useWorkspace(ws: string) {
 
 /** How often a view refreshes: quickly while something is changing. */
 export const poll = { changing: 2000, steady: 15000 } as const;
+
+/** What the workspace uses against its quota (any member). */
+export function useWorkspaceUsage(ws: string) {
+  return useQuery({
+    queryKey: keys.workspaceUsage(ws),
+    queryFn: () => unwrap(client.GET("/api/v1/workspaces/{slug}/usage", { params: { path: { slug: ws } } })),
+    refetchInterval: poll.steady,
+  });
+}
 
 const changingHealth = new Set<Schemas["AppHealth"]>(["starting", "waking", "unhealthy"]);
 const changingDeployments = new Set<Schemas["DeploymentStatus"]>([

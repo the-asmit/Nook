@@ -56,7 +56,7 @@ export function Databases() {
       ) : databases.isError ? (
         <ErrorState error={databases.error} onRetry={() => void databases.refetch()} />
       ) : databases.data.items.length === 0 ? (
-        <EmptyState title="No app has a database yet">
+        <EmptyState title="No app has a database yet" art="databases">
           <p>
             Open an app and create one on its Database tab, or with the CLI. Nook sets DATABASE_URL and
             redeploys the app.

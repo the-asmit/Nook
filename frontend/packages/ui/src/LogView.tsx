@@ -57,7 +57,7 @@ export function LogView({
         const el = e.currentTarget;
         pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
       }}
-      className="h-[28rem] overflow-auto rounded-lg border border-line bg-log-bg px-4 py-3 font-mono text-xs leading-5 text-log-fg"
+      className="h-[28rem] overflow-auto overscroll-contain rounded-lg border border-line bg-log-bg px-4 py-3 font-mono text-[0.8125rem] leading-5 text-log-fg"
     >
       {lines.length === 0 ? (
         <p className="text-log-muted">{empty}</p>

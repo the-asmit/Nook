@@ -65,12 +65,12 @@ export function Deployments() {
     await navigate(`${created.number}`);
   };
 
-  if (deployments.isPending) return <SkeletonTable label="Loading deployments" columns={6} />;
+  if (deployments.isPending) return <SkeletonTable label="Loading deployments" columns={7} />;
   if (deployments.isError)
     return <ErrorState error={deployments.error} onRetry={() => void deployments.refetch()} />;
   if (deployments.items.length === 0) {
     return (
-      <EmptyState title="No deployments yet">
+      <EmptyState title="No deployments yet" art="deployments">
         <p>Build and release the app from its folder:</p>
         <div className="mx-auto max-w-sm">
           <CommandBlock command="nook deploy" />
@@ -88,8 +88,10 @@ export function Deployments() {
         <thead>
           <tr>
             <Th>Deployment</Th>
+            <Th>Kind</Th>
             <Th>Status</Th>
             <Th>Started</Th>
+            <Th>By</Th>
             <Th>Duration</Th>
             <Th>Image</Th>
             <Th className="text-right">
@@ -103,26 +105,29 @@ export function Deployments() {
             const changing = deploymentChanging(d, app);
             return (
               <Tr key={d.number}>
-                <Td>
+                {/* One line per deployment: every value has its own column. */}
+                <Td className="whitespace-nowrap">
                   <Link to={String(d.number)} className="font-mono text-sm text-fg hover:underline">
                     #{d.number}
                   </Link>
-                  <p className="mt-0.5 text-xs text-muted">{kindLabel(d)}</p>
                 </Td>
+                <Td className="whitespace-nowrap text-secondary">{kindLabel(d)}</Td>
                 <Td className="whitespace-nowrap">
                   <StatusLabel status={deploymentStatus(d.status)} />
                   {d.number === app.live_deployment && d.status !== "live" ? (
-                    <p className="mt-0.5 text-xs text-muted">Serving</p>
+                    <span className="ml-2 text-xs text-muted">serving</span>
                   ) : null}
                 </Td>
                 <Td className="whitespace-nowrap">
                   <RelativeTime at={d.created_at} />
-                  {d.created_by ? <p className="mt-0.5 text-xs text-muted">{d.created_by}</p> : null}
+                </Td>
+                <Td className="max-w-48 truncate text-secondary" title={d.created_by ?? undefined}>
+                  {d.created_by ?? <span className="text-muted">Not recorded</span>}
                 </Td>
                 <Td className="whitespace-nowrap text-secondary">
                   {end ? duration(d.created_at, end) : changing ? "In progress" : ""}
                 </Td>
-                <Td>
+                <Td className="whitespace-nowrap">
                   {d.image_digest ? (
                     <span className="font-mono text-xs text-secondary" title={d.image_digest}>
                       {short(d.image_digest)}

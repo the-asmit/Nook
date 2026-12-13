@@ -1,7 +1,6 @@
-import { Button, InlineError } from "@nook/ui";
+import { Button, InlineError, Mark } from "@nook/ui";
 import { useId } from "react";
 
-import { Mark } from "../components/shell/Mark";
 import { useSession, useSignOut, useTitle } from "../lib/session";
 import {
   EnableButton,
@@ -29,7 +28,7 @@ export function RequiredTwoFactor() {
   if (codes) {
     step = (
       <>
-        <h1 className="text-xl font-medium text-fg">Two-factor is on</h1>
+        <h1 className="text-2xl font-semibold tracking-title text-fg">Two-factor is on</h1>
         <RecoveryCodes codes={codes} />
         <div className="flex justify-end">
           <Button
@@ -47,7 +46,7 @@ export function RequiredTwoFactor() {
   } else if (begin.data) {
     step = (
       <>
-        <h1 className="text-xl font-medium text-fg">Scan the code</h1>
+        <h1 className="text-2xl font-semibold tracking-title text-fg">Scan the code</h1>
         <ScanStep setup={begin.data} formId={formId} enable={enable} />
         <div className="flex justify-end">
           <EnableButton formId={formId} enable={enable} />
@@ -57,7 +56,7 @@ export function RequiredTwoFactor() {
   } else {
     step = (
       <>
-        <h1 className="text-xl font-medium text-fg">Set up two-factor to continue</h1>
+        <h1 className="text-2xl font-semibold tracking-title text-fg">Set up two-factor to continue</h1>
         <p className="text-base text-secondary">
           This installation requires two-factor for accounts that sign in with a password. You need an
           authenticator app on your phone; it takes about a minute.

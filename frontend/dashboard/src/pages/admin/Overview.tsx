@@ -1,9 +1,11 @@
 import {
   bytes,
+  CountUp,
   ErrorState,
   PageHeader,
   Panel,
   RelativeTime,
+  SegmentBar,
   Skeleton,
   SkeletonPanel,
   StatusLabel,
@@ -64,8 +66,8 @@ function Card({
   return (
     <Panel>
       <h2 className="text-sm text-secondary">{title}</h2>
-      <p className="mt-1 text-2xl font-medium text-fg tabular-nums">
-        {figure}
+      <p className="mt-1 text-2xl font-semibold tracking-title text-fg tabular-nums">
+        {typeof figure === "number" ? <CountUp value={figure} /> : figure}
         <span className="ml-2 text-base font-normal text-muted">{unit}</span>
       </p>
       <div className="mt-4 border-t border-line pt-3 text-sm">{children}</div>
@@ -78,19 +80,13 @@ const mb = 1024 * 1024;
 /** Reserved memory against what the live nodes have. */
 function MemoryBar({ memory }: { memory: Overview["memory"] }) {
   const total = memory.total_bytes / mb;
-  const reserved = Math.min(memory.reserved_mb, total);
-  const pct = total > 0 ? (reserved / total) * 100 : 0;
   return (
-    <svg
-      role="img"
-      aria-label={`${bytes(memory.reserved_mb * mb)} of ${bytes(memory.total_bytes)} reserved`}
-      className="block h-2 w-full overflow-hidden rounded-full"
-      viewBox="0 0 100 2"
-      preserveAspectRatio="none"
-    >
-      <rect width="100" height="2" className="fill-raised" />
-      {pct > 0 ? <rect width={pct} height="2" className="fill-fg" /> : null}
-    </svg>
+    <SegmentBar
+      segments={[{ value: Math.min(memory.reserved_mb, total), tone: "step-1" }]}
+      total={Math.max(total, 1)}
+      height={8}
+      label={`${bytes(memory.reserved_mb * mb)} of ${bytes(memory.total_bytes)} reserved`}
+    />
   );
 }
 
@@ -212,7 +208,9 @@ export function AdminOverview() {
                 <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-fg" />
                 Reserved by running instances
               </span>
-              <span className="text-fg tabular-nums">{bytes(o.memory.reserved_mb * mb)}</span>
+              <span className="whitespace-nowrap text-fg tabular-nums">
+                {bytes(o.memory.reserved_mb * mb)}
+              </span>
             </li>
             <li className="flex items-center justify-between gap-3 py-1.5">
               <span className="flex items-center gap-2 text-secondary">
@@ -220,7 +218,9 @@ export function AdminOverview() {
                 <span aria-hidden="true" className="size-2.5" />
                 Released by {o.memory.sleeping_apps} sleeping {o.memory.sleeping_apps === 1 ? "app" : "apps"}
               </span>
-              <span className="text-fg tabular-nums">{bytes(o.memory.freed_by_sleeping_mb * mb)}</span>
+              <span className="whitespace-nowrap text-fg tabular-nums">
+                {bytes(o.memory.freed_by_sleeping_mb * mb)}
+              </span>
             </li>
           </ul>
         </Card>

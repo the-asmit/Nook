@@ -3,6 +3,7 @@ import { Icon, LogOut, Menu, Monitor, Moon, Spinner, Sun, useToast } from "@nook
 import { usePreference } from "../../lib/preferences";
 import { useSession, useSignOut } from "../../lib/session";
 import { useServerInfo, versionLabel } from "../../lib/version";
+import { ThemeToggle } from "./ThemeToggle";
 
 /** Two letters for the avatar fallback: "Alice Smith" becomes "AS". */
 export function initials(name: string, email: string): string {
@@ -22,7 +23,7 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
   const [theme, setTheme] = usePreference("theme");
   const avatar = me.user.avatar_url.startsWith("https://") ? me.user.avatar_url : "";
   return (
-    <div className={`flex gap-1 ${collapsed ? "flex-col" : "items-center"}`}>
+    <div className={`flex gap-1.5 ${collapsed ? "flex-col items-center" : "items-center"}`}>
       <div className="min-w-0 flex-1">
         <Menu
           label="Account"
@@ -66,7 +67,7 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
               ) : (
                 <span
                   aria-hidden="true"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-xs font-medium text-secondary"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line-strong bg-raised text-xs font-semibold text-secondary"
                 >
                   {initials(me.user.name, me.user.email)}
                 </span>
@@ -81,6 +82,7 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
           }
         />
       </div>
+      <ThemeToggle />
       <button
         type="button"
         onClick={() => {
