@@ -1,177 +1,216 @@
-@import "@fontsource-variable/ibm-plex-sans";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 @import "tailwindcss";
+@import "./motion.css";
+@import "./tables.css";
 
 /* The components of this package use Tailwind classes; scan them. */
 @source "./";
 
 /*
- * Nook's design tokens (docs/design/direction.md). One neutral graphite ramp
- * per theme, three text roles, one cobalt accent for primary actions (a
- * lighter cobalt for links and focus where the fill would be too dark to
- * read as text), and a color per status that appears only on status lamps.
- * Each theme is designed on its own: the dark theme gets depth from surface
- * steps and hairlines, the light one from a slightly darker sidebar and soft
- * neutral shadows on floating layers. Every text role meets WCAG AA on every
- * surface of its theme.
+ * Nook's design tokens (DESIGN.md). A monochrome foundation: neutral greys
+ * in OKLCH, near-black or near-white primary buttons, and one vivid accent
+ * ("signal cyan") used sparingly: focus rings, the current page and tab,
+ * and things that are live or in progress. Status colors (desaturated
+ * green, amber, red and grey) appear only on status dots. Each theme is
+ * designed on its own: dark gets depth from surface steps, hairlines and a
+ * faint highlight along the top edge of raised surfaces; light from soft
+ * neutral shadows. Every text role meets WCAG AA on every surface of its
+ * theme (tokens.test.ts).
  *
  * The theme follows the system unless the viewer picked one
  * (data-theme on <html>, remembered in the browser as a UI preference).
  */
 :root {
   color-scheme: light;
-  --canvas: #f7f7f5;
-  --sidebar: #efefec;
-  --surface: #ffffff;
-  --raised: #ebebe8;
-  --hover: #f2f2ef;
-  --line: #e3e3df;
-  --line-strong: #cfcfca;
-  --fg: #18181a;
-  --secondary: #4b4b50;
-  --muted: #67676c;
-  --accent: #1f5bd6;
-  --accent-hover: #1a4db8;
-  --accent-fg: #ffffff;
-  --focus: #1f5bd6;
-  --link: #1f5bd6;
-  --ok: #1a7f37;
-  --busy: #0e7490;
-  --sleep: #5b6b8c;
-  --warn: #a16207;
-  --bad: #c62b2b;
-  --bad-fg: #ffffff;
-  --fail: #c2410c;
-  --off: #71717a;
-  --bad-surface: #fcf2f1;
-  --warn-surface: #fbf5e6;
-  --log-bg: #18181a;
-  --log-fg: #e6e6e8;
-  --log-muted: #a3a3aa;
-  --log-err: #ff9b94;
+  --canvas: oklch(0.985 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --surface: oklch(1 0 0);
+  --raised: oklch(0.955 0 0);
+  --hover: oklch(0.97 0 0);
+  --line: oklch(0.92 0 0);
+  --line-strong: oklch(0.87 0 0);
+  --fg: oklch(0.205 0 0);
+  --secondary: oklch(0.44 0 0);
+  --muted: oklch(0.51 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-hover: oklch(0.32 0 0);
+  --primary-fg: oklch(0.99 0 0);
+  --accent: oklch(0.54 0.11 218);
+  --accent-hover: oklch(0.5 0.1 220);
+  --accent-fg: oklch(0.99 0 0);
+  --accent-soft: oklch(0.54 0.11 218 / 0.1);
+  --focus: oklch(0.54 0.11 218);
+  --link: oklch(0.48 0.1 222);
+  --ok: oklch(0.56 0.11 155);
+  --busy: oklch(0.54 0.11 218);
+  --sleep: oklch(0.58 0 0);
+  --warn: oklch(0.6 0.12 70);
+  --bad: oklch(0.55 0.17 25);
+  --bad-fg: oklch(0.99 0 0);
+  --fail: oklch(0.55 0.17 25);
+  --off: oklch(0.58 0 0);
+  --bad-surface: oklch(0.97 0.014 25);
+  --warn-surface: oklch(0.975 0.022 85);
+  --log-bg: oklch(0.975 0 0);
+  --log-fg: oklch(0.26 0 0);
+  --log-muted: oklch(0.5 0 0);
+  --log-err: oklch(0.5 0.15 25);
   /* A QR code reads dark on light in both themes: scanners expect it. */
-  --qr-dark: #18181a;
-  --qr-light: #ffffff;
-  --overlay: rgb(24 24 26 / 0.32);
-  --float-shadow: 0 8px 24px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.06);
+  --qr-dark: oklch(0.205 0 0);
+  --qr-light: oklch(1 0 0);
+  --overlay: oklch(0.2 0 0 / 0.28);
+  --glass: oklch(1 0 0 / 0.86);
+  --gloss: linear-gradient(180deg, oklch(1 0 0) 0%, oklch(0.985 0 0) 100%);
+  --header-glow: radial-gradient(60% 140% at 10% 0%, oklch(0.8 0.1 205 / 0.16), transparent 70%);
+  --accent-glow: oklch(0.75 0.11 205 / 0.16);
+  --card-shadow: 0 1px 2px oklch(0 0 0 / 0.05), 0 4px 12px -4px oklch(0 0 0 / 0.07);
+  --float-shadow: 0 1px 2px oklch(0 0 0 / 0.05), 0 12px 32px -8px oklch(0 0 0 / 0.18);
 
-  /* Motion: one curve, three durations. Leaving is the fastest. */
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Motion: ease-out on enter, ease-in on exit; 150, 200 and 300 ms. */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
   --motion-exit: 150ms;
   --motion-enter: 200ms;
-  --motion-layout: 250ms;
+  --motion-layout: 300ms;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --canvas: #121214;
-    --sidebar: #0d0d0f;
-    --surface: #18181b;
-    --raised: #222226;
-    --hover: #1d1d20;
-    --line: #29292d;
-    --line-strong: #3a3a40;
-    --fg: #ececee;
-    --secondary: #a9a9b0;
-    --muted: #8e8e95;
-    --accent: #2f63e0;
-    --accent-hover: #3769e8;
-    --accent-fg: #ffffff;
-    --link: #6b9bff;
-    --focus: #6b9bff;
-    --ok: #3fb950;
-    --busy: #22b8cf;
-    --sleep: #8d9bb8;
-    --warn: #d6a33a;
-    --bad: #f0625d;
-    --bad-fg: #1a0b0a;
-    --fail: #f08a4b;
-    --off: #8e8e95;
-    --bad-surface: #2a1615;
-    --warn-surface: #2a2212;
-    --log-bg: #0d0d0f;
-    --log-fg: #e6e6e8;
-    --log-muted: #a3a3aa;
-    --log-err: #ff9b94;
-    --qr-dark: #18181a;
-    --qr-light: #ffffff;
-    --overlay: rgb(0 0 0 / 0.56);
-    --float-shadow: 0 0 0 1px var(--line);
+    --canvas: oklch(0.145 0 0);
+    --sidebar: oklch(0.145 0 0);
+    --surface: oklch(0.178 0 0);
+    --raised: oklch(0.225 0 0);
+    --hover: oklch(0.205 0 0);
+    --line: oklch(1 0 0 / 0.08);
+    --line-strong: oklch(1 0 0 / 0.14);
+    --fg: oklch(0.97 0 0);
+    --secondary: oklch(0.79 0 0);
+    --muted: oklch(0.66 0 0);
+    --primary: oklch(0.97 0 0);
+    --primary-hover: oklch(0.88 0 0);
+    --primary-fg: oklch(0.145 0 0);
+    --accent: oklch(0.82 0.13 200);
+    --accent-hover: oklch(0.86 0.12 200);
+    --accent-fg: oklch(0.145 0 0);
+    --accent-soft: oklch(0.82 0.13 200 / 0.12);
+    --focus: oklch(0.82 0.13 200);
+    --link: oklch(0.82 0.13 200);
+    --ok: oklch(0.74 0.1 155);
+    --busy: oklch(0.82 0.13 200);
+    --sleep: oklch(0.6 0 0);
+    --warn: oklch(0.8 0.1 80);
+    --bad: oklch(0.68 0.13 25);
+    --bad-fg: oklch(0.145 0 0);
+    --fail: oklch(0.68 0.13 25);
+    --off: oklch(0.6 0 0);
+    --bad-surface: oklch(0.21 0.025 25);
+    --warn-surface: oklch(0.21 0.022 80);
+    --log-bg: oklch(0.12 0 0);
+    --log-fg: oklch(0.9 0 0);
+    --log-muted: oklch(0.64 0 0);
+    --log-err: oklch(0.78 0.11 25);
+    --qr-dark: oklch(0.205 0 0);
+    --qr-light: oklch(1 0 0);
+    --overlay: oklch(0 0 0 / 0.6);
+    --glass: oklch(0.225 0 0 / 0.82);
+    --gloss: linear-gradient(180deg, oklch(1 0 0 / 0.07) 0%, oklch(1 0 0 / 0.02) 40%, oklch(1 0 0 / 0) 100%);
+    --header-glow: radial-gradient(55% 140% at 10% 0%, oklch(0.82 0.13 200 / 0.1), transparent 70%);
+    --accent-glow: oklch(0.82 0.13 200 / 0.14);
+    --card-shadow: inset 0 1px 0 oklch(1 0 0 / 0.05);
+    --float-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.08), 0 0 0 1px oklch(1 0 0 / 0.06), 0 24px 48px -12px oklch(0 0 0 / 0.7);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #121214;
-  --sidebar: #0d0d0f;
-  --surface: #18181b;
-  --raised: #222226;
-  --hover: #1d1d20;
-  --line: #29292d;
-  --line-strong: #3a3a40;
-  --fg: #ececee;
-  --secondary: #a9a9b0;
-  --muted: #8e8e95;
-  --accent: #2f63e0;
-  --accent-hover: #3769e8;
-  --accent-fg: #ffffff;
-  --link: #6b9bff;
-  --focus: #6b9bff;
-  --ok: #3fb950;
-  --busy: #22b8cf;
-  --sleep: #8d9bb8;
-  --warn: #d6a33a;
-  --bad: #f0625d;
-  --bad-fg: #1a0b0a;
-  --fail: #f08a4b;
-  --off: #8e8e95;
-  --bad-surface: #2a1615;
-  --warn-surface: #2a2212;
-  --log-bg: #0d0d0f;
-  --log-fg: #e6e6e8;
-  --log-muted: #a3a3aa;
-  --log-err: #ff9b94;
-  --qr-dark: #18181a;
-  --qr-light: #ffffff;
-  --overlay: rgb(0 0 0 / 0.56);
-  --float-shadow: 0 0 0 1px var(--line);
+  --canvas: oklch(0.145 0 0);
+  --sidebar: oklch(0.145 0 0);
+  --surface: oklch(0.178 0 0);
+  --raised: oklch(0.225 0 0);
+  --hover: oklch(0.205 0 0);
+  --line: oklch(1 0 0 / 0.08);
+  --line-strong: oklch(1 0 0 / 0.14);
+  --fg: oklch(0.97 0 0);
+  --secondary: oklch(0.79 0 0);
+  --muted: oklch(0.66 0 0);
+  --primary: oklch(0.97 0 0);
+  --primary-hover: oklch(0.88 0 0);
+  --primary-fg: oklch(0.145 0 0);
+  --accent: oklch(0.82 0.13 200);
+  --accent-hover: oklch(0.86 0.12 200);
+  --accent-fg: oklch(0.145 0 0);
+  --accent-soft: oklch(0.82 0.13 200 / 0.12);
+  --focus: oklch(0.82 0.13 200);
+  --link: oklch(0.82 0.13 200);
+  --ok: oklch(0.74 0.1 155);
+  --busy: oklch(0.82 0.13 200);
+  --sleep: oklch(0.6 0 0);
+  --warn: oklch(0.8 0.1 80);
+  --bad: oklch(0.68 0.13 25);
+  --bad-fg: oklch(0.145 0 0);
+  --fail: oklch(0.68 0.13 25);
+  --off: oklch(0.6 0 0);
+  --bad-surface: oklch(0.21 0.025 25);
+  --warn-surface: oklch(0.21 0.022 80);
+  --log-bg: oklch(0.12 0 0);
+  --log-fg: oklch(0.9 0 0);
+  --log-muted: oklch(0.64 0 0);
+  --log-err: oklch(0.78 0.11 25);
+  --qr-dark: oklch(0.205 0 0);
+  --qr-light: oklch(1 0 0);
+  --overlay: oklch(0 0 0 / 0.6);
+  --glass: oklch(0.225 0 0 / 0.82);
+  --gloss: linear-gradient(180deg, oklch(1 0 0 / 0.07) 0%, oklch(1 0 0 / 0.02) 40%, oklch(1 0 0 / 0) 100%);
+  --header-glow: radial-gradient(55% 140% at 10% 0%, oklch(0.82 0.13 200 / 0.1), transparent 70%);
+  --accent-glow: oklch(0.82 0.13 200 / 0.14);
+  --card-shadow: inset 0 1px 0 oklch(1 0 0 / 0.05);
+  --float-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.08), 0 0 0 1px oklch(1 0 0 / 0.06), 0 24px 48px -12px oklch(0 0 0 / 0.7);
 }
 
 @theme inline {
-  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Type scale: nothing below 13px, tables 14px, body 16px. */
+  /* Type scale: nothing below 13px, tables 14px, body 16px; headings
+     tracked tight, figures in tabular numbers. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.125rem;
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.25rem;
   --text-base: 1rem;
   --text-base--line-height: 1.5rem;
-  --text-lg: 1.125rem;
-  --text-lg--line-height: 1.625rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
   --text-xl: 1.5rem;
   --text-xl--line-height: 2rem;
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 2.125rem;
+  --tracking-title: -0.035em;
+  --tracking-heading: -0.02em;
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 
   --ease-out: var(--ease);
+  --ease-in: var(--ease-in);
   --default-transition-duration: 150ms;
   --default-transition-timing-function: var(--ease);
   --animate-fade-in: nook-fade-in var(--motion-enter) var(--ease) both;
   --animate-row-in: nook-row-in var(--motion-enter) var(--ease) both;
   --animate-pop-in: nook-pop-in var(--motion-enter) var(--ease) both;
-  --animate-pop-out: nook-pop-out var(--motion-exit) var(--ease) both;
-  --animate-toast-in: nook-toast-in var(--motion-layout) var(--ease) both;
-  --animate-skeleton: nook-skeleton 1.2s var(--ease) infinite alternate;
+  --animate-pop-out: nook-pop-out var(--motion-exit) var(--ease-in) both;
+  --animate-toast-in: nook-toast-in var(--motion-enter) var(--ease) both;
+  --animate-route-in: nook-route-in var(--motion-enter) var(--ease) both;
+  --animate-grow: nook-grow var(--motion-layout) var(--ease) 80ms both;
+  --animate-skeleton: nook-skeleton 1.2s ease-in-out infinite alternate;
   --shadow-float: var(--float-shadow);
+  --shadow-card: var(--card-shadow);
 
   --color-canvas: var(--canvas);
   --color-sidebar: var(--sidebar);
@@ -183,9 +222,13 @@
   --color-fg: var(--fg);
   --color-secondary: var(--secondary);
   --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
   --color-focus: var(--focus);
   --color-link: var(--link);
   --color-ok: var(--ok);
@@ -216,10 +259,10 @@
     color: var(--fg);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
     @apply min-h-screen bg-canvas font-sans text-base text-fg;
-    font-feature-settings: "tnum" 0;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-focus;
@@ -243,12 +286,17 @@
   input[type="radio"] {
     cursor: pointer;
   }
+  a[href],
+  button,
+  [role="tab"] {
+    touch-action: manipulation;
+  }
   :disabled,
   [aria-disabled="true"] {
     cursor: not-allowed;
   }
   ::selection {
-    background: color-mix(in srgb, var(--accent) 24%, transparent);
+    background: var(--accent-soft);
   }
   code,
   kbd,
@@ -256,130 +304,9 @@
   samp {
     @apply font-mono;
   }
-}
-
-@keyframes nook-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes nook-row-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-@keyframes nook-pop-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-}
-@keyframes nook-pop-out {
-  to {
-    opacity: 0;
-    transform: scale(0.98);
-  }
-}
-@keyframes nook-toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@keyframes nook-skeleton {
-  to {
-    opacity: 0.55;
-  }
-}
-
-/*
- * Layers on the browser's top layer (modal dialogs, popovers). They start
- * and end slightly offset; display and overlay switch at the end of the
- * exit (allow-discrete), so leaving is visible too.
- */
-@layer components {
-  /* A row's actions stay in view when its table scrolls sideways (narrow
-     windows, long values): the cell sticks to the right edge, painted
-     like the row under it. */
-  td:has(> [data-row-actions]) {
-    position: sticky;
-    right: 0;
-    background-color: var(--surface);
-    transition: background-color 150ms var(--ease);
-  }
-  tr:hover > td:has(> [data-row-actions]) {
-    background-color: var(--hover);
-  }
-  /* A scroll area whose scrollbar stays out of the way: thin, in the
-     hairline color, shown while the pointer is over it, and always taking
-     its room so nothing shifts. */
-  .nook-scroll-quiet {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-    scrollbar-gutter: stable;
-  }
-  .nook-scroll-quiet:hover,
-  .nook-scroll-quiet:focus-within {
-    scrollbar-color: var(--line-strong) transparent;
-  }
-  .nook-layer {
-    --from: scale(0.97);
-    opacity: 0;
-    transform: var(--from);
-    transition:
-      opacity var(--motion-exit) var(--ease),
-      transform var(--motion-exit) var(--ease),
-      overlay var(--motion-exit) allow-discrete,
-      display var(--motion-exit) allow-discrete;
-  }
-  .nook-layer-drawer {
-    --from: translateX(-100%);
-    opacity: 1;
-  }
-  .nook-layer-palette {
-    --from: translateY(-8px) scale(0.98);
-  }
-  .nook-layer:is([open], :popover-open) {
-    opacity: 1;
-    transform: none;
-    transition-duration: var(--motion-enter);
-  }
-  .nook-layer::backdrop {
-    background: var(--overlay);
-    opacity: 0;
-    transition:
-      opacity var(--motion-exit) var(--ease),
-      overlay var(--motion-exit) allow-discrete,
-      display var(--motion-exit) allow-discrete;
-  }
-  .nook-layer[open]::backdrop {
-    opacity: 1;
-  }
-  .nook-layer[popover]::backdrop {
-    background: none;
-  }
-  @starting-style {
-    .nook-layer:is([open], :popover-open) {
-      opacity: 0;
-      transform: var(--from);
-    }
-    .nook-layer-drawer[open] {
-      opacity: 1;
-    }
-    .nook-layer[open]::backdrop {
-      opacity: 0;
-    }
-  }
-}
-
-/* Reduced motion turns every animation and transition off. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after,
-  *::backdrop {
-    animation: none !important;
-    transition: none !important;
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 }

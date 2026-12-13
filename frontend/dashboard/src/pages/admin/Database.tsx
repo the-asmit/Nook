@@ -115,7 +115,7 @@ export function AdminDatabase() {
     return (
       <>
         {header}
-        <EmptyState title="App databases are not set up on this installation">
+        <EmptyState title="App databases are not set up on this installation" art="databases">
           <p>
             Set NOOK_APPDB_IMAGE on the control plane to the nook-postgres image and restart it. The server
             starts with the first app database.

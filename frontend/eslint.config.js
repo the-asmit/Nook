@@ -43,6 +43,11 @@ export default tseslint.config(
           property: "sessionStorage",
           message: "Nothing is stored in the browser session.",
         },
+        {
+          object: "document",
+          property: "cookie",
+          message: "Only lib/preferences.ts may touch cookies (the theme); the session cookie is HttpOnly.",
+        },
       ],
       "no-restricted-syntax": [
         "error",

@@ -1,0 +1,376 @@
+/*
+ * Nook's motion and surface effects (DESIGN.md). Motion shows a change of
+ * state, never decoration: enter with ease-out, leave faster with ease-in,
+ * 150, 200 or 300 ms, transform and opacity only. Glow and gloss are used
+ * sparingly: behind the page header, on focused panels, on floating layers
+ * (dialogs, menus, the command palette). Reduced motion turns all of it off.
+ */
+
+@keyframes nook-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes nook-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes nook-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes nook-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes nook-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@keyframes nook-route-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes nook-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes nook-skeleton {
+  to {
+    opacity: 0.5;
+  }
+}
+@keyframes nook-pulse {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+}
+@keyframes nook-rest {
+  to {
+    opacity: 0.35;
+  }
+}
+@keyframes nook-live {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@keyframes nook-live-glow {
+  30% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes nook-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes nook-vt-in {
+  from {
+    opacity: 0;
+  }
+}
+
+:root {
+  --corner-inset: 4px;
+  --corner-size: 7px;
+}
+
+@layer components {
+  /* A row's actions stay in view when its table scrolls sideways (narrow
+     windows, long values): the cell sticks to the right edge, painted
+     like the row under it. */
+  td:has(> [data-row-actions]) {
+    position: sticky;
+    right: 0;
+    background-color: var(--surface);
+    transition: background-color 150ms var(--ease);
+  }
+  tr:hover > td:has(> [data-row-actions]) {
+    background-color: var(--hover);
+  }
+  /* A scroll area whose scrollbar stays out of the way: thin, in the
+     hairline color, shown while the pointer is over it, and always taking
+     its room so nothing shifts. */
+  .nook-scroll-quiet {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    scrollbar-gutter: stable;
+  }
+  .nook-scroll-quiet:hover,
+  .nook-scroll-quiet:focus-within {
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  /* A soft accent glow behind the page header (Linear-style), fading out
+     before the content. Decorative: under everything, never clickable. */
+  .nook-glow {
+    position: relative;
+    isolation: isolate;
+  }
+  .nook-glow::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -2.5rem -2rem auto;
+    height: 14rem;
+    background: var(--header-glow);
+    pointer-events: none;
+  }
+
+  /* A panel that holds the keyboard focus glows faintly in the accent and
+     shows the nook corner. */
+  .nook-panel {
+    position: relative;
+    transition:
+      border-color var(--motion-enter) var(--ease),
+      box-shadow var(--motion-enter) var(--ease);
+  }
+  .nook-panel:has(:focus-visible) {
+    border-color: var(--line-strong);
+    box-shadow:
+      var(--card-shadow),
+      0 0 0 4px var(--accent-soft);
+  }
+
+  /*
+   * Signature: the nook corner. A small bracket tucked into the top-left
+   * corner of what is current (the active page in the navigation, the
+   * panel holding the focus), the same corner as in the logo. One shape,
+   * used only there.
+   */
+  .nook-corner {
+    position: relative;
+  }
+  .nook-corner::after,
+  .nook-panel:has(:focus-visible)::after {
+    content: "";
+    position: absolute;
+    top: var(--corner-inset);
+    left: var(--corner-inset);
+    width: var(--corner-size);
+    height: var(--corner-size);
+    border-top: 1.5px solid var(--accent);
+    border-left: 1.5px solid var(--accent);
+    border-top-left-radius: 3px;
+    pointer-events: none;
+    animation: nook-fade-in var(--motion-enter) var(--ease) both;
+  }
+  .nook-panel:has(:focus-visible)::after {
+    --corner-inset: 6px;
+    --corner-size: 9px;
+  }
+
+  /*
+   * Signature: sleep and wake. A resting app's dot breathes slowly and its
+   * row steps back to the quieter text colors (contrast stays AA); waking
+   * brings it back over 300 ms. In progress pulses in the accent (above).
+   */
+  .nook-dot-rest {
+    animation: nook-rest 1.6s ease-in-out infinite alternate;
+  }
+  .nook-resting,
+  .nook-resting :is(td, .text-fg) {
+    color: var(--secondary);
+  }
+  .nook-wakeable,
+  .nook-wakeable :is(td, .text-fg) {
+    transition: color var(--motion-layout) var(--ease);
+  }
+
+  /*
+   * Signature: the live line. Where progress ends in a release, a short
+   * signal-cyan line marks it live; when it has just gone live it glows
+   * once. The one place the accent is given room.
+   */
+  .nook-live-cap {
+    transform-origin: left center;
+    animation: nook-live var(--motion-layout) var(--ease) 200ms both;
+  }
+  .nook-live-glow {
+    opacity: 0;
+    filter: blur(6px);
+    animation: nook-live-glow 1.2s var(--ease) 300ms both;
+  }
+
+  /* Floating layers are glossy: a light top gradient over a translucent
+     surface that blurs what is behind it. */
+  .nook-gloss {
+    background: var(--gloss), var(--glass);
+    backdrop-filter: blur(20px) saturate(1.4);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--float-shadow);
+  }
+  .nook-gloss-glow {
+    box-shadow:
+      var(--float-shadow),
+      0 0 120px -20px var(--accent-glow);
+  }
+
+  /* A status that is in progress: a soft halo breathes out of its dot
+     (a functional loop: it means work is happening). */
+  .nook-dot-busy::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: var(--busy);
+    opacity: 0;
+    animation: nook-pulse 1.6s var(--ease) infinite;
+  }
+
+  /* Lists and table rows come in one after another (30 ms apart, at most
+     300 ms). */
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(2) {
+    animation-delay: 30ms;
+  }
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(3) {
+    animation-delay: 60ms;
+  }
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(4) {
+    animation-delay: 90ms;
+  }
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(5) {
+    animation-delay: 120ms;
+  }
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(6) {
+    animation-delay: 150ms;
+  }
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(7) {
+    animation-delay: 180ms;
+  }
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(8) {
+    animation-delay: 210ms;
+  }
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(9) {
+    animation-delay: 240ms;
+  }
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(10) {
+    animation-delay: 270ms;
+  }
+  :is(.nook-stagger, .nook-stagger > tbody) > :nth-child(n + 11) {
+    animation-delay: 300ms;
+  }
+
+  /* Bars grow from their start (SVG rects measure from their own box). */
+  .nook-bar {
+    transform-box: fill-box;
+    transform-origin: left center;
+  }
+
+  /* The theme icon turns and fades into the other one. */
+  .nook-swap {
+    display: grid;
+    place-items: center;
+  }
+  .nook-swap > * {
+    grid-area: 1 / 1;
+    transition:
+      opacity var(--motion-enter) var(--ease),
+      transform var(--motion-layout) var(--ease);
+  }
+  .nook-swap > [data-hidden] {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.5);
+  }
+
+  /*
+   * Layers on the browser's top layer (modal dialogs, popovers). They start
+   * and end slightly offset; display and overlay switch at the end of the
+   * exit (allow-discrete), so leaving is visible too.
+   */
+  .nook-layer {
+    --from: scale(0.97);
+    opacity: 0;
+    transform: var(--from);
+    transition:
+      opacity var(--motion-exit) var(--ease-in),
+      transform var(--motion-exit) var(--ease-in),
+      overlay var(--motion-exit) allow-discrete,
+      display var(--motion-exit) allow-discrete;
+  }
+  .nook-layer-drawer {
+    --from: translateX(-100%);
+    opacity: 1;
+  }
+  .nook-layer-palette {
+    --from: translateY(-8px) scale(0.98);
+  }
+  .nook-layer:is([open], :popover-open) {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--motion-enter);
+    transition-timing-function: var(--ease);
+  }
+  .nook-layer::backdrop {
+    background: var(--overlay);
+    opacity: 0;
+    transition:
+      opacity var(--motion-exit) var(--ease-in),
+      overlay var(--motion-exit) allow-discrete,
+      display var(--motion-exit) allow-discrete;
+  }
+  .nook-layer[open]::backdrop {
+    opacity: 1;
+  }
+  .nook-layer[popover]::backdrop {
+    background: none;
+  }
+  @starting-style {
+    .nook-layer:is([open], :popover-open) {
+      opacity: 0;
+      transform: var(--from);
+    }
+    .nook-layer-drawer[open] {
+      opacity: 1;
+    }
+    .nook-layer[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+/* Switching the theme crossfades the whole page (View Transitions). */
+::view-transition-old(root) {
+  animation: nook-vt-out var(--motion-layout) var(--ease) both;
+}
+::view-transition-new(root) {
+  animation: nook-vt-in var(--motion-layout) var(--ease) both;
+}
+
+/* Reduced motion turns every animation and transition off. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

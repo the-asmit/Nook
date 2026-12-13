@@ -135,7 +135,7 @@ export function WorkspaceSettings() {
 
         {workspace.personal ? null : (
           <section aria-labelledby="danger-zone" className="space-y-3">
-            <h2 id="danger-zone" className="text-base font-medium text-fg">
+            <h2 id="danger-zone" className="text-base font-semibold text-fg">
               Danger zone
             </h2>
             <Panel tone="danger">

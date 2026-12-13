@@ -72,7 +72,7 @@ const deployment: Record<DeploymentStatus, Status> = {
   building: { label: "Building", tone: "busy" },
   built: { label: "Built", tone: "off", detail: "Built; releases when the app is started." },
   deploying: { label: "Deploying", tone: "busy" },
-  live: { label: "Live", tone: "ok" },
+  live: { label: "Live", tone: "live" },
   failed: { label: "Failed", tone: "fail" },
   superseded: { label: "Superseded", tone: "off" },
   rolled_back: { label: "Rolled back", tone: "off" },

@@ -79,6 +79,7 @@ export function Nodes() {
     content = (
       <EmptyState
         title="No worker nodes yet"
+        art="nodes"
         action={
           <Link to="/admin/join-tokens" className={buttonClass("primary")}>
             Create a join token

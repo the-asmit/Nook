@@ -29,11 +29,11 @@ export function Dialog({
       describedBy={description ? descriptionId : undefined}
       onClose={onClose}
       initialFocus={initialFocus}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-0 text-fg shadow-float"
+      className="nook-gloss m-auto w-[min(32rem,calc(100vw-2rem))] overscroll-contain rounded-xl p-0 text-fg"
     >
       <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4">
         <div>
-          <h2 id={titleId} className="text-lg font-medium">
+          <h2 id={titleId} className="text-lg font-semibold tracking-heading">
             {title}
           </h2>
           {description ? (

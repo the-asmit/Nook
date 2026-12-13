@@ -172,7 +172,7 @@ export function JoinTokens() {
       ) : tokens.isError ? (
         <ErrorState error={tokens.error} onRetry={() => void tokens.refetch()} />
       ) : tokens.items.length === 0 ? (
-        <EmptyState title="No join tokens yet">
+        <EmptyState title="No join tokens yet" art="keys">
           <p>
             Create one to add a worker node. Its command runs on the new machine and is shown only once, so
             copy it then.

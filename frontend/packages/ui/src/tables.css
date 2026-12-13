@@ -1,0 +1,73 @@
+/*
+ * Tables on phones (under 640px): each row becomes a stacked block. The
+ * first cell (the row's name) leads; every other cell is a line labelled
+ * with its column's heading (data-label, set by Table); a row's actions
+ * sit in a fixed place, top right. Tables that must keep their columns
+ * opt out (Table stack={false}) and scroll sideways instead.
+ *
+ * Not in a layer: these rules must win over the cells' own utility
+ * classes (height, padding, borders), which belong to the desktop layout.
+ */
+@media (max-width: 639px) {
+  .nook-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .nook-stack,
+  .nook-stack > tbody {
+    display: block;
+  }
+  .nook-stack > tbody > tr {
+    position: relative;
+    display: block;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .nook-stack > tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  .nook-stack > tbody > tr > td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .nook-stack > tbody > tr > td + td {
+    margin-top: 8px;
+  }
+  .nook-stack > tbody > tr:has([data-row-actions]) > td:first-child {
+    padding-right: 6.5rem;
+  }
+  .nook-stack
+    > tbody
+    > tr
+    > td:not(:first-child, :has(> [data-row-actions]))[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    flex: none;
+    width: 6.5rem;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .nook-stack > tbody > tr > td:empty {
+    display: none;
+  }
+  .nook-stack > tbody > tr > td:has(> [data-row-actions]) {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    margin: 0;
+    background: transparent;
+  }
+}
