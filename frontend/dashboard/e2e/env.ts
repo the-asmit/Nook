@@ -23,7 +23,7 @@ export const stateDir = `${repo}.nook-e2e/`;
 export const stateOf = (user: "alice" | "bob") => `${stateDir}${user}.json`;
 
 /** The password e2e/stack.sh generated for a user of the suite's own Dex. */
-export function password(user: "alice" | "bob"): string {
+export function password(user: "alice" | "bob" | "mallory"): string {
   const key = `DEX_${user.toUpperCase()}_PASSWORD=`;
   const line = readFileSync(`${stateDir}env`, "utf8")
     .split("\n")
@@ -32,4 +32,11 @@ export function password(user: "alice" | "bob"): string {
   return line.slice(key.length).trim();
 }
 
-export const emails = { alice: "alice@nook.test", bob: "bob@partner.test" } as const;
+export const emails = {
+  alice: "alice@nook.test",
+  bob: "bob@partner.test",
+  mallory: "mallory@outside.test",
+} as const;
+
+/** The suite's Mailpit (e2e/stack.sh), which receives every email it sends. */
+export const mailpitURL = "http://127.0.0.1:8125";

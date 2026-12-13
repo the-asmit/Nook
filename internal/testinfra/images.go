@@ -91,7 +91,7 @@ func exportBusybox(ctx context.Context) ([]byte, error) {
 		return nil, fmt.Errorf("create busybox container: %w", err)
 	}
 	defer func() {
-		_, _ = d.ContainerRemove(context.WithoutCancel(ctx), created.ID, client.ContainerRemoveOptions{Force: true})
+		_, _ = d.ContainerRemove(context.WithoutCancel(ctx), created.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	}()
 	rc, err := d.ContainerExport(ctx, created.ID, client.ContainerExportOptions{})
 	if err != nil {

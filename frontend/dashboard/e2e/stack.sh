@@ -31,6 +31,8 @@ write_env() {
   set_var MINIO_CONSOLE_PORT 9201
   set_var REGISTRY_PORT 5100
   set_var DEX_PORT 5656
+  set_var MAILPIT_SMTP_PORT 1125
+  set_var MAILPIT_UI_PORT 8125
   set_var GATEWAY_PORT 8190
   set_var NOOK_HTTP_ADDR 127.0.0.1:8180
   set_var NOOK_PUBLIC_URL http://localhost:8180
@@ -49,6 +51,7 @@ write_env() {
   set_var NOOK_AGENT_DB_PORT 5441
   cat >>"$envfile" <<VARS
 NOOK_AGENT_FIREWALL_CHAIN=NOOKE2E
+NOOK_AGENT_APP_BRIDGE_PREFIX=nke2e
 NOOK_AGENT_BUILD_NETWORK=nook-e2e-builds
 NOOK_AGENT_DB_NETWORK=nook-e2e-db
 VARS

@@ -1,7 +1,7 @@
-import { Icon, LogOut, Menu, Monitor, Moon, Sun } from "@nook/ui";
+import { Icon, LogOut, Menu, Monitor, Moon, Spinner, Sun, useToast } from "@nook/ui";
 
 import { usePreference } from "../../lib/preferences";
-import { signOut, useSession } from "../../lib/session";
+import { useSession, useSignOut } from "../../lib/session";
 import { useServerInfo, versionLabel } from "../../lib/version";
 
 /** Two letters for the avatar fallback: "Alice Smith" becomes "AS". */
@@ -15,6 +15,8 @@ export function initials(name: string, email: string): string {
  * signing out beside it.
  */
 export function AccountMenu({ collapsed }: { collapsed: boolean }) {
+  const signOut = useSignOut();
+  const notify = useToast();
   const me = useSession();
   const server = useServerInfo();
   const [theme, setTheme] = usePreference("theme");
@@ -82,13 +84,18 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
       <button
         type="button"
         onClick={() => {
-          void signOut();
+          signOut.mutate(undefined, {
+            onError: (e) => {
+              notify(`You are still signed in: ${e.message}. Try again.`, "danger");
+            },
+          });
         }}
+        disabled={signOut.isPending}
         aria-label="Sign out"
         title="Sign out"
         className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-bad/30 bg-bad-surface text-bad transition-colors hover:bg-bad hover:text-bad-fg"
       >
-        <Icon icon={LogOut} />
+        {signOut.isPending ? <Spinner /> : <Icon icon={LogOut} />}
       </button>
     </div>
   );

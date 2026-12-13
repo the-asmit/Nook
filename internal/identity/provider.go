@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -13,10 +14,15 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+
+	"github.com/the-asmit/nook/internal/platform/config"
 )
 
-// Identity is what Nook learns about a person from a verified ID token.
+// Identity is what Nook learns about a person from a provider: the
+// (issuer, subject) pair is the identity, the rest is contact data.
 type Identity struct {
+	// Method is the sign-in method it came from (oidc, google, github).
+	Method        string
 	Issuer        string
 	Subject       string
 	Email         string
@@ -37,16 +43,35 @@ var (
 // ErrProviderUnavailable means OIDC discovery has not succeeded yet.
 var ErrProviderUnavailable = errors.New("identity provider is unavailable")
 
+// Unreachable reports whether a provider error means the provider could not
+// be reached (discovery failed, or the request never got an answer), as
+// opposed to an answer that failed verification.
+func Unreachable(err error) bool {
+	var netErr net.Error
+	return errors.Is(err, ErrProviderUnavailable) || errors.As(err, &netErr)
+}
+
 // rediscoverInterval throttles discovery retries while the provider is down.
 const rediscoverInterval = 5 * time.Second
 
-// Provider talks to the OpenID Connect provider. Discovery is lazy and
-// retried: an identity-provider outage only blocks new sign-ins, never
-// server startup or API requests made with existing tokens.
+// OIDCSettings configure one OpenID Connect provider.
+type OIDCSettings struct {
+	IssuerURL    string
+	ClientID     string
+	ClientSecret config.Secret
+	Scopes       []string
+	Timeout      time.Duration
+}
+
+// Provider is a Connector for an OpenID Connect provider (the generic one
+// and Google). Discovery is lazy and retried: an identity-provider outage
+// only blocks new sign-ins, never server startup or API requests made
+// with existing tokens.
 type Provider struct {
-	cfg         *Config
-	redirectURL string
-	client      *http.Client
+	method, label string
+	cfg           OIDCSettings
+	redirectURL   string
+	client        *http.Client
 
 	mu          sync.Mutex
 	discovered  *discovered
@@ -58,10 +83,17 @@ type discovered struct {
 	verifier *oidc.IDTokenVerifier
 }
 
-// NewProvider returns a provider; call Discover to contact it.
-func NewProvider(cfg *Config, redirectURL string) *Provider {
-	return &Provider{cfg: cfg, redirectURL: redirectURL, client: &http.Client{Timeout: cfg.HTTPTimeout}}
+// NewProvider returns a provider for method, labeled for sign-in pages;
+// call Discover to contact it.
+func NewProvider(method, label string, cfg *OIDCSettings, redirectURL string) *Provider {
+	return &Provider{method: method, label: label, cfg: *cfg, redirectURL: redirectURL, client: &http.Client{Timeout: cfg.Timeout}}
 }
+
+// Method implements Connector.
+func (p *Provider) Method() string { return p.method }
+
+// Label implements Connector.
+func (p *Provider) Label() string { return p.label }
 
 // Discover fetches the provider's metadata if that has not succeeded yet.
 // Failed attempts are throttled so an outage is not amplified.
@@ -80,7 +112,7 @@ func (p *Provider) get(ctx context.Context) (*discovered, error) {
 		return nil, ErrProviderUnavailable
 	}
 	p.lastAttempt = time.Now()
-	ctx, cancel := context.WithTimeout(ctx, p.cfg.HTTPTimeout)
+	ctx, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
 	defer cancel()
 	op, err := oidc.NewProvider(oidc.ClientContext(ctx, p.client), p.cfg.IssuerURL)
 	if err != nil {
@@ -132,7 +164,9 @@ func (p *Provider) Exchange(ctx context.Context, code, verifier, nonce string) (
 	if err != nil {
 		return Identity{}, fmt.Errorf("verify ID token: %w", err)
 	}
-	return identityFromToken(idt, nonce)
+	ident, err := identityFromToken(idt, nonce)
+	ident.Method = p.method
+	return ident, err
 }
 
 // claims are the standard OIDC claims Nook uses. email_verified is decoded

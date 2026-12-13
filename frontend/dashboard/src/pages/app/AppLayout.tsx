@@ -15,7 +15,7 @@ import {
 import { useState } from "react";
 import { Outlet, useOutletContext, useParams } from "react-router";
 
-import { ApiError, type Schemas } from "../../api/client";
+import { isNotFound, type Schemas } from "../../api/client";
 import { StopHelp } from "../../components/help";
 import { StopDialog } from "../../components/StopDialog";
 import { RootWarning } from "./RunAsRoot";
@@ -108,8 +108,7 @@ export function AppLayout() {
 
   if (app.isPending) return <SkeletonPanel label="Loading the app" />;
   if (app.isError) {
-    if (app.error instanceof ApiError && app.error.status === 404)
-      return <NotFound message="App not found" />;
+    if (isNotFound(app.error)) return <NotFound message="App not found" />;
     return <ErrorState error={app.error} onRetry={() => void app.refetch()} />;
   }
   const latest = deployments.items[0] ?? null;

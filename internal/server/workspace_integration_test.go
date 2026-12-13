@@ -37,7 +37,7 @@ func (e *env) newUser(email string) user {
 	svc := identity.NewService(st, sessions, identity.NewPolicy(&identity.Config{AllowedEmailDomains: []string{"nook.test"}}),
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
 	res, err := svc.SignIn(ctx, &identity.Identity{
-		Issuer: shared.dex.IssuerURL, Subject: "sub-" + email, Email: email, EmailVerified: true,
+		Method: identity.MethodOIDC, Issuer: shared.dex.IssuerURL, Subject: "sub-" + email, Email: email, EmailVerified: true,
 	}, identity.RequestMeta{})
 	if err != nil {
 		e.t.Fatalf("sign up %s: %v", email, err)
@@ -246,7 +246,7 @@ func (e *env) newUserSignIn(email string) {
 	svc := identity.NewService(st, auth.NewSessions(st, auth.Config{SessionIdleTimeout: time.Hour, SessionAbsoluteTimeout: 2 * time.Hour}),
 		identity.NewPolicy(&identity.Config{AllowedEmailDomains: []string{"nook.test"}}), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if _, err := svc.SignIn(context.Background(), &identity.Identity{
-		Issuer: shared.dex.IssuerURL, Subject: "sub-" + email, Email: email, EmailVerified: true,
+		Method: identity.MethodOIDC, Issuer: shared.dex.IssuerURL, Subject: "sub-" + email, Email: email, EmailVerified: true,
 	}, identity.RequestMeta{}); err != nil {
 		e.t.Fatal(err)
 	}

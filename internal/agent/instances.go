@@ -66,6 +66,9 @@ type instances struct {
 	publish   netip.Addr // where app ports are bound (usually advertise)
 	policy    crashPolicy
 	clock     clock
+	// bridgePrefix starts the app networks' bridge names (the firewall
+	// matches it).
+	bridgePrefix string
 
 	// netMu orders creating containers on app networks against removing
 	// those networks once unused, so a new container never loses its

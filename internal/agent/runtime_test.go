@@ -179,7 +179,7 @@ func TestProbeVerdict(t *testing.T) {
 }
 
 func TestAppNetworkNames(t *testing.T) {
-	name, bridge := appNetwork("01a21322-6d93-7115-944e-06eaa01f05c0")
+	name, bridge := appNetwork("nka", "01a21322-6d93-7115-944e-06eaa01f05c0")
 	if name != "nook-app-01a21322-6d93-7115-944e-06eaa01f05c0" || bridge != "nka06eaa01f05c0" || len(bridge) > 15 {
 		t.Fatalf("%q %q", name, bridge)
 	}
@@ -332,5 +332,20 @@ func TestBuildKitUsesTheNodesResolvers(t *testing.T) {
 	}
 	if toml = buildkitdConfig("registry:5000", nil); strings.Contains(toml, "[dns]") {
 		t.Errorf("a [dns] section without resolvers:\n%s", toml)
+	}
+}
+
+// TestAppBridgeNamesFitTheirPrefix: every allowed prefix yields a bridge
+// name of exactly 15 characters (the Linux limit) that starts with the
+// prefix the firewall matches.
+func TestAppBridgeNamesFitTheirPrefix(t *testing.T) {
+	for _, prefix := range []string{"nka", "nke2e", "nkt0f", "nks9"} {
+		if !bridgePrefixPattern.MatchString(prefix) {
+			t.Fatalf("%s: rejected", prefix)
+		}
+		_, bridge := appNetwork(prefix, "01a21322-6d93-7115-944e-06eaa01f05c0")
+		if len(bridge) != 15 || !strings.HasPrefix(bridge, prefix) || !strings.HasSuffix(bridge, "05c0") {
+			t.Errorf("%s: bridge %q", prefix, bridge)
+		}
 	}
 }

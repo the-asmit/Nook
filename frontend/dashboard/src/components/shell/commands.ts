@@ -1,24 +1,19 @@
 import {
-  Activity,
   AppWindow,
   ArrowUpRight,
   Database,
-  Gauge,
-  HardDrive,
   LayoutGrid,
   type LucideIcon,
   Plus,
-  Server,
   Settings,
-  Ticket,
   User,
-  UserCog,
   Users,
 } from "@nook/ui";
 import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
+import { adminPages } from "../../lib/adminPages";
 import { useApps, useWorkspaces } from "../../lib/queries";
 import { can } from "../../lib/roles";
 import { useRuntime } from "../../lib/runtime";
@@ -155,14 +150,7 @@ export function useCommands(
       page("/account", "Account and API tokens", User, "profile"),
     );
     if (me.user.is_instance_admin) {
-      list.push(
-        page("/admin", "Admin overview", Activity),
-        page("/admin/nodes", "Nodes", Server, "admin workers"),
-        page("/admin/join-tokens", "Join tokens", Ticket, "admin add node"),
-        page("/admin/users", "Users", UserCog, "admin"),
-        page("/admin/quotas", "Quotas", Gauge, "admin limits"),
-        page("/admin/database", "App database server", HardDrive, "admin postgres backups"),
-      );
+      list.push(...adminPages.map((p) => page(p.path, p.paletteLabel ?? p.label, p.icon, p.keywords)));
     }
     for (const w of workspaces.items) {
       list.push({

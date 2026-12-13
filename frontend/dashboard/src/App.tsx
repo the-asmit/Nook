@@ -20,6 +20,7 @@ import { Overview } from "./pages/app/Overview";
 import { AppSettings } from "./pages/app/Settings";
 import { AppsList } from "./pages/AppsList";
 import { NotFound } from "./pages/NotFound";
+import { RequiredTwoFactor } from "./pages/RequiredTwoFactor";
 import { Databases } from "./pages/workspace/Databases";
 import { Members } from "./pages/workspace/Members";
 import { WorkspaceSettings } from "./pages/workspace/Settings";
@@ -38,7 +39,7 @@ function Root() {
   }
   return (
     <SessionProvider me={me.data}>
-      <Outlet />
+      {me.data.two_factor_setup_required ? <RequiredTwoFactor /> : <Outlet />}
     </SessionProvider>
   );
 }
@@ -90,6 +91,8 @@ const router = createBrowserRouter([
             ],
           },
           { path: "account", element: <Account /> },
+          // Where a setup-limited session is sent; with a full session it is the account page.
+          { path: "account/two-factor", element: <Navigate to="/account" replace /> },
           {
             path: "admin",
             element: <AdminLayout />,
@@ -100,6 +103,7 @@ const router = createBrowserRouter([
               { path: "users", lazy: async () => ({ Component: (await admin()).Users }) },
               { path: "quotas", lazy: async () => ({ Component: (await admin()).Quotas }) },
               { path: "database", lazy: async () => ({ Component: (await admin()).AdminDatabase }) },
+              { path: "settings", lazy: async () => ({ Component: (await admin()).AdminSettings }) },
             ],
           },
           { path: "*", element: <NotFound /> },

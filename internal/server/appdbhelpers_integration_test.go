@@ -76,7 +76,7 @@ func startDBEnv(t *testing.T, overrides map[string]string) *dbEnv {
 // newAgentOverrides configure an agent to host the server on its own port.
 func (d *dbEnv) newAgentOverrides(t *testing.T) map[string]string {
 	t.Helper()
-	port, err := testinfra.FreePort()
+	port, err := testinfra.ReservePort()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func (d *dbEnv) removeVolumes() {
 	ids, _ := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 	c := dockerClient(d.t)
 	for _, id := range ids {
-		_, _ = c.ContainerRemove(ctx, "nook-db-"+id.String(), dockerclient.ContainerRemoveOptions{Force: true})
+		_, _ = c.ContainerRemove(ctx, "nook-db-"+id.String(), dockerclient.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 		_, _ = c.VolumeRemove(ctx, "nook-db-"+id.String(), dockerclient.VolumeRemoveOptions{Force: true})
 	}
 }

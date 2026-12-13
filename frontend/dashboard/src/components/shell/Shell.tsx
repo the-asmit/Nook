@@ -2,6 +2,7 @@ import { Modal, Presence, ChevronRight, Icon, Kbd, MenuIcon, Search } from "@noo
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useParams } from "react-router";
 
+import { adminPages } from "../../lib/adminPages";
 import { usePreference } from "../../lib/preferences";
 import { useWorkspaces } from "../../lib/queries";
 import { useRuntime } from "../../lib/runtime";
@@ -28,13 +29,9 @@ const appTabs: Record<string, string> = {
   settings: "Settings",
 };
 
-const adminPages: Record<string, string> = {
-  nodes: "Nodes",
-  "join-tokens": "Join tokens",
-  users: "Users",
-  quotas: "Quotas",
-  database: "App database server",
-};
+const adminLabels: Record<string, string> = Object.fromEntries(
+  adminPages.filter((p) => p.path !== "/admin").map((p) => [p.path.slice("/admin/".length), p.label]),
+);
 
 const workspacePages: Record<string, string> = {
   databases: "Databases",
@@ -54,7 +51,7 @@ function useCrumbs(): Crumb[] {
   if (parts[0] === "admin") {
     const page = parts[1];
     if (!page) return [{ label: "Admin" }];
-    const label = adminPages[page];
+    const label = adminLabels[page];
     return [{ label: "Admin", to: "/admin" }, label && parts.length === 2 ? { label } : notFound[0]];
   }
   if (parts[0] !== "w" || !ws) return parts.length === 0 ? [] : notFound;

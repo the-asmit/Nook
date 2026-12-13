@@ -69,6 +69,200 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/me/sign-in": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * How the caller signs in
+     * @description The caller's sign-in methods, the providers the installation offers,
+     *     two-factor, and whether changes that need a recent sign-in (within
+     *     10 minutes: linking, unlinking, turning two-factor off) can be made now.
+     */
+    get: operations["getSignIn"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/sign-in/link/{method}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        method: "google" | "github" | "oidc";
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start linking a provider account
+     * @description Starts the provider's sign-in for adding its account to the caller's
+     *     and sets a short-lived cookie binding it to this browser; the
+     *     browser then goes to `redirect_url`. The provider sends it back to
+     *     the control plane's callback, which links the account and returns to
+     *     `/account?linked=<method>`, or shows why it could not (that provider
+     *     account already belongs to another Nook account, or its email address
+     *     is not verified). Needs a recent sign-in (`403 recent_sign_in_required`);
+     *     `404` for a method the installation does not offer, `503
+     *     provider_unavailable` when the provider cannot be reached.
+     */
+    post: operations["startLink"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/sign-in/methods/{method_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        method_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Remove a linked provider account
+     * @description Needs a recent sign-in (`403 recent_sign_in_required`). The last way
+     *     to sign in cannot be removed (`409 last_sign_in_method`).
+     */
+    delete: operations["unlinkSignInMethod"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Change the password
+     * @description Needs the current password (`400 wrong_password`; repeated wrong
+     *     ones are slowed down with `429`). Ends every other session and
+     *     emails a notice.
+     */
+    put: operations["changePassword"];
+    /**
+     * Add a password to an account that signs in with providers
+     * @description The password is for the account's email address. Needs a recent
+     *     sign-in (`403 recent_sign_in_required`). Weak passwords give
+     *     `400 weak_password`; an account with a password gives
+     *     `409 password_exists`; `409 password_disabled` when the installation
+     *     does not use passwords.
+     */
+    post: operations["addPassword"];
+    /**
+     * Remove the password
+     * @description Two-factor goes with it. Needs a recent sign-in; refused for the last
+     *     way to sign in (`409 last_sign_in_method`).
+     */
+    delete: operations["removePassword"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/two-factor/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start setting up two-factor
+     * @description A new authenticator secret for the account's password sign-ins: its
+     *     key to type in, its otpauth:// address and the rows of its QR code.
+     *     It works once confirmed with a code (`/enable`).
+     */
+    post: operations["beginTwoFactor"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/two-factor/enable": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Turn two-factor on
+     * @description Confirms the secret from `/setup` with a current code (`400
+     *     wrong_code`) and returns the 10 recovery codes, shown only now.
+     */
+    post: operations["enableTwoFactor"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/two-factor": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Turn two-factor off
+     * @description Needs a recent sign-in. Refused while the installation requires
+     *     two-factor for password accounts (`409 two_factor_required`).
+     */
+    delete: operations["disableTwoFactor"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/two-factor/recovery-codes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Replace the recovery codes
+     * @description The old codes stop working. Needs a recent sign-in.
+     */
+    post: operations["renewRecoveryCodes"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/server": {
     parameters: {
       query?: never;
@@ -335,6 +529,30 @@ export interface paths {
      */
     get: operations["listUsers"];
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The installation's sign-in settings */
+    get: operations["getSettings"];
+    /**
+     * Change the sign-in settings
+     * @description `open_signup` lets anyone with a verified email create an account
+     *     (otherwise only invited people, allowed domains and bootstrap admins
+     *     can). `require_two_factor` makes password accounts set up two-factor
+     *     at their next sign-in. Audited as `settings.update`.
+     */
+    put: operations["updateSettings"];
     post?: never;
     delete?: never;
     options?: never;
@@ -1516,6 +1734,67 @@ export interface components {
       auth_method: "session" | "token";
       /** @description Present for session authentication; send as X-CSRF-Token. */
       csrf_token?: string;
+      /** @description How the session signed in (password, google, github, oidc); empty for an API token. */
+      sign_in_method: string;
+      /** @description The session may only set up two-factor (the installation requires it and the account has none). */
+      two_factor_setup_required: boolean;
+    };
+    SignInMethod: {
+      /** @description The linked provider account's ID; empty for the password. */
+      id: string;
+      /** @enum {string} */
+      method: "password" | "google" | "github" | "oidc";
+      email: string;
+      /** Format: date-time */
+      linked_at: string;
+      /** Format: date-time */
+      last_used_at: string | null;
+    };
+    SignIn: {
+      methods: components["schemas"]["SignInMethod"][];
+      /** @description The providers the installation offers, to link. */
+      providers: {
+        /** @enum {string} */
+        method: "google" | "github" | "oidc";
+        label: string;
+      }[];
+      passwords_enabled: boolean;
+      two_factor: {
+        enabled: boolean;
+        /**
+         * Format: int64
+         * @description Unused recovery codes.
+         */
+        recovery_codes: number;
+        /** @description The installation requires two-factor for password accounts. */
+        required: boolean;
+      };
+      recent_sign_in: boolean;
+      /** Format: date-time */
+      recent_until: string;
+    };
+    TwoFactorSetup: {
+      /** @description The secret to type into an authenticator (base32). */
+      key: string;
+      /** @description The otpauth:// address. */
+      uri: string;
+      /** @description The QR code's rows of modules, "1" dark and "0" light. */
+      qr: string[];
+    };
+    RecoveryCodes: {
+      recovery_codes: string[];
+    };
+    Settings: {
+      open_signup: boolean;
+      require_two_factor: boolean;
+    };
+    SignInSettings: components["schemas"]["Settings"] & {
+      /** @description The sign-in methods the installation offers (NOOK_AUTH_METHODS; set in the server's configuration, not here). */
+      methods: {
+        /** @enum {string} */
+        method: "password" | "google" | "github" | "oidc";
+        label: string;
+      }[];
     };
     Workspace: {
       /** Format: uuid */
@@ -1582,6 +1861,9 @@ export interface components {
     AdminUser: components["schemas"]["User"] & {
       /** Format: date-time */
       disabled_at: string | null;
+      sign_in_methods: ("password" | "google" | "github" | "oidc")[];
+      /** @description Whether the user's password sign-ins need a code from an authenticator. */
+      two_factor: boolean;
     };
     /** @enum {string} */
     NodeStatus: "joining" | "ready" | "suspect" | "dead" | "draining" | "removed";
@@ -2313,6 +2595,258 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
     };
   };
+  getSignIn: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The caller's sign-in methods. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignIn"];
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+    };
+  };
+  startLink: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        method: "google" | "github" | "oidc";
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Where to send the browser. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** Format: uri */
+            redirect_url: string;
+          };
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      503: components["responses"]["Unavailable"];
+    };
+  };
+  unlinkSignInMethod: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        method_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+    };
+  };
+  changePassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          current: string;
+          new: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Changed. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["Unauthenticated"];
+      409: components["responses"]["Conflict"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["RateLimited"];
+    };
+  };
+  addPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          password: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Added. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      409: components["responses"]["Conflict"];
+      415: components["responses"]["UnsupportedMediaType"];
+    };
+  };
+  removePassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+    };
+  };
+  beginTwoFactor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The new secret. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TwoFactorSetup"];
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      409: components["responses"]["Conflict"];
+    };
+  };
+  enableTwoFactor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          code: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Two-factor is on. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RecoveryCodes"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["Unauthenticated"];
+      409: components["responses"]["Conflict"];
+      415: components["responses"]["UnsupportedMediaType"];
+      429: components["responses"]["RateLimited"];
+    };
+  };
+  disableTwoFactor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Turned off. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      409: components["responses"]["Conflict"];
+    };
+  };
+  renewRecoveryCodes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The new codes, shown only now. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RecoveryCodes"];
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      409: components["responses"]["Conflict"];
+    };
+  };
   getServer: {
     parameters: {
       query?: never;
@@ -2867,6 +3401,56 @@ export interface operations {
       400: components["responses"]["Invalid"];
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
+    };
+  };
+  getSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The settings, and the sign-in methods the installation offers. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignInSettings"];
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+    };
+  };
+  updateSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Settings"];
+      };
+    };
+    responses: {
+      /** @description The new settings, and the sign-in methods the installation offers. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignInSettings"];
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      415: components["responses"]["UnsupportedMediaType"];
     };
   };
   updateUser: {

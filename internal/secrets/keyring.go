@@ -233,3 +233,14 @@ func DatabasePasswordAAD(appID uuid.UUID) []byte {
 func DatabaseSuperuserAAD(serverID uuid.UUID) []byte {
 	return []byte("nook/appdb-superuser/v1\x00" + serverID.String())
 }
+
+// TwoFactorAAD binds a sealed TOTP secret to its user.
+func TwoFactorAAD(userID uuid.UUID) []byte {
+	return []byte("nook/two-factor/v1\x00" + userID.String())
+}
+
+// MailAAD binds a sealed queued email (it can carry a sign-up or reset
+// link) to its queue entry's ID.
+func MailAAD(id string) []byte {
+	return []byte("nook/mail/v1\x00" + id)
+}

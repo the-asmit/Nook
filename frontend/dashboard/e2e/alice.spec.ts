@@ -53,7 +53,13 @@ test("the overview shows the live instance", async ({ page }) => {
 async function visit(page: Page, path: string) {
   const visitor = await page.context().newPage();
   await visitor.goto(appHost(path));
+  // The auth host offers passwords too; this visitor signs in with Dex.
+  const dex = visitor.getByRole("link", { name: "Continue with Dex (development)" });
   const login = visitor.locator('input[name="login"]');
+  if (await dex.isVisible()) {
+    await dex.click();
+    await login.waitFor();
+  }
   if (await login.isVisible()) {
     await login.fill(emails.alice);
     await visitor.locator('input[name="password"]').fill(password("alice"));

@@ -91,8 +91,8 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	var adminID uuid.UUID
-	if err := pool.QueryRow(ctx, `INSERT INTO users (email, oidc_issuer, oidc_subject, is_instance_admin)
-		VALUES ('root@nook.test', 'https://idp.test', 'root', true) RETURNING id`).Scan(&adminID); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO users (email, is_instance_admin)
+		VALUES ('root@nook.test', true) RETURNING id`).Scan(&adminID); err != nil {
 		t.Fatal(err)
 	}
 	return &fixture{pool: pool, redis: rdb, clock: clock, registry: NewRegistry(st, ca, hb, pub, cfg, quiet),

@@ -4,7 +4,8 @@ Nook is a self-hosted private cloud for a team's internal tools. A developer
 runs `nook deploy` in a folder with a Dockerfile; Nook builds it, runs it on
 one of the team's own servers and serves it at a private URL such as
 `https://leave-tracker--acme.apps.example.com`, which only the people the owner
-granted access to can open (they sign in with Google through OpenID Connect).
+granted access to can open (they sign in with email and password, Google,
+GitHub or the company's OpenID Connect provider).
 Idle apps are stopped and woken again on the next request.
 
 Nook is built in stages. So far:
@@ -76,6 +77,15 @@ Nook is built in stages. So far:
    `frontend/packages/ui`, embedded into `nook-server`, and uses the same
    session and CSRF protection as the API.
 
+10. **Sign-in options**: the operator chooses email and password, Google,
+    GitHub and any OpenID Connect provider (`NOOK_AUTH_METHODS`). Password
+    accounts confirm their address by email, can reset a forgotten
+    password, and can turn on two-factor (an authenticator app, with
+    recovery codes); admins can require it, and open sign-up to everyone.
+    People link and unlink sign-in methods on their Account page; nothing
+    is ever linked by email alone. Emails go out over SMTP through a
+    queue; `nook login` and app visitors work with every method.
+
 ## Prerequisites
 
 Nook is developed on Windows 11 with **WSL2 (Ubuntu)**, or on Linux/macOS.
@@ -97,7 +107,7 @@ globally.
 ## Quick start
 
 ```sh
-make dev-up          # creates/updates .env, starts Postgres, Redis, MinIO and Dex
+make dev-up          # creates/updates .env, starts Postgres, Redis, MinIO, Dex and Mailpit
 make run-server      # builds the dashboard and nook-server, runs it on http://localhost:3002
 ```
 
@@ -127,6 +137,12 @@ development identity provider. Its three test users have random passwords in `.e
 | `alice@nook.test` | `DEX_ALICE_PASSWORD` | yes: allowed domain, and instance admin |
 | `bob@partner.test` | `DEX_BOB_PASSWORD` | only after someone invites him |
 | `mallory@outside.test` | `DEX_MALLORY_PASSWORD` | never (shows "not invited") |
+
+Or create an account with email and password at <http://localhost:3002/signup>
+(an address `@nook.test`, or any once an admin turns on open sign-up in
+Admin, Settings). The confirmation email, like every email Nook sends in
+development, lands in Mailpit at <http://localhost:8025>. Two-factor and
+linked sign-in methods are on the Account page.
 
 Then use the CLI (it opens your browser to approve the login):
 
@@ -202,10 +218,11 @@ lives in `.nook-dev/secrets.key` (created by `make dev-up`; back it up
 apart from the database in production).
 
 Stop the server with Ctrl-C (it drains in-flight requests), and the stack with
-`make dev-down` (data volumes are kept). To use Google instead of Dex,
-register a web OAuth client whose redirect URI is `NOOK_PUBLIC_URL` +
-`/auth/callback`, then set `NOOK_OIDC_ISSUER_URL=https://accounts.google.com`
-and the client ID and secret (see `.env.example`).
+`make dev-down` (data volumes are kept). To offer Google or GitHub,
+add `google` or `github` to `NOOK_AUTH_METHODS` and set the client ID and
+secret; the callbacks are `NOOK_PUBLIC_URL` + `/auth/callback/google` or
+`/auth/callback/github` (see `.env.example`, which also covers the apps'
+auth host).
 
 Run `make help` for every target. The common ones:
 

@@ -1,0 +1,7 @@
+This address cannot sign up here
+
+Someone tried to create a Nook account at {{.Site}} with this address. This installation only admits invited people and some email domains, and this address is neither. Ask a workspace administrator to invite it, then sign up again:
+
+{{.Link}}
+
+If this was not you, ignore this email; nothing was created.

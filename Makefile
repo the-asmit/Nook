@@ -191,7 +191,7 @@ frontend-check: frontend-lint frontend-test frontend frontend-api-check ## Every
 .PHONY: test-e2e-ui
 test-e2e-ui: build ## Run the dashboard's Playwright tests on an installation of their own next to the dev stack (frontend/dashboard/e2e/README.md; ARGS=--update-snapshots)
 	@# Playwright's teardown stops the installation; the trap covers a crash or Ctrl+C.
-	trap '[ "$$NOOK_E2E_KEEP" = 1 ] || frontend/dashboard/e2e/stack.sh down' EXIT; \
+	trap '[ "$${NOOK_E2E_KEEP:-}" = 1 ] || frontend/dashboard/e2e/stack.sh down' EXIT; \
 		(cd frontend && npm run e2e -- $(ARGS))
 
 .PHONY: proto

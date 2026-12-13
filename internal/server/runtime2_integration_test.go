@@ -45,7 +45,7 @@ func TestReconciliationAfterAgentRestart(t *testing.T) {
 	if err != nil || len(list.Items) != 1 {
 		t.Fatalf("app containers: %v", err)
 	}
-	if _, err = d.ContainerRemove(ctx, list.Items[0].ID, client.ContainerRemoveOptions{Force: true}); err != nil {
+	if _, err = d.ContainerRemove(ctx, list.Items[0].ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil {
 		t.Fatal(err)
 	}
 	if err = testinfra.EnsureImage(ctx, standInImage); err != nil {

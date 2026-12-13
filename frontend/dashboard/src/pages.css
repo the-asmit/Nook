@@ -1,0 +1,143 @@
+/*
+ * The server-rendered pages (sign-in, sign-up, emailed links, two-factor,
+ * device approval, the apps' auth host): internal/server/web/templates.
+ * They link this bundle's stylesheet, so they share the dashboard's tokens,
+ * fonts and base styles; their own classes live here, scoped to
+ * body.nook-page, built from the same tokens as packages/ui.
+ */
+@layer components {
+  .nook-page {
+    @apply flex min-h-dvh flex-col bg-canvas;
+
+    .page-bar {
+      @apply flex h-14 items-center justify-between gap-4 px-4 sm:px-8;
+    }
+    .brand {
+      @apply inline-flex items-center gap-2 text-base font-medium text-fg no-underline;
+      & svg rect {
+        fill: var(--fg);
+      }
+      & svg path {
+        fill: var(--canvas);
+      }
+    }
+    .who {
+      @apply flex min-w-0 items-center gap-3 text-sm text-secondary;
+      & span {
+        @apply truncate;
+      }
+    }
+    .page-main {
+      @apply mx-auto w-full max-w-[28rem] px-4 pt-6 pb-16 sm:pt-16;
+    }
+    .page-main.wide {
+      @apply max-w-[36rem];
+    }
+    .card {
+      @apply space-y-5 rounded-xl border border-line bg-surface px-6 py-7 sm:px-8 sm:py-8;
+    }
+    h1 {
+      @apply text-xl font-medium text-fg;
+    }
+    p {
+      @apply text-base text-secondary;
+    }
+    strong {
+      @apply font-medium text-fg;
+    }
+    a {
+      @apply text-link underline-offset-2 hover:underline;
+    }
+    /* A link inside a sentence is underlined: color alone does not set it
+       apart from the text around it (WCAG 1.4.1). */
+    p a:not(.button) {
+      @apply underline;
+    }
+    code {
+      @apply font-mono text-sm text-fg;
+    }
+
+    .form {
+      @apply space-y-4;
+    }
+    .field {
+      @apply space-y-1.5;
+    }
+    .field label,
+    .label-row {
+      @apply flex items-baseline justify-between gap-3 text-sm font-medium text-fg;
+    }
+    .label-row a {
+      @apply text-sm font-normal;
+    }
+    .optional {
+      @apply text-xs font-normal text-muted;
+    }
+    input[type="email"],
+    input[type="text"],
+    input[type="password"],
+    input:not([type]) {
+      @apply h-9 w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-fg transition-colors duration-150 placeholder:text-muted hover:border-muted aria-invalid:border-bad;
+    }
+    .hint {
+      @apply text-xs text-muted;
+    }
+    .code-input {
+      @apply h-11 font-mono text-lg tracking-[0.15em] uppercase;
+    }
+
+    .button {
+      @apply inline-flex h-9 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-3.5 text-sm font-medium whitespace-nowrap text-fg no-underline transition-[color,background-color,border-color] duration-150 ease-out hover:bg-hover hover:no-underline;
+    }
+    .button.primary {
+      @apply border-transparent bg-accent text-accent-fg hover:bg-accent-hover;
+    }
+    .form .button,
+    .providers .button {
+      @apply w-full;
+    }
+    .providers {
+      @apply flex flex-col gap-2;
+    }
+    .actions {
+      @apply flex flex-wrap gap-2;
+    }
+    .link {
+      @apply cursor-pointer border-0 bg-transparent p-0 text-sm text-link underline-offset-2 hover:underline;
+    }
+
+    .divider {
+      @apply flex items-center gap-3 text-sm text-muted;
+      &::before,
+      &::after {
+        content: "";
+        @apply h-px flex-1 bg-line;
+      }
+    }
+    .aside {
+      @apply text-sm text-secondary;
+    }
+    .error {
+      @apply rounded-md border border-bad/30 bg-bad-surface px-3 py-2.5 text-sm text-fg;
+    }
+    .notice {
+      @apply rounded-md border border-line bg-raised px-3 py-2.5 text-sm text-fg;
+    }
+    .warning {
+      @apply rounded-md border border-line bg-warn-surface px-3 py-2.5 text-sm text-fg;
+    }
+
+    dl {
+      @apply grid grid-cols-[auto_1fr] gap-x-6 gap-y-2;
+    }
+    dt {
+      @apply text-sm text-muted;
+    }
+    dd {
+      @apply min-w-0 text-base break-words text-fg;
+    }
+    .user-code {
+      @apply font-mono text-lg tracking-[0.15em];
+    }
+  }
+}

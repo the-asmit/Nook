@@ -23,9 +23,10 @@ import { Fragment } from "react";
 import { Link, useParams } from "react-router";
 
 import { SleepHelp } from "../components/help";
-import type { Schemas } from "../api/client";
+import { isNotFound, type Schemas } from "../api/client";
 import { addressParts } from "../lib/address";
 import { useApps, useWorkspace } from "../lib/queries";
+import { NotFound } from "./NotFound";
 import { useTitle } from "../lib/session";
 import { useFlag } from "../lib/useFlag";
 import { appStatus, deploymentStatus } from "../lib/status";
@@ -157,6 +158,9 @@ export function AppsList() {
   const [deploying, setDeploying] = useFlag("deploy");
   useTitle("Apps", workspace.data?.name);
 
+  // Not a member (or no such workspace): the not-found page, never a retry.
+  if (isNotFound(workspace.error) || isNotFound(apps.error))
+    return <NotFound message="Workspace not found" />;
   if (workspace.isError)
     return <ErrorState error={workspace.error} onRetry={() => void workspace.refetch()} />;
   const name = workspace.data?.name ?? ws;

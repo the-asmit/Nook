@@ -59,6 +59,10 @@ var (
 
 func dbName(serverID string) string { return dbNamePrefix + serverID }
 
+// errDatabaseBusy means the same operation on the server (or the same
+// dump) is already running; commands report it as BUSY.
+var errDatabaseBusy = errors.New("an operation on this database server is in progress; try again")
+
 // dbBridge names the Linux bridge of the database network.
 func dbBridge(name string) string {
 	if name == defaultDBNetwork {
@@ -223,7 +227,9 @@ func (d *databases) create(ctx context.Context, cmd *agentv1.StartDatabaseComman
 	}
 	dctx, cancel := context.WithTimeout(ctx, dockerTimeout)
 	defer cancel()
-	_, _ = d.docker.client.ContainerRemove(dctx, dbName(id), client.ContainerRemoveOptions{Force: true})
+	// RemoveVolumes removes anonymous volumes only; the server's named
+	// volume stays.
+	_, _ = d.docker.client.ContainerRemove(dctx, dbName(id), client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	port, err := network.ParsePort(strconv.Itoa(dbContainerPort) + "/tcp")
 	if err != nil {
 		return "", err
@@ -344,7 +350,7 @@ func (d *databases) stop(cmd *agentv1.StopDatabaseCommand) error {
 	d.mu.Unlock()
 	ctx, ok := d.claim(id, "stop")
 	if !ok {
-		return errors.New("an operation on this database server is in progress; try again")
+		return errDatabaseBusy
 	}
 	go func() {
 		defer d.release(id)
@@ -383,7 +389,7 @@ func (d *databases) stopServer(ctx context.Context, id string, finalArchive, rem
 	}
 	if remove {
 		rctx, cancel := context.WithTimeout(ctx, dockerTimeout)
-		_, _ = d.docker.client.ContainerRemove(rctx, info.Container.ID, client.ContainerRemoveOptions{Force: true})
+		_, _ = d.docker.client.ContainerRemove(rctx, info.Container.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 		cancel()
 		d.removeVolume(ctx, id)
 	}

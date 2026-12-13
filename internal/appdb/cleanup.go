@@ -12,16 +12,25 @@ import (
 	"github.com/the-asmit/nook/internal/store"
 )
 
-// Volumes of servers that never ran.
+// Volumes of replaced servers.
 //
 // Every start of the server gets a new volume. A start that fails before
 // the server ever runs leaves that volume empty, and nothing would ever
 // use it: a later start restores from the backups into a volume of its
-// own. Those volumes are removed; the volume of a server that ran is
-// kept until an admin removes it (it may hold writes not yet archived).
+// own. Those volumes are removed right away. The volume of a server that
+// ran may hold writes it never archived, so it is kept for
+// NOOK_APPDB_VOLUME_RETENTION after the server was replaced (an admin can
+// remove it earlier) and removed then, once a newer server has a base
+// backup.
 
-// neverRanBatch bounds the removals one leader pass starts.
-const neverRanBatch = 20
+// cleanupBatch bounds the removals of each kind one leader pass starts.
+const cleanupBatch = 20
+
+// Reasons recorded with a removal (audit metadata).
+const (
+	reasonNeverRan  = "never ran"
+	reasonRetention = "retention"
+)
 
 // neverRan reports whether s is a server whose volume can only be empty:
 // replaced or failed, and never ran.
@@ -30,11 +39,22 @@ func neverRan(s *store.AppDbServer) bool {
 		(s.State == store.AppDbServerStateFailed || s.State == store.AppDbServerStateFenced || s.State == store.AppDbServerStateRemoved)
 }
 
-// removeNeverRan asks the node that holds the server's volume to delete it
-// (and any container left), then records the server as removed.
-func (c *Controller) removeNeverRan(ctx context.Context, nodeID uuid.UUID, srv *store.AppDbServer) error {
-	if !neverRan(srv) {
+// expired reports whether s is a replaced server that ran and is stopped
+// (the query checks its age and the newer backup).
+func expired(s *store.AppDbServer) bool {
+	return s.RunningAt != nil && s.StoppedAt != nil &&
+		(s.State == store.AppDbServerStateFailed || s.State == store.AppDbServerStateFenced)
+}
+
+// removeVolume asks the node that holds the server's volume to delete it
+// (and any container left), then records the server as removed, audited
+// with the reason.
+func (c *Controller) removeVolume(ctx context.Context, nodeID uuid.UUID, srv *store.AppDbServer, reason string) error {
+	switch {
+	case reason == reasonNeverRan && !neverRan(srv):
 		return errors.New("the server ran; its volume is kept")
+	case reason == reasonRetention && !expired(srv):
+		return errors.New("the server is not a stopped, replaced server that ran")
 	}
 	cmd := &agentv1.Command{Kind: &agentv1.Command_StopDatabase{StopDatabase: &agentv1.StopDatabaseCommand{
 		ServerId: srv.ID.String(), Remove: true,
@@ -58,36 +78,49 @@ func (c *Controller) removeNeverRan(ctx context.Context, nodeID uuid.UUID, srv *
 		}
 		return audit.Record(ctx, q, &audit.Entry{
 			Action: audit.ActionDatabaseRemoveServer, TargetType: audit.TargetDBServer, TargetID: srv.ID.String(),
-			Metadata: map[string]any{"node": srv.NodeName, "generation": srv.Generation, "reason": "never ran"},
+			Metadata: map[string]any{"node": srv.NodeName, "generation": srv.Generation, "reason": reason},
 		})
 	})
 	if err != nil {
 		return err
 	}
-	c.Logger.InfoContext(ctx, "removed the empty volume of a database server that never ran", "server", srv.ID.String(), "node", srv.NodeName)
+	c.Logger.InfoContext(ctx, "removed the volume of a replaced database server", "server", srv.ID.String(),
+		"node", srv.NodeName, "generation", srv.Generation, "reason", reason)
 	return nil
 }
 
-// planNeverRan removes the volumes of servers that never ran on nodes that
-// are up (the leader's pass; a node that is down is retried later, or
-// cleaned when its agent reconnects).
+// planNeverRan removes the volumes of servers that never ran, and of
+// servers past their volume retention, on nodes that are up (the leader's
+// pass; a node that is down is retried later, or, for volumes of servers
+// that never ran, cleaned when its agent reconnects).
 func (c *Controller) planNeverRan(ctx context.Context, q *store.Queries) ([]followUp, error) {
-	list, err := q.ListNeverRanDBServers(ctx, neverRanBatch)
+	neverRanList, err := q.ListNeverRanDBServers(ctx, cleanupBatch)
 	if err != nil {
 		return nil, fmt.Errorf("list servers that never ran: %w", err)
 	}
-	after := make([]followUp, 0, len(list))
-	for i := range list {
-		s := list[i]
-		if s.NodeID == nil {
-			continue
-		}
-		after = append(after, func(ctx context.Context, _ With) {
-			if err := c.removeNeverRan(ctx, *s.NodeID, &s); err != nil {
-				c.Logger.WarnContext(ctx, "could not remove the volume of a database server that never ran; retrying", "error", err.Error())
-			}
-		})
+	expiredList, err := q.ListExpiredDBServerVolumes(ctx, store.ListExpiredDBServerVolumesParams{
+		ReplacedBefore: c.now().Add(-c.cfg.VolumeRetention), RowLimit: cleanupBatch,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list servers past their volume retention: %w", err)
 	}
+	after := make([]followUp, 0, len(neverRanList)+len(expiredList))
+	add := func(list []store.AppDbServer, reason string) {
+		for i := range list {
+			s := list[i]
+			if s.NodeID == nil {
+				continue
+			}
+			after = append(after, func(ctx context.Context, _ With) {
+				if err := c.removeVolume(ctx, *s.NodeID, &s, reason); err != nil {
+					c.Logger.WarnContext(ctx, "could not remove the volume of a replaced database server; retrying",
+						"reason", reason, "error", err.Error())
+				}
+			})
+		}
+	}
+	add(neverRanList, reasonNeverRan)
+	add(expiredList, reasonRetention)
 	return after, nil
 }
 
@@ -114,7 +147,7 @@ func (c *Controller) volumesConnected(ctx context.Context, nodeID uuid.UUID, vol
 		if !neverRan(&srv) {
 			continue
 		}
-		if err := c.removeNeverRan(ctx, nodeID, &srv); err != nil {
+		if err := c.removeVolume(ctx, nodeID, &srv, reasonNeverRan); err != nil {
 			c.Logger.WarnContext(ctx, "could not remove the volume of a database server that never ran", "error", err.Error())
 			continue
 		}

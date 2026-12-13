@@ -1,6 +1,7 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, use, useEffect } from "react";
 
-import { client, type Schemas, unwrap } from "../api/client";
+import { ApiError, client, type Schemas, setCsrfToken, unwrap } from "../api/client";
 
 const SessionContext = createContext<Schemas["Me"] | null>(null);
 
@@ -24,11 +25,31 @@ export function useTitle(...parts: (string | undefined)[]) {
   }, [title]);
 }
 
-/** Ends the session on the server, then leaves the dashboard either way. */
-export async function signOut() {
-  try {
-    await unwrap(client.POST("/api/v1/auth/logout"));
-  } finally {
-    window.location.assign("/signed-out");
-  }
+/**
+ * Signing out: the session ends on the server first. Only once the server
+ * confirms (or says there is no session any more) is the local state
+ * cleared and the dashboard left; a failure stays on screen so the person
+ * knows they are still signed in and can try again. Network errors and
+ * server errors are retried twice first.
+ */
+export function useSignOut() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      try {
+        await unwrap(client.POST("/api/v1/auth/logout"));
+      } catch (e) {
+        // No session any more: already signed out.
+        if (!(e instanceof ApiError && e.status === 401)) throw e;
+      }
+    },
+    retry: (failures, error) =>
+      failures < 2 && error instanceof ApiError && (error.status === 0 || error.status >= 500),
+    retryDelay: (attempt) => 500 * 2 ** attempt,
+    onSuccess: () => {
+      setCsrfToken("");
+      queryClient.clear();
+      window.location.assign("/signed-out");
+    },
+  });
 }

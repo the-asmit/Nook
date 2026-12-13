@@ -98,7 +98,7 @@ func TestDiskOK(t *testing.T) {
 
 func validConfig() Config {
 	return Config{
-		Image: "nook-postgres:dev", BackupPrefix: "appdb", ArchiveTimeout: 60e9, BackupInterval: 24 * 3600e9, Retention: 168 * 3600e9,
+		Image: "nook-postgres:dev", BackupPrefix: "appdb", ArchiveTimeout: 60e9, BackupInterval: 24 * 3600e9, Retention: 168 * 3600e9, VolumeRetention: 168 * 3600e9,
 		MemoryMB: 512, CPUMillicores: 1000, MaxConnections: 200, ConnectionLimit: 20, MinFreeDiskPercent: 10,
 		NodeLabel: "nook.database", Interval: 5e9, MonitorInterval: 30e9, DumpMaxBytes: 5 << 30, DumpTTL: 3600e9,
 	}

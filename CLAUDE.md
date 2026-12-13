@@ -70,7 +70,7 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
 | Task | Command |
 |------|---------|
 | Create/update `.env` | `make env` (adds new variables, never changes existing values) |
-| Start Postgres/Redis/MinIO/registry/Dex | `make dev-up` (runs `make env`, issues the registry certificate) |
+| Start Postgres/Redis/MinIO/registry/Dex/Mailpit | `make dev-up` (runs `make env`, issues the registry certificate; emails at <http://localhost:8025>) |
 | Run the control plane | `make run-server` |
 | Run a dev worker agent (after `nook-agent join --state-dir .nook-dev/agent`) | `make run-agent` |
 | Run the dev gateway (apps at `http://<app>--<ws>.apps.localhost:8090`) | `make run-gateway` |
@@ -199,6 +199,24 @@ service ports, only while it runs.
   `RouteEvents.Changed`; the hint is best-effort, the gateway's resync is
   the safety net. App hosts are `<app>--<workspace>.<apps domain>`, so
   slugs never contain `--` and the label stays within 63 characters.
+- **Sign-in methods**: an identity is (issuer, subject) in
+  `user_identities`, never an email; accounts are never linked by
+  email, only from the Account page (`POST /api/v1/me/sign-in/link`).
+  Linking, unlinking, adding or removing a password, turning two-factor
+  off and new recovery codes need `auth.SignedInRecently`; the last
+  method cannot be removed. Password answers never reveal whether an
+  address has an account (same page and status; the email differs);
+  failures go through `ratelimit.Backoff`, never a lockout. Emailed
+  links are single-use, hashed and expire. Emails are only enqueued
+  (`mail.Queue`, sealed with `secrets.MailAAD`), never sent inline. A
+  session with `two_factor_setup` reaches only `setupRoutes`. A sign-in
+  lands through `landing` (never on a workspace the user cannot open);
+  emailed link tokens move from the URL into a short cookie at once
+  (`linkToken`), and the pages redirect to the bare path.
+- **Server-rendered pages** (`internal/server/web/templates`) run no
+  scripts and link the dashboard's stylesheet (`ui.Stylesheet`); their
+  classes live in `frontend/dashboard/src/pages.css`, built from the
+  tokens.
 - **Visitor sessions** never span hosts: each app host gets its own
   host-only (`__Host-` over HTTPS) cookie via a single-use, host-bound,
   one-minute code from the auth host. Everything a session or code
@@ -241,7 +259,9 @@ service ports, only while it runs.
   (`backup_key_version`); keep that version in the keyring. Every server
   state change is a compare-and-set; apps may reach only the current
   endpoint (agent firewall), and a replaced server is stopped, never
-  reused (its volume stays until an admin removes it).
+  reused; its volume stays until an admin removes it or, for a server
+  that ran, until `NOOK_APPDB_VOLUME_RETENTION` after it was replaced once
+  a newer server has a base backup (the leader removes it, audited).
 - **Dashboard** (`frontend/dashboard`, served by `internal/server/ui`):
   same origin as the API, the session cookie and the CSRF token from
   `GET /api/v1/me` (kept in memory) on every mutating request. Only UI
@@ -284,9 +304,11 @@ service ports, only while it runs.
   Redis and Dex (`harness_integration_test.go`) and get a fresh database per
   test; the OIDC flow is always exercised against the real Dex. App
   database tests build `nook-postgres:it` from its Dockerfile once per run
-  (Docker caches it) and keep backups under a prefix of their own. Every
-  agent's firewall filters all app bridges of its machine, so stop a dev
-  agent and run `nook-agent firewall remove` before the integration suite.
+  (Docker caches it) and keep backups under a prefix of their own. Test
+  agents use their own firewall chain, app bridge prefix
+  (`NOOK_AGENT_APP_BRIDGE_PREFIX`), build and database networks, so the
+  dev agent keeps running during the suite and its apps and database
+  server are left alone; keep any new agent resource separated the same way.
 
 ## Repository layout
 
@@ -334,10 +356,15 @@ nook/
 │   ├── apperr/                # classified domain errors (kind + stable code) mapped to HTTP by handlers
 │   ├── audit/                 # append-only audit log entries, written in the change's transaction
 │   ├── auth/                  # sessions, API tokens, CSRF, cookies, authentication middleware
-│   ├── identity/              # OIDC provider, sign-in flow state, admission policy, first-login provisioning, user administration
+│   ├── identity/              # sign-in methods: OIDC/Google/GitHub connectors, flows, email and password accounts, two-factor,
+│   │                          #   linking, admission policy and open sign-up, first-login provisioning, user administration, settings
+│   │   └── idptest/           # fake Google (OIDC) and GitHub providers for tests
+│   ├── password/              # argon2id hashing (PHC strings, rehash), password rules, bundled common-password list
+│   ├── totp/                  # RFC 6238 codes and recovery codes
+│   ├── mail/                  # SMTP sender, email templates (text + HTML), sealed Redis Streams queue and worker
 │   ├── workspace/             # workspaces, memberships, invitations, role rules (tenant-scoped)
 │   ├── device/                # OAuth 2.0 Device Authorization Grant for `nook login`
-│   ├── ratelimit/             # fixed-window rate limits in Redis
+│   ├── ratelimit/             # fixed-window rate limits and growing backoffs in Redis
 │   ├── pki/                   # internal CA (shared PEM bundle), node + server certificates, CSR signing, CA pinning
 │   ├── nodes/                 # node registry: join tokens, joining, renewal, heartbeats (Redis), states, events, failure detector
 │   ├── leader/                # leader election with a Postgres session advisory lock, fenced sessions
@@ -352,7 +379,7 @@ nook/
 │   ├── secrets/               # AES-256-GCM keyring (versioned master key), key checks, rotation
 │   ├── cli/                   # Cobra commands, API client, config file (0600) for the nook CLI
 │   ├── version/               # build info set via ldflags
-│   ├── testinfra/             # testcontainers helpers: Postgres, Redis, Dex, MinIO, registry, routing between test networks on native engines, plain logs (integration build tag only)
+│   ├── testinfra/             # testcontainers helpers: Postgres, Redis, Dex, Mailpit, MinIO, registry, routing between test networks on native engines, plain logs (integration build tag only)
 │   ├── scheduler/             # best-fit placement on reserved memory/CPU, serialized by node row locks; LRU eviction of idle apps on one node
 │   ├── agent/                 # worker agent: state dir, join, mTLS stream, heartbeats, Docker client, renewal, local health,
 │   │                          #   builds in locked-down rootless BuildKit containers (custom seccomp, userns check),
@@ -377,7 +404,7 @@ nook/
 │   └── packages/ui/           # @nook/ui, the design system: tokens and themes (styles.css), self-hosted fonts,
 │                              #   Lucide icons, components (buttons, fields, tables, dialogs, menus, status lamps, ...)
 ├── deploy/
-│   ├── compose/docker-compose.dev.yml   # Postgres, Redis, MinIO, Dex for development
+│   ├── compose/docker-compose.dev.yml   # Postgres, Redis, MinIO, Dex, Mailpit for development
 │   ├── compose/docker-compose.e2e.yml   # the same services as a separate project for the Playwright suite
 │   ├── compose/dex/config.yaml          # Dex dev/test IdP config (static users; shared with integration tests)
 │   ├── compose/registry/config.yml      # CNCF Distribution config (S3 storage, TLS, token auth; shared with integration tests)

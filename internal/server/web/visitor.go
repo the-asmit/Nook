@@ -13,6 +13,7 @@ import (
 	"github.com/the-asmit/nook/internal/identity"
 	"github.com/the-asmit/nook/internal/platform/config"
 	"github.com/the-asmit/nook/internal/routes"
+	"github.com/the-asmit/nook/internal/server/ui"
 	"github.com/the-asmit/nook/internal/store"
 	"github.com/the-asmit/nook/internal/visitor"
 )
@@ -34,12 +35,20 @@ const visitorSessionCookie = "nook_visitor_auth"
 // VisitorDeps are the auth host's collaborators.
 type VisitorDeps struct {
 	Visitors *visitor.Service
-	// Provider is the OIDC provider with the auth host's redirect URL.
-	Provider *identity.Provider
-	Flows    *identity.Flows
+	// Connectors are the enabled providers with the auth host's callbacks.
+	Connectors *identity.Connectors
+	Flows      *identity.Flows
+	// Accounts sign Nook accounts in with a password (nil: method off).
+	Accounts *identity.Accounts
 	// GatewaySecret authenticates forwarded requests.
 	GatewaySecret config.Secret
+	// Assets serves the dashboard's static files (the pages' stylesheet
+	// and fonts) on the auth host; nil without the dashboard.
+	Assets gin.HandlerFunc
 }
+
+// visitorPendingCookie binds an auth-host second-factor step.
+const visitorPendingCookie = "nook_visitor_2fa"
 
 // RegisterVisitor mounts the auth host's pages.
 func (h *Handlers) RegisterVisitor(r gin.IRouter, d *VisitorDeps) {
@@ -49,9 +58,18 @@ func (h *Handlers) RegisterVisitor(r gin.IRouter, d *VisitorDeps) {
 	g := r.Group(VisitorPrefix, v.requireGateway)
 	g.GET("/", v.home)
 	g.GET("/start", v.start)
+	g.GET("/login/:method", v.login)
 	g.GET("/callback", v.callback)
+	g.GET("/callback/:method", v.callback)
 	g.GET("/sign-out", v.signOut)
-	g.GET("/assets/nook.css", h.css)
+	if d.Accounts != nil {
+		g.POST("/signin", v.passwordSignIn)
+		g.GET("/two-factor", v.twoFactorPage)
+		g.POST("/two-factor", v.twoFactorSubmit)
+	}
+	if d.Assets != nil {
+		g.GET(ui.StaticPrefix+"*file", d.Assets)
+	}
 }
 
 type visitorPages struct {
@@ -124,7 +142,13 @@ func (v *visitorPages) start(c *gin.Context) {
 		return
 	}
 	if sess == nil {
-		v.beginSignIn(c, "/start?"+url.Values{"app": {host}, "return": {ret}}.Encode())
+		next := "/start?" + url.Values{"app": {host}, "return": {ret}}.Encode()
+		if all := v.Connectors.All(); v.Accounts == nil && len(all) == 1 {
+			// Nothing to choose: straight to the one provider.
+			c.Redirect(http.StatusFound, "/login/"+all[0].Method()+"?"+url.Values{"next": {next}}.Encode())
+			return
+		}
+		v.chooser(c, http.StatusOK, next, "", "")
 		return
 	}
 	allowed, err := v.Visitors.Allowed(ctx, &app, sess.Email)
@@ -148,41 +172,78 @@ func (v *visitorPages) start(c *gin.Context) {
 	c.Redirect(http.StatusFound, base.Origin(host)+"/_nook/callback?"+url.Values{"code": {code}}.Encode())
 }
 
-func (v *visitorPages) beginSignIn(c *gin.Context, returnTo string) {
+// visitorSignin is the auth host's sign-in page: the enabled providers and,
+// for Nook accounts, the email and password form.
+type visitorSignin struct {
+	pageData
+	Next, Email, Error string
+	Providers          []providerButton
+	Password           bool
+}
+
+// chooser shows the ways to sign in, coming back to next (an auth-host
+// path) afterwards.
+func (v *visitorPages) chooser(c *gin.Context, status int, next, email, errMsg string) {
+	p := &visitorSignin{pageData: pageData{Title: "Sign in"}, Next: auth.SafeReturnPath(next), Email: email, Error: errMsg, Password: v.Accounts != nil}
+	for _, conn := range v.Connectors.All() {
+		p.Providers = append(p.Providers, providerButton{Method: conn.Method(), Label: conn.Label(),
+			URL: "/login/" + conn.Method() + "?" + url.Values{"next": {p.Next}}.Encode()})
+	}
+	c.Header("Cache-Control", "no-store")
+	v.render(c, status, "visitor_signin", p)
+}
+
+// login starts a provider's flow with the auth host's callback.
+func (v *visitorPages) login(c *gin.Context) {
 	ctx := c.Request.Context()
-	id, flow, err := v.Flows.Begin(ctx, returnTo)
+	method := c.Param("method")
+	conn, ok := v.Connectors.Get(method)
+	if !ok {
+		v.page(c, http.StatusNotFound, &visitorPage{Heading: "Sign-in method not available", Message: "This installation does not offer that way to sign in."})
+		return
+	}
+	id, flow, err := v.Flows.Begin(ctx, identity.FlowStart{Method: method, Mode: identity.FlowSignIn, ReturnTo: c.Query("next")})
 	if err != nil {
 		v.failed(c, err)
 		return
 	}
-	target, err := v.Provider.AuthCodeURL(ctx, flow.State, flow.Nonce, flow.Verifier)
+	target, err := conn.AuthCodeURL(ctx, flow.State, flow.Nonce, flow.Verifier)
 	if err != nil {
-		v.Logger.WarnContext(ctx, "identity provider unavailable", "error", err.Error())
+		v.Logger.WarnContext(ctx, "identity provider unavailable", "method", method, "error", err.Error())
 		v.page(c, http.StatusServiceUnavailable, &visitorPage{Heading: "Sign-in is unavailable",
-			Message: "The identity provider cannot be reached right now. Please try again in a moment."})
+			Message: conn.Label() + " cannot be reached right now. Please try again in a moment."})
 		return
 	}
 	v.site.SetCookie(c.Writer, identity.FlowCookie, id, time.Now().Add(identity.FlowTTL))
 	c.Redirect(http.StatusFound, target)
 }
 
-// callback completes the OIDC flow and gives the auth host a session.
+// callback completes a provider flow and gives the auth host a session.
 func (v *visitorPages) callback(c *gin.Context) {
 	ctx := c.Request.Context()
+	method := c.Param("method")
+	if method == "" {
+		method = identity.MethodOIDC
+	}
 	flowID, _ := v.site.Cookie(c.Request, identity.FlowCookie)
 	v.site.ClearCookie(c.Writer, identity.FlowCookie)
 	if c.Query("error") != "" {
-		v.page(c, http.StatusBadRequest, &visitorPage{Heading: "Sign-in was canceled", Message: "The identity provider did not complete the sign-in."})
+		v.page(c, http.StatusBadRequest, &visitorPage{Heading: "Sign-in was canceled", Message: "The provider did not complete the sign-in."})
 		return
 	}
+	conn, known := v.Connectors.Get(method)
 	flow, err := v.Flows.Take(ctx, flowID)
-	if err != nil {
+	if err != nil && !errors.Is(err, identity.ErrFlowNotFound) {
+		v.failed(c, err)
+		return
+	}
+	if err != nil || !known || flow.Method != method {
 		v.page(c, http.StatusBadRequest, &visitorPage{Heading: "Sign-in expired",
 			Message: "This sign-in attempt has expired or was started in another browser. Open the app again to start over."})
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(c.Query("state")), []byte(flow.State)) != 1 {
-		v.Logger.WarnContext(ctx, "visitor sign-in rejected: state mismatch")
+		v.Logger.WarnContext(ctx, "visitor sign-in rejected: state mismatch", "method", method)
 		v.page(c, http.StatusBadRequest, &visitorPage{Heading: "Sign-in failed", Message: "The sign-in response did not match the request."})
 		return
 	}
@@ -191,16 +252,27 @@ func (v *visitorPages) callback(c *gin.Context) {
 		v.page(c, http.StatusBadRequest, &visitorPage{Heading: "Sign-in failed", Message: "The sign-in response was incomplete."})
 		return
 	}
-	ident, err := v.Provider.Exchange(ctx, code, flow.Verifier, flow.Nonce)
-	if err != nil {
-		v.Logger.WarnContext(ctx, "visitor sign-in rejected: token exchange or verification failed", "error", err.Error())
-		v.page(c, http.StatusBadRequest, &visitorPage{Heading: "Sign-in failed", Message: "The identity provider's response could not be verified."})
+	ident, err := conn.Exchange(ctx, code, flow.Verifier, flow.Nonce)
+	if err != nil && identity.Unreachable(err) {
+		v.Logger.WarnContext(ctx, "identity provider unavailable", "method", method, "error", err.Error())
+		v.page(c, http.StatusServiceUnavailable, &visitorPage{Heading: "Sign-in is unavailable",
+			Message: conn.Label() + " cannot be reached right now. Open the app again in a moment."})
 		return
 	}
-	sess, err := v.Visitors.SignIn(ctx, &ident, clientIP(c))
+	if err != nil {
+		v.Logger.WarnContext(ctx, "visitor sign-in rejected: code exchange or verification failed", "method", method, "error", err.Error())
+		v.page(c, http.StatusBadRequest, &visitorPage{Heading: "Sign-in failed", Message: "The provider's response could not be verified."})
+		return
+	}
+	v.signedIn(c, &ident, flow.ReturnTo)
+}
+
+// signedIn gives the auth host a session for ident and goes on.
+func (v *visitorPages) signedIn(c *gin.Context, ident *identity.Identity, next string) {
+	sess, err := v.Visitors.SignIn(c.Request.Context(), ident, clientIP(c))
 	if errors.Is(err, identity.ErrEmailNotVerified) {
 		v.page(c, http.StatusForbidden, &visitorPage{Heading: "Email address not verified",
-			Message: "Your identity provider has not verified your email address."})
+			Message: "Your provider has not verified your email address."})
 		return
 	}
 	if err != nil {
@@ -208,7 +280,7 @@ func (v *visitorPages) callback(c *gin.Context) {
 		return
 	}
 	v.site.SetCookie(c.Writer, visitorSessionCookie, sess.Token, sess.ExpiresAt)
-	c.Redirect(http.StatusSeeOther, flow.ReturnTo)
+	c.Redirect(http.StatusSeeOther, auth.SafeReturnPath(next))
 }
 
 // signOut ends the auth host's session (app hosts end theirs at

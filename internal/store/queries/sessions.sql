@@ -1,12 +1,25 @@
 -- name: CreateSession :one
-INSERT INTO sessions (user_id, token_hash, idle_expires_at, absolute_expires_at, user_agent, ip)
+INSERT INTO sessions (user_id, token_hash, idle_expires_at, absolute_expires_at, user_agent, ip, method, two_factor_setup)
 VALUES (
     @user_id, @token_hash,
     now() + make_interval(secs => @idle_seconds::float8),
     now() + make_interval(secs => @absolute_seconds::float8),
-    @user_agent, @ip
+    @user_agent, @ip, @method, @two_factor_setup
 )
 RETURNING *;
+
+-- name: FinishTwoFactorSetup :exec
+-- The session that set up two-factor is no longer limited.
+UPDATE sessions SET two_factor_setup = false WHERE id = @session_id AND user_id = @user_id;
+
+-- name: RevokeLimitedSessions :exec
+-- Ends a user's other sessions limited to setting up two-factor: one may be
+-- someone else's who knew the password.
+UPDATE sessions SET revoked_at = now()
+WHERE user_id = @user_id AND two_factor_setup AND id <> @keep AND revoked_at IS NULL;
+
+-- name: RevokeOtherUserSessions :execrows
+UPDATE sessions SET revoked_at = now() WHERE user_id = @user_id AND id <> @keep AND revoked_at IS NULL;
 
 -- name: GetActiveSession :one
 SELECT sqlc.embed(s), sqlc.embed(u)

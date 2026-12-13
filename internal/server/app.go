@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 	"uuid"
@@ -43,7 +44,16 @@ func (s *Server) mountApplication(ctx context.Context, router *gin.Engine, cfg *
 	if err != nil {
 		return err
 	}
+	signIn := identity.NewService(st, sessions, identity.NewPolicy(&cfg.Identity), s.logger)
+	var accounts *identity.Accounts
+	if cfg.Identity.Enabled(identity.MethodPassword) {
+		accounts = identity.NewAccounts(signIn, &identity.AccountDeps{
+			Keyring: s.keyring, Limiter: limiter, Mailer: s.mail, Redis: s.redis, Site: site.Origin,
+		})
+		s.accounts = accounts
+	}
 	publicHost := cfg.PublicURLParsed().Hostname()
+	flows := identity.NewFlows(s.redis)
 	api.RegisterV1(router, &api.V1Deps{ //nolint:contextcheck // handlers run on each request's own context.
 		Logger: s.logger, Store: st, Auth: authenticator, Tokens: tokens,
 		Workspaces: workspaces, Devices: devices, Limiter: limiter, WritesPerMinute: cfg.APIWritesPerMinute,
@@ -52,7 +62,8 @@ func (s *Server) mountApplication(ctx context.Context, router *gin.Engine, cfg *
 		AgentServer: cfg.GRPC.ResolvePublicAddr(publicHost), CAHash: s.ca.Fingerprint(),
 		Apps: s.apps, Logs: s.logs, AppLogs: s.appLogs, GCWindow: s.gcWindow, RegistryGCSecret: cfg.Registry.GCSecret,
 		RegistryAddr: cfg.Registry.Addr, MaxSourceBytes: cfg.Apps.MaxSourceBytes, AppsBase: cfg.AppsBase(),
-		Releases: s.rollout, Databases: s.databases, LastRequest: func(ctx context.Context, app uuid.UUID) *time.Time {
+		Releases: s.rollout, Databases: s.databases, SignIn: signIn, Connectors: s.connectors, Accounts: accounts, Flows: flows,
+		LastRequest: func(ctx context.Context, app uuid.UUID) *time.Time {
 			t, lastErr := activity.Last(ctx, s.redis, app)
 			if lastErr != nil {
 				return nil // shown without the live time
@@ -61,21 +72,19 @@ func (s *Server) mountApplication(ctx context.Context, router *gin.Engine, cfg *
 		},
 	})
 	api.RegisterInternal(router, &api.InternalDeps{Logger: s.logger, Visitors: s.visitors, GatewaySecret: cfg.GatewaySecret, Releases: s.rollout})
+	files, built := ui.Embedded()
+	if !built {
+		s.logger.WarnContext(ctx, "this binary was built without the dashboard; dashboard routes explain how to include it, and sign-in pages are unstyled")
+	}
 	pages, err := web.New(&web.Deps{
 		Logger: s.logger, Store: st, Auth: authenticator,
-		Flows: identity.NewFlows(s.redis), Provider: s.provider,
-		SignIn:  identity.NewService(st, sessions, identity.NewPolicy(&cfg.Identity), s.logger),
-		Devices: devices, Limiter: limiter,
-		ProviderName: cfg.Identity.ProviderName,
+		Flows: flows, Connectors: s.connectors, SignIn: signIn, Accounts: accounts,
+		Devices: devices, Limiter: limiter, PasswordEnabled: accounts != nil, Stylesheet: ui.Stylesheet(files),
 	})
 	if err != nil {
 		return err
 	}
 	pages.Register(router)
-	files, built := ui.Embedded()
-	if !built {
-		s.logger.WarnContext(ctx, "this binary was built without the dashboard; dashboard routes explain how to include it")
-	}
 	dashboard, err := ui.New(files, pages.SignedIn)
 	if err != nil {
 		return err
@@ -87,9 +96,13 @@ func (s *Server) mountApplication(ctx context.Context, router *gin.Engine, cfg *
 	base := cfg.AppsBase()
 	// The auth host has its own redirect URL, registered with the
 	// identity provider next to the control plane's.
-	visitorProvider := identity.NewProvider(&cfg.Identity, base.Origin(base.AuthHost())+"/callback")
+	authHost, err := url.Parse(base.Origin(base.AuthHost()))
+	if err != nil {
+		return fmt.Errorf("auth host: %w", err)
+	}
 	pages.RegisterVisitor(router, &web.VisitorDeps{
-		Visitors: s.visitors, Provider: visitorProvider, Flows: identity.NewFlows(s.redis), GatewaySecret: cfg.GatewaySecret,
+		Visitors: s.visitors, Connectors: identity.NewConnectors(&cfg.Identity, authHost, true), Flows: identity.NewFlows(s.redis),
+		Accounts: accounts, GatewaySecret: cfg.GatewaySecret, Assets: dashboard.Static,
 	})
 	return nil
 }
