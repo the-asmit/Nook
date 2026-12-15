@@ -1,6 +1,8 @@
 /*
  * The website on Nook's design system: the dashboard's tokens, fonts, motion
- * and signature details (@nook/ui), plus the few layouts only the site has.
+ * and signature details (@nook/ui), plus the few pictures only the site has:
+ * the light over the hero, the product window, the walls of niches and the
+ * deploy niche.
  */
 @import "@nook/ui/styles.css";
 
@@ -9,6 +11,11 @@
     scroll-behavior: smooth;
     scroll-padding-top: 5rem;
   }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
 }
 
 @layer components {
@@ -16,77 +23,149 @@
     @apply mx-auto w-full max-w-[1200px] px-5 sm:px-8;
   }
 
-  /* A terminal window: the glossy floating surface, monospace inside. */
-  .site-terminal {
-    @apply overflow-hidden rounded-xl;
-    background: var(--gloss), var(--glass);
+  /* The light over the hero: a small canvas, scaled up and blurred, fading
+     into the page. */
+  .site-sky {
+    @apply pointer-events-none absolute inset-x-0 top-0 -z-10 h-[78vh] w-full;
+    filter: blur(28px);
+    mask-image: linear-gradient(to bottom, black 45%, transparent);
+  }
+
+  /* The pill buttons of the page. */
+  .site-pill {
+    @apply inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.98];
+  }
+  .site-pill-primary {
+    @apply bg-primary text-primary-fg hover:bg-primary-hover;
+  }
+  .site-pill-quiet {
+    @apply border border-line-strong bg-surface text-fg shadow-card hover:bg-hover;
+  }
+
+  /* The product window around the dashboard recording. */
+  .site-window {
+    @apply overflow-hidden rounded-2xl;
     border: 1px solid var(--line-strong);
-    box-shadow: var(--float-shadow);
+    background: var(--surface);
+    box-shadow:
+      var(--float-shadow),
+      0 40px 120px -40px var(--accent-glow);
   }
-  .site-terminal-bar {
-    @apply flex h-10 items-center gap-2 border-b border-line px-4 font-mono text-xs text-muted;
+  .site-window-bar {
+    @apply flex h-11 items-center gap-2 border-b border-line px-4;
+    background: var(--gloss), var(--surface);
   }
-  /* Whitespace between the lines (template indentation) collapses; each
-     line keeps its own spacing. */
-  .site-terminal pre {
-    @apply m-0 overflow-hidden px-5 py-4 font-mono text-[0.8125rem] leading-5 whitespace-normal text-secondary;
-  }
-  /* A line collapses the template's whitespace; the output itself (in .out)
-     keeps its exact spacing, as the CLI printed it. */
-  .site-terminal .line {
-    @apply block overflow-hidden text-ellipsis whitespace-nowrap;
-  }
-  .site-terminal .out {
-    @apply whitespace-pre;
-  }
-  .site-terminal .cmd {
-    @apply text-fg;
-  }
-  .site-terminal .status {
-    @apply text-fg;
-  }
-  .site-terminal .omitted {
-    @apply text-muted italic;
+  .site-window-toggle {
+    @apply ml-auto rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-hover hover:text-fg;
   }
 
-  /* Lines and steps a demo reveals as it plays; shown at once without
-     motion (and without scripts). */
-  .site-demo.is-playing [data-step]:not(.is-shown) {
-    visibility: hidden;
+  /* Words that light up as their line scrolls into place. */
+  .site-word {
+    transition: color var(--motion-enter) var(--ease);
+    color: var(--line-strong);
   }
-  .site-demo [data-step].is-shown {
-    animation: nook-row-in var(--motion-enter) var(--ease) both;
+  .site-word.is-lit {
+    color: var(--fg);
   }
 
-  /* Sections arrive as they scroll into view. */
-  .site-reveal.is-waiting {
+  /* A wall of niches: each one an app. */
+  .site-niches .bay {
+    fill: var(--raised);
+    stroke: var(--line);
+    stroke-width: 0.8;
+    transition:
+      fill var(--motion-layout) var(--ease),
+      stroke var(--motion-layout) var(--ease);
+  }
+  .site-niches .dot {
+    fill: var(--off);
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: fill var(--motion-layout) var(--ease);
+    animation: nook-rest 2.4s ease-in-out infinite alternate;
+  }
+  .site-niches .niche:nth-child(3n) .dot {
+    animation-delay: -0.8s;
+  }
+  .site-niches .niche:nth-child(3n + 1) .dot {
+    animation-delay: -1.6s;
+  }
+  .site-niches .niche[data-state="awake"] .bay {
+    fill: color-mix(in oklab, var(--accent) 16%, var(--surface));
+    stroke: color-mix(in oklab, var(--accent) 30%, var(--line));
+  }
+  .site-niches .niche[data-state="awake"] .dot {
+    fill: var(--ok);
+    animation: none;
+  }
+  .site-niches .niche[data-state="waking"] .bay {
+    fill: color-mix(in oklab, var(--accent) 30%, var(--surface));
+  }
+  .site-niches .niche[data-state="waking"] .dot {
+    fill: var(--accent);
+    animation: site-wake 0.9s var(--ease) infinite;
+  }
+  .site-niches .niche[data-state="lost"] .bay {
+    fill: transparent;
+    stroke: var(--line-strong);
+    stroke-dasharray: 3 3;
+  }
+  .site-niches .niche[data-state="lost"] .dot {
     opacity: 0;
-    transform: translateY(12px);
+    animation: none;
   }
-  .site-reveal {
+
+  /* The deploy niche: the mark's arch, dark until the deploy goes live. */
+  .site-deploy {
+    @apply mx-auto w-full max-w-[26rem] min-w-0;
+  }
+  .site-deploy-arch {
+    @apply relative isolate overflow-hidden;
+    border-radius: 9999px 9999px 18px 18px;
+    border: 1px solid var(--line-strong);
+    background: var(--raised);
+    box-shadow: var(--card-shadow);
+    transition: border-color var(--motion-layout) var(--ease);
+  }
+  .site-deploy-arch::before {
+    content: "";
+    @apply absolute inset-0 -z-10;
+    background: radial-gradient(70% 55% at 50% 22%, var(--accent-soft), transparent 75%), var(--surface);
+    opacity: 0;
+    transition: opacity 600ms var(--ease);
+  }
+  .site-deploy[data-state="lit"] .site-deploy-arch {
+    border-color: color-mix(in oklab, var(--accent) 35%, var(--line-strong));
+  }
+  .site-deploy[data-state="lit"] .site-deploy-arch::before {
+    opacity: 1;
+  }
+  .site-deploy-inner {
+    @apply px-8 pt-36 pb-10 sm:px-10 sm:pt-44;
+  }
+  [data-deploy-step] {
     transition:
-      opacity var(--motion-layout) var(--ease),
-      transform var(--motion-layout) var(--ease);
+      opacity var(--motion-enter) var(--ease),
+      transform var(--motion-enter) var(--ease);
+  }
+  [data-deploy-step].is-pending {
+    opacity: 0;
+    transform: translateY(4px);
   }
 
-  /* A step list; the current step also gets the nook corner (the
-     script adds .nook-corner with .is-current). */
-  .site-steps li {
-    @apply relative rounded-md border border-transparent px-3 py-2 text-sm text-muted transition-colors duration-200;
-  }
-  .site-steps li.is-current {
-    @apply border-line bg-surface text-fg shadow-card;
-  }
-
-  /* Failover: app chips move from one node to the other. */
-  .site-chip {
-    @apply inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface px-2.5 font-mono text-xs text-fg shadow-card;
+  /* A machine in the failover picture: a server card holding its apps. */
+  .site-machine {
+    @apply rounded-xl border border-line bg-surface p-4 shadow-card;
     transition:
-      transform var(--motion-layout) var(--ease),
-      opacity var(--motion-enter) var(--ease);
+      border-color var(--motion-layout) var(--ease),
+      opacity var(--motion-layout) var(--ease);
+  }
+  [data-failover][data-phase="dead"] .site-machine:first-child {
+    border-style: dashed;
+    border-color: var(--line-strong);
   }
 
-  /* Screenshots follow the theme on screen. */
+  /* Screenshots and recordings follow the theme on screen. */
   .site-shot-light {
     display: block;
   }
@@ -107,4 +186,15 @@
   :root[data-theme="dark"] .site-shot-dark {
     display: block;
   }
+}
+
+@keyframes site-wake {
+  50% {
+    transform: scale(1.8);
+  }
+}
+
+/* "Pause motion" stops every animation the page runs by itself. */
+:root[data-motion-paused] .site-niches .dot {
+  animation: none !important;
 }
