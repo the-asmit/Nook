@@ -3,3 +3,5 @@ test-results
 playwright-report
 package-lock.json
 .playwright
+website/dist
+website/.astro

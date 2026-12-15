@@ -1,0 +1,110 @@
+/*
+ * The website on Nook's design system: the dashboard's tokens, fonts, motion
+ * and signature details (@nook/ui), plus the few layouts only the site has.
+ */
+@import "@nook/ui/styles.css";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+}
+
+@layer components {
+  .site-wrap {
+    @apply mx-auto w-full max-w-[1200px] px-5 sm:px-8;
+  }
+
+  /* A terminal window: the glossy floating surface, monospace inside. */
+  .site-terminal {
+    @apply overflow-hidden rounded-xl;
+    background: var(--gloss), var(--glass);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--float-shadow);
+  }
+  .site-terminal-bar {
+    @apply flex h-10 items-center gap-2 border-b border-line px-4 font-mono text-xs text-muted;
+  }
+  /* Whitespace between the lines (template indentation) collapses; each
+     line keeps its own spacing. */
+  .site-terminal pre {
+    @apply m-0 overflow-hidden px-5 py-4 font-mono text-[0.8125rem] leading-5 whitespace-normal text-secondary;
+  }
+  /* A line collapses the template's whitespace; the output itself (in .out)
+     keeps its exact spacing, as the CLI printed it. */
+  .site-terminal .line {
+    @apply block overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+  .site-terminal .out {
+    @apply whitespace-pre;
+  }
+  .site-terminal .cmd {
+    @apply text-fg;
+  }
+  .site-terminal .status {
+    @apply text-fg;
+  }
+  .site-terminal .omitted {
+    @apply text-muted italic;
+  }
+
+  /* Lines and steps a demo reveals as it plays; shown at once without
+     motion (and without scripts). */
+  .site-demo.is-playing [data-step]:not(.is-shown) {
+    visibility: hidden;
+  }
+  .site-demo [data-step].is-shown {
+    animation: nook-row-in var(--motion-enter) var(--ease) both;
+  }
+
+  /* Sections arrive as they scroll into view. */
+  .site-reveal.is-waiting {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  .site-reveal {
+    transition:
+      opacity var(--motion-layout) var(--ease),
+      transform var(--motion-layout) var(--ease);
+  }
+
+  /* A step list; the current step also gets the nook corner (the
+     script adds .nook-corner with .is-current). */
+  .site-steps li {
+    @apply relative rounded-md border border-transparent px-3 py-2 text-sm text-muted transition-colors duration-200;
+  }
+  .site-steps li.is-current {
+    @apply border-line bg-surface text-fg shadow-card;
+  }
+
+  /* Failover: app chips move from one node to the other. */
+  .site-chip {
+    @apply inline-flex h-8 items-center gap-2 rounded-md border border-line bg-surface px-2.5 font-mono text-xs text-fg shadow-card;
+    transition:
+      transform var(--motion-layout) var(--ease),
+      opacity var(--motion-enter) var(--ease);
+  }
+
+  /* Screenshots follow the theme on screen. */
+  .site-shot-light {
+    display: block;
+  }
+  .site-shot-dark {
+    display: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .site-shot-light {
+      display: none;
+    }
+    :root:not([data-theme="light"]) .site-shot-dark {
+      display: block;
+    }
+  }
+  :root[data-theme="dark"] .site-shot-light {
+    display: none;
+  }
+  :root[data-theme="dark"] .site-shot-dark {
+    display: block;
+  }
+}

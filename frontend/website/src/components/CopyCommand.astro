@@ -1,0 +1,27 @@
+---
+import { Copy, Icon } from "@nook/ui";
+
+interface Props {
+  command: string;
+  /** The copy button's name for screen readers. */
+  label: string;
+}
+
+const { command, label } = Astro.props;
+---
+
+<div class="flex items-center gap-2 rounded-lg border border-line bg-log-bg py-2 pr-2 pl-4">
+  <code class="min-w-0 flex-1 overflow-x-auto py-1 font-mono text-sm whitespace-pre text-log-fg" translate="no"
+    ><span class="text-log-muted select-none">$ </span>{command}</code
+  >
+  <button
+    type="button"
+    data-copy={command}
+    aria-label={label}
+    title="Copy"
+    class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-log-muted transition-colors hover:bg-hover hover:text-log-fg"
+  >
+    <Icon icon={Copy} />
+  </button>
+  <span role="status" class="sr-only" data-copy-status></span>
+</div>

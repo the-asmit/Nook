@@ -1,0 +1,18 @@
+// The website's single configuration. Every absolute address on the site
+// (canonical links, the sitemap, Open Graph tags, the install command) is
+// derived from siteURL, and example app addresses from exampleAppsDomain;
+// nothing else may name a domain (scripts/check-domains.mjs fails if
+// something does). nook.example is a placeholder until
+// the real domain is chosen; the installer it names arrives with stage 13.
+
+/** Where the website (and the installer script) is served. */
+export const siteURL = "https://nook.example";
+
+/**
+ * The apps domain the examples use (an installation chooses its own; apps
+ * live at <app>--<workspace>.<apps domain>).
+ */
+export const exampleAppsDomain = "apps.example.com";
+
+/** The one-line install command shown on the site. */
+export const installCommand = `curl -fsSL ${siteURL}/install.sh | sh`;

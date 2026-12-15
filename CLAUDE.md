@@ -79,6 +79,7 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
 | Integration tests as CI splits them | `make test-integration-packages` / `make test-integration-server SHARD=k/n` |
 | Dashboard: build / all checks | `make frontend` / `make frontend-check` (Node.js from `frontend/.nvmrc`, via nvm) |
 | Dashboard API client after changing `api/openapi.yaml` | `make frontend-api` (CI runs `make frontend-api-check`) |
+| Website: dev server / static build | `cd frontend && npm run dev -w @nook/website` (<http://127.0.0.1:4321>) / `npm run build -w @nook/website` (into `frontend/website/dist`) |
 | Dashboard end-to-end tests (Playwright on its own installation) | `make test-e2e-ui` (`ARGS=--update-snapshots` after a visual change; CI: nightly and on version tags) |
 | End-to-end tests that need the internet | `make test-e2e-internet` (CI: nightly and on version tags) |
 | Lint / format | `make lint` / `make fmt` |
@@ -97,7 +98,8 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
 Local addresses are fixed: the dashboard and API at
 <http://localhost:3002> (`nook-server`; rebuild with `make build`), the
 gateway at `:8090`, the Vite dev server at `:5173` (`strictPort`: it fails
-rather than moving). The Playwright suite uses 8180, 8190 and its own
+rather than moving), the website at `127.0.0.1:4321` (dev and preview,
+also strict). The Playwright suite uses 8180, 8190 and its own
 service ports, only while it runs.
 
 ## Conventions
@@ -410,11 +412,14 @@ nook/
 ├── tools/
 │   └── devenv/                # `make env`: creates/updates .env with generated secrets and bcrypt hashes (dev only)
 ├── proto/                     # protobuf/gRPC definitions (nook/agent/v1) + committed generated Go code
-├── frontend/                  # npm workspaces (one lockfile); scripts/ (emoji check), shared ESLint/Prettier/TS config
+├── frontend/                  # npm workspaces (one lockfile): dashboard, website, packages/ui; scripts/ (emoji check),
+│                              #   shared ESLint/Prettier/TS config
 │   ├── dashboard/             # React + TypeScript dashboard (Vite, React Router, TanStack Query, Tailwind):
 │   │                          #   src/api (generated OpenAPI client, SSE), src/components/shell (sidebar, top bar,
 │   │                          #   command palette), src/pages, src/lib; e2e/ (Playwright on its own installation,
 │   │                          #   stack.sh, visual snapshots), scripts/ (API generation)
+│   ├── website/               # Nook's public website (Astro, static output): home page, docs, install; the design
+│   │                          #   system rendered at build time, one config value for the domain (site.config.mjs)
 │   └── packages/ui/           # @nook/ui, the design system: tokens and themes (styles.css), self-hosted fonts,
 │                              #   Lucide icons, components (buttons, fields, tables, dialogs, menus, status dots, progress bars,
 │                              #   the mark, empty-state line art, ...), motion.css (motion and signature details)

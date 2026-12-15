@@ -11,6 +11,8 @@ export default tseslint.config(
       "**/playwright-report",
       "**/.playwright",
       "dashboard/src/api/schema.ts",
+      "website/dist",
+      "website/.astro",
     ],
   },
   js.configs.recommended,

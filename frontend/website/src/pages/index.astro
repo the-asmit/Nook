@@ -1,0 +1,213 @@
+---
+import { Picture } from "astro:assets";
+
+import AccessDemo from "../components/AccessDemo.astro";
+import CopyCommand from "../components/CopyCommand.astro";
+import DatabaseDemo from "../components/DatabaseDemo.astro";
+import DeployTerminal from "../components/DeployTerminal.astro";
+import FailoverDemo from "../components/FailoverDemo.astro";
+import SleepDemo from "../components/SleepDemo.astro";
+import Base from "../layouts/Base.astro";
+import appsDark from "../assets/screens/apps-dark.png";
+import appsLight from "../assets/screens/apps-light.png";
+import overviewDark from "../assets/screens/overview-dark.png";
+import overviewLight from "../assets/screens/overview-light.png";
+import { installCommand } from "../../site.config.mjs";
+
+const chapters = [
+  {
+    id: "sleep",
+    title: "Idle apps sleep, and wake on the next visit",
+    body: "An internal tool is busy for an hour a day. Nook stops what nobody uses and gives its memory back, so the same servers hold many more tools. The first visit afterwards wakes it, and nobody has to remember to start it.",
+  },
+  {
+    id: "private",
+    title: "Every app is private, at its own address",
+    body: "Each app gets an address of its own, behind sign-in. Visitors sign in with the methods your installation turns on (email and password, Google, GitHub or your OpenID Connect provider), and each app decides who may open it.",
+  },
+  {
+    id: "failover",
+    title: "A server can fail without taking your tools with it",
+    body: "Nook watches every worker node. When one stops answering, its apps are started on the others. Apps keep no state on the node, so moving them is safe; their data belongs in a database.",
+  },
+  {
+    id: "databases",
+    title: "A database per app, backed up continuously",
+    body: "One command gives an app its own PostgreSQL database on the installation's managed server. Nook hands the app its address and password, archives every change to your S3-compatible storage and restores the server elsewhere if its node dies.",
+  },
+];
+---
+
+<Base
+  title="Nook"
+  description="Nook is a private platform for your team's internal tools, on your own servers: deploy a folder with one command, get a private address behind sign-in, and let idle apps sleep."
+>
+  <section class="nook-glow overflow-x-clip">
+    <div class="site-wrap grid items-center gap-12 pt-16 pb-20 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:pt-24">
+      <div class="min-w-0">
+        <h1 class="text-[2.5rem] leading-[1.05] font-semibold tracking-title text-fg sm:text-6xl">
+          Your team’s internal tools, on your own servers.
+        </h1>
+        <p class="mt-6 max-w-xl text-lg leading-7 text-secondary">
+          Nook is a private platform for the tools a team builds for itself. Deploy a folder with one command, get a
+          private address behind sign-in, and let apps sleep while nobody uses them.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a
+            href="#install"
+            class="inline-flex h-11 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-fg transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.98]"
+            >Install Nook</a
+          >
+          <a
+            href="#how"
+            class="inline-flex h-11 items-center rounded-md border border-line-strong bg-surface px-5 text-sm font-medium text-fg shadow-card transition-[background-color,transform] duration-150 hover:bg-hover active:scale-[0.98]"
+            >See how it works</a
+          >
+        </div>
+        <dl class="mt-12 grid max-w-xl grid-cols-1 gap-x-8 gap-y-4 border-t border-line pt-6 text-sm sm:grid-cols-3">
+          <div>
+            <dt class="text-muted">You bring</dt>
+            <dd class="mt-1 text-fg">A Dockerfile</dd>
+          </div>
+          <div>
+            <dt class="text-muted">You get</dt>
+            <dd class="mt-1 text-fg">A private address</dd>
+          </div>
+          <div>
+            <dt class="text-muted">It runs on</dt>
+            <dd class="mt-1 text-fg">Servers you own</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="min-w-0">
+        <DeployTerminal />
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="site-wrap scroll-mt-20" aria-labelledby="how-title">
+    <h2 id="how-title" class="max-w-2xl text-3xl font-semibold tracking-title text-fg sm:text-4xl">
+      From a folder to a private address. What happens next is Nook’s job.
+    </h2>
+    <p class="mt-4 max-w-2xl text-base text-secondary">
+      <code class="font-mono text-sm text-fg">nook deploy</code> packs the folder, builds the image on one of your nodes
+      in a locked-down container, and releases it once its health check passes. The previous version serves until then.
+    </p>
+    <div class="mt-16 grid gap-24">
+      {
+        chapters.map((c, i) => (
+          <article
+            id={c.id}
+            class="site-reveal grid scroll-mt-24 items-start gap-10 lg:grid-cols-2 lg:gap-16"
+            aria-labelledby={`${c.id}-title`}
+          >
+            <div class:list={["min-w-0 lg:pt-6", i % 2 === 1 && "lg:order-2"]}>
+              <h3 id={`${c.id}-title`} class="text-2xl font-semibold tracking-heading text-fg">
+                {c.title}
+              </h3>
+              <p class="mt-4 text-base leading-7 text-secondary">{c.body}</p>
+            </div>
+            <div class="min-w-0">
+              {c.id === "sleep" ? (
+                <SleepDemo />
+              ) : c.id === "private" ? (
+                <AccessDemo />
+              ) : c.id === "failover" ? (
+                <FailoverDemo />
+              ) : (
+                <DatabaseDemo />
+              )}
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <section id="dashboard" class="site-wrap site-reveal mt-32 scroll-mt-20" aria-labelledby="dashboard-title">
+    <h2 id="dashboard-title" class="max-w-2xl text-3xl font-semibold tracking-title text-fg sm:text-4xl">
+      Everything the CLI does, also in a browser.
+    </h2>
+    <p class="mt-4 max-w-2xl text-base text-secondary">
+      Apps and their status, deployments with live build logs and one-click rollback, runtime logs, environment
+      variables, who can open each app, databases, members, and the nodes underneath. Light or dark.
+    </p>
+    <div class="mt-10 grid gap-6 lg:grid-cols-[1.15fr_1fr]">
+      {
+        [
+          { light: appsLight, dark: appsDark, alt: "The apps list: each app's status, newest deployment and reserved memory, with the workspace's usage against its quota" },
+          { light: overviewLight, dark: overviewDark, alt: "An app's overview: the live deployment's timeline, the latest deployments and the running instance" },
+        ].map((shot) => (
+          <div class="overflow-hidden rounded-xl border border-line-strong shadow-float">
+            <Picture class="site-shot-light h-auto w-full" src={shot.light} alt={shot.alt} formats={["avif", "webp"]} widths={[680, 1360, 2720]} sizes="(min-width: 1024px) 640px, 100vw" loading="lazy" />
+            <Picture class="site-shot-dark h-auto w-full" src={shot.dark} alt={shot.alt} formats={["avif", "webp"]} widths={[680, 1360, 2720]} sizes="(min-width: 1024px) 640px, 100vw" loading="lazy" />
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="site-wrap site-reveal mt-32" aria-labelledby="fit-title">
+    <h2 id="fit-title" class="max-w-2xl text-3xl font-semibold tracking-title text-fg sm:text-4xl">Is Nook for you?</h2>
+    <div class="mt-10 grid gap-6 md:grid-cols-2">
+      <div class="rounded-xl border border-line bg-surface p-6 shadow-card">
+        <h3 class="text-base font-semibold text-fg">A good fit</h3>
+        <ul class="mt-4 grid gap-3 text-base text-secondary">
+          <li>Teams with many small internal tools: admin pages, dashboards, forms, bots with a web page.</li>
+          <li>Tools that must stay private to your company, signed in with accounts you already have.</li>
+          <li>Servers you already own or rent, rather than another cloud bill per app.</li>
+          <li>Apps that fit in a container and keep their data in a database.</li>
+        </ul>
+      </div>
+      <div class="rounded-xl border border-line bg-surface p-6 shadow-card">
+        <h3 class="text-base font-semibold text-fg">Not a good fit</h3>
+        <ul class="mt-4 grid gap-3 text-base text-secondary">
+          <li>Public websites with heavy traffic: Nook is built for private tools.</li>
+          <li>Apps that keep state on local disk: an app may move or restart on another node.</li>
+          <li>Images that must run as root: Nook refuses them unless an admin allows that app.</li>
+          <li>Windows containers: workers run Linux with Docker.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" class="site-wrap site-reveal mt-32 scroll-mt-20" aria-labelledby="install-title">
+    <div class="rounded-xl border border-line bg-surface p-6 shadow-card sm:p-10">
+      <h2 id="install-title" class="text-3xl font-semibold tracking-title text-fg sm:text-4xl">Install Nook</h2>
+      <p class="mt-4 max-w-2xl text-base text-secondary">
+        Nook installs on a Linux server with Docker. Start with one; add more as your tools grow.
+      </p>
+      <div class="mt-8 max-w-3xl">
+        <CopyCommand command={installCommand} label="Copy the install command" />
+      </div>
+      <ol class="mt-10 grid gap-6 text-base sm:grid-cols-3">
+        <li>
+          <p class="font-mono text-xs text-muted">1</p>
+          <p class="mt-2 font-medium text-fg">Install on one server</p>
+          <p class="mt-1 text-sm text-secondary">It runs the control plane, the gateway and your first apps.</p>
+        </li>
+        <li>
+          <p class="font-mono text-xs text-muted">2</p>
+          <p class="mt-2 font-medium text-fg">Add nodes when you need room</p>
+          <p class="mt-1 text-sm text-secondary">A one-time join token connects a new machine over mutual TLS.</p>
+        </li>
+        <li>
+          <p class="font-mono text-xs text-muted">3</p>
+          <p class="mt-2 font-medium text-fg">Deploy from your laptop</p>
+          <p class="mt-1 text-sm text-secondary">
+            <code class="font-mono text-xs text-fg">nook login</code>, then <code class="font-mono text-xs text-fg">nook deploy</code> in a folder with a Dockerfile.
+          </p>
+        </li>
+      </ol>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { initDemos, initReveal } from "../scripts/demos";
+  import { initCopy } from "../scripts/copy";
+
+  initDemos();
+  initReveal();
+  initCopy();
+</script>
