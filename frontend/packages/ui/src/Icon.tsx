@@ -31,6 +31,7 @@ export {
   HardDrive,
   KeyRound,
   LayoutGrid,
+  Lock,
   LogOut,
   Menu as MenuIcon,
   Monitor,

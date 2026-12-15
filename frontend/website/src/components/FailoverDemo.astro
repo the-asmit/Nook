@@ -1,0 +1,52 @@
+---
+import { StatusLamp } from "@nook/ui";
+
+const apps = ["leave-tracker", "oncall-rota"];
+---
+
+<div
+  class="site-demo"
+  data-cycle
+  data-phase="ready"
+  data-phases="ready,suspect,dead,moved"
+  data-durations="2200,2200,2000,3200"
+>
+  <div class="grid grid-cols-2 gap-3">
+    <div class="rounded-lg border border-line bg-surface p-4 shadow-card">
+      <div class="flex items-center justify-between gap-2 text-sm">
+        <span class="font-mono text-xs text-fg" translate="no">worker-1</span>
+        <span class="inline-flex items-center gap-1.5 text-xs" data-when="ready"><StatusLamp tone="ok" /> Ready</span>
+        <span class="inline-flex items-center gap-1.5 text-xs" data-when="suspect" hidden><StatusLamp tone="warn" /> Suspect</span>
+        <span class="inline-flex items-center gap-1.5 text-xs" data-when="dead moved" hidden><StatusLamp tone="bad" /> Dead</span>
+      </div>
+      <div class="mt-4 flex min-h-20 flex-col items-start gap-2">
+        {apps.map((a) => <span class="site-chip" data-when="ready suspect dead" translate="no">{a}</span>)}
+      </div>
+    </div>
+    <div class="rounded-lg border border-line bg-surface p-4 shadow-card">
+      <div class="flex items-center justify-between gap-2 text-sm">
+        <span class="font-mono text-xs text-fg" translate="no">worker-2</span>
+        <span class="inline-flex items-center gap-1.5 text-xs"><StatusLamp tone="ok" /> Ready</span>
+      </div>
+      <div class="mt-4 flex min-h-20 flex-col items-start gap-2">
+        {
+          apps.map((a) => (
+            <span class="site-chip animate-row-in" data-when="moved" hidden translate="no">
+              <StatusLamp tone="ok" />
+              {a}
+            </span>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+  <ol class="site-steps mt-4 grid gap-1">
+    <li data-phase-step="ready" class="is-current nook-corner">Every node sends a heartbeat every 5 seconds.</li>
+    <li data-phase-step="suspect">After 15 seconds without one, the node is suspect.</li>
+    <li data-phase-step="dead">After 30 seconds it is dead, and nothing is routed to its apps any more.</li>
+    <li data-phase-step="moved">
+      Its apps start on other nodes through the normal release, health check first. If the node comes back,
+      its old containers are removed.
+    </li>
+  </ol>
+</div>
