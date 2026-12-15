@@ -1,0 +1,59 @@
+---
+/**
+ * A wall of niches, Nook's own picture: each arched niche (the mark's
+ * shape) is one app. Resting niches are dim with a slowly breathing dot,
+ * running ones are lit; scripts/niches.ts lets visits wake them. The first
+ * picture is fixed by the seed, so the page without motion is a still of
+ * the same wall.
+ */
+interface Props {
+  cols: number;
+  rows: number;
+  /** Share of niches lit at first (0..1). */
+  awake?: number;
+  seed?: number;
+  /** "ambient" wakes and rests niches over time; "failover" is driven by its section. */
+  mode?: "ambient" | "failover" | "still";
+  label: string;
+  class?: string;
+}
+
+const { cols, rows, awake = 0.25, seed = 7, mode = "ambient", label, class: className = "" } = Astro.props;
+
+// A small deterministic generator: the same seed gives the same wall.
+let s = seed;
+const rand = () => {
+  s = (s * 16807) % 2147483647;
+  return s / 2147483647;
+};
+
+const w = 28;
+const h = 40;
+const gap = 14;
+const r = w / 2;
+const arch = `M0 ${h} L0 ${r} A${r} ${r} 0 0 1 ${w} ${r} L${w} ${h} Z`;
+const niches = Array.from({ length: cols * rows }, (_, i) => ({
+  x: (i % cols) * (w + gap),
+  y: Math.floor(i / cols) * (h + gap),
+  state: rand() < awake ? "awake" : "asleep",
+}));
+const vbW = cols * (w + gap) - gap;
+const vbH = rows * (h + gap) - gap;
+---
+
+<svg
+  class:list={["site-niches block h-auto w-full", className]}
+  viewBox={`0 0 ${vbW} ${vbH}`}
+  role="img"
+  aria-label={label}
+  data-niches={mode}
+>
+  {
+    niches.map((n) => (
+      <g class="niche" data-state={n.state} transform={`translate(${n.x} ${n.y})`}>
+        <path class="bay" d={arch} />
+        <circle class="dot" cx={r} cy={h - 10} r="2.6" />
+      </g>
+    ))
+  }
+</svg>

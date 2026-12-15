@@ -11,7 +11,7 @@ const { command, label } = Astro.props;
 ---
 
 <div class="flex items-center gap-2 rounded-lg border border-line bg-log-bg py-2 pr-2 pl-4">
-  <code class="min-w-0 flex-1 overflow-x-auto py-1 font-mono text-sm whitespace-pre text-log-fg" translate="no"
+  <code class="min-w-0 flex-1 py-1 font-mono text-sm break-all whitespace-pre-wrap text-log-fg sm:break-normal sm:whitespace-pre sm:overflow-x-auto" translate="no"
     ><span class="text-log-muted select-none">$ </span>{command}</code
   >
   <button

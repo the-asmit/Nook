@@ -1,0 +1,47 @@
+---
+import { Icon, Lock, SegmentBar } from "@nook/ui";
+
+import { exampleAppsDomain } from "../../site.config.mjs";
+
+// The lines nook deploy prints on its way (formats from internal/cli),
+// for an example app; the address is the example apps domain.
+// An app host is <app>--<workspace>.<apps domain>.
+const host = ["hello-go--team", exampleAppsDomain].join(".");
+const url = `https://${host}/`;
+const lines = ["Deployment #8 queued.", "Deployment #8 is building.", "Deployment #8 is deploying."];
+---
+
+<div class="site-deploy" data-deploy data-state="lit">
+  <div class="site-deploy-arch">
+    <div class="site-deploy-inner">
+      <p class="font-mono text-[0.8125rem] text-fg" data-deploy-step>
+        <span class="text-muted">$</span> nook deploy
+      </p>
+      <div class="mt-3 grid gap-1 font-mono text-[0.8125rem] break-words text-secondary">
+        {lines.map((l) => <p data-deploy-step>{l}</p>)}
+        <p class="text-fg" data-deploy-step>
+          Deployment #8 of hello-go is <span class="text-accent">live</span>.
+        </p>
+      </div>
+      <div class="mt-5" data-deploy-step>
+        <SegmentBar
+          segments={[
+            { value: 1, tone: "step-3" },
+            { value: 44, tone: "step-2" },
+            { value: 3, tone: "step-1" },
+          ]}
+          live
+          height={6}
+          label="Queued, built in 44 seconds, released, live"
+        />
+      </div>
+      <p
+        class="mt-6 inline-flex max-w-full items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1.5 text-xs text-fg shadow-card"
+        data-deploy-step
+      >
+        <Icon icon={Lock} className="shrink-0 text-muted" />
+        <span class="truncate font-mono" translate="no">{url}</span>
+      </p>
+    </div>
+  </div>
+</div>

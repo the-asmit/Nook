@@ -48,7 +48,7 @@ const fullTitle = title === "Nook" ? title : `${title} · Nook`;
       class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
       >Skip to the content</a
     >
-    <header class="sticky top-0 z-20 border-b border-line bg-canvas/85 backdrop-blur-md">
+    <header class="sticky top-0 z-20 bg-canvas/70 backdrop-blur-md">
       <div class="site-wrap flex h-16 items-center gap-6">
         <a href="/" class="inline-flex items-center gap-2 text-base font-semibold tracking-heading text-fg">
           <Mark />
@@ -56,11 +56,8 @@ const fullTitle = title === "Nook" ? title : `${title} · Nook`;
         </a>
         <nav aria-label="Main" class="ml-auto">
           <ul class="flex items-center gap-1 text-sm">
-            <li class="hidden sm:block">
-              <a href="/#how" class="rounded-md px-3 py-2 text-secondary transition-colors hover:text-fg">How it works</a>
-            </li>
-            <li class="hidden sm:block">
-              <a href="/#dashboard" class="rounded-md px-3 py-2 text-secondary transition-colors hover:text-fg">Dashboard</a>
+            <li>
+              <a href="/docs/" class="rounded-md px-3 py-2 text-secondary transition-colors hover:text-fg">Docs</a>
             </li>
             <li>
               <a href="/#install" class="rounded-md px-3 py-2 text-secondary transition-colors hover:text-fg">Install</a>
@@ -73,10 +70,10 @@ const fullTitle = title === "Nook" ? title : `${title} · Nook`;
     <main id="main" tabindex="-1" class="focus:outline-none">
       <slot />
     </main>
-    <footer class="mt-24 border-t border-line">
+    <footer class="mt-32 border-t border-line">
       <div class="site-wrap flex flex-wrap items-center justify-between gap-4 py-8 text-sm text-muted">
-        <span class="inline-flex items-center gap-2"><Mark /> Nook runs on your servers.</span>
-        <span>Screenshots and terminal output are from a development install.</span>
+        <span class="inline-flex items-center gap-2"><Mark /> Nook</span>
+        <span>The recordings are of the real dashboard, on a development install.</span>
       </div>
     </footer>
   </body>
