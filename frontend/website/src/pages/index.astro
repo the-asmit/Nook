@@ -1,156 +1,228 @@
 ---
+import { getImage } from "astro:assets";
+
+import skyDark from "../assets/sky-dark.webp";
+import skyLight from "../assets/sky-light.webp";
+import Card from "../components/Card.astro";
 import CopyCommand from "../components/CopyCommand.astro";
-import DeployNiche from "../components/DeployNiche.astro";
-import NicheWall from "../components/NicheWall.astro";
-import ProductWindow from "../components/ProductWindow.astro";
+import Feature from "../components/Feature.astro";
+import HeroWindow from "../components/HeroWindow.astro";
+import Rule from "../components/Rule.astro";
+import AccessScene from "../components/scenes/AccessScene.astro";
+import AppFiles from "../components/scenes/AppFiles.astro";
+import AuditLog from "../components/scenes/AuditLog.astro";
+import BackupScene from "../components/scenes/BackupScene.astro";
+import DeployTerminal from "../components/scenes/DeployTerminal.astro";
+import FailoverScene from "../components/scenes/FailoverScene.astro";
+import RollbackScene from "../components/scenes/RollbackScene.astro";
+import RootRefusal from "../components/scenes/RootRefusal.astro";
+import SealedEnv from "../components/scenes/SealedEnv.astro";
+import SignInCard from "../components/scenes/SignInCard.astro";
+import SleepScene from "../components/scenes/SleepScene.astro";
+import WorksWith from "../components/WorksWith.astro";
+import { docs } from "../content/links";
 import Base from "../layouts/Base.astro";
 import { installCommand } from "../../site.config.mjs";
+
+const sky = {
+  light: await getImage({ src: skyLight, width: 2400, format: "webp" }),
+  dark: await getImage({ src: skyDark, width: 2400, format: "webp" }),
+};
 ---
 
 <Base
   title="Nook"
-  description="Nook runs your team's internal tools on servers you own: private by default, asleep when idle, back the moment someone needs them."
+  description="Nook is a private cloud for your team's internal tools: deploy any app with a Dockerfile to servers you own, behind sign-in, asleep when idle and moved when a machine fails."
 >
-  <section class="relative isolate overflow-x-clip" aria-labelledby="hero-title">
-    <canvas class="site-sky" data-sky aria-hidden="true"></canvas>
-    <div class="site-wrap flex flex-col items-center pt-20 text-center sm:pt-28">
-      <h1
-        id="hero-title"
-        class="max-w-4xl text-[2.75rem] leading-[1.02] font-semibold tracking-title text-balance text-fg sm:text-7xl"
-      >
-        A quiet corner for your team’s tools.
-      </h1>
-      <p class="mt-6 max-w-xl text-lg leading-7 text-secondary">
-        Nook runs the tools your team builds, on servers you own. Private by default, asleep when idle, back the moment
-        someone needs them.
+  <section class="relative isolate overflow-hidden" aria-labelledby="hero-title">
+    <img class="site-sky site-shot-light" src={sky.light.src} alt="" width="2400" height="1400" decoding="async" />
+    <img
+      class="site-sky site-shot-dark"
+      src={sky.dark.src}
+      alt=""
+      width="2400"
+      height="1400"
+      loading="lazy"
+      decoding="async"
+    />
+    <div class="site-frame site-inner pt-16 sm:pt-24 sm:text-center">
+      <h1 id="hero-title" class="site-h1 mx-auto max-w-3xl">A private cloud for your team's internal tools.</h1>
+      <p class="site-copy mx-auto mt-6 max-w-2xl">
+        Run the apps your team builds on servers you own. Nook gives each one a private address behind sign-in, lets it
+        sleep when nobody is using it and moves it when a machine fails.
       </p>
-      <div class="mt-9 flex flex-wrap justify-center gap-3">
+      <div class="mt-9 flex flex-wrap gap-3 sm:justify-center">
         <a href="#install" class="site-pill site-pill-primary">Install Nook</a>
-        <a href="/docs/" class="site-pill site-pill-quiet">Read the docs</a>
+        <a href={docs.home} class="site-pill site-pill-quiet">Read the docs</a>
       </div>
     </div>
-    <div class="site-wrap mt-16 sm:mt-20">
-      <ProductWindow />
-      <div class="mt-3 flex justify-end">
-        <button
-          type="button"
-          data-motion-toggle
-          class="rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-hover hover:text-fg"
-          >Pause motion</button
-        >
-      </div>
+    <div class="site-frame mt-14 h-[22rem] sm:mt-16 sm:h-[30rem] lg:h-[35rem]">
+      <HeroWindow />
     </div>
   </section>
 
-  <section class="site-wrap mt-32 grid items-center gap-14 lg:grid-cols-2" aria-labelledby="deploy-title">
-    <h2
-      id="deploy-title"
-      data-words
-      class="max-w-lg min-w-0 text-4xl leading-[1.08] font-semibold tracking-title text-fg sm:text-5xl"
+  <div class="site-framed">
+    <Rule />
+
+    <section id="how" class="site-section scroll-mt-20" aria-labelledby="how-title">
+      <div class="site-frame site-inner">
+        <div class="max-w-2xl sm:mx-auto sm:text-center">
+          <h2 id="how-title" class="site-h2">From a folder to a private address.</h2>
+          <p class="site-copy mt-5">
+            Nook builds your app from its Dockerfile, runs it on one of your machines and puts it behind your team's
+            sign-in. One command does all of it.
+          </p>
+        </div>
+        <ul class="site-cards mt-14" tabindex="0" aria-label="How it works, in three steps">
+          <Card
+            title="Describe your app"
+            caption="A Dockerfile and a short nook.toml: the port, a health check and the memory it may use."
+          >
+            <AppFiles />
+          </Card>
+          <Card
+            title="Run nook deploy"
+            caption="Nook uploads the folder, builds the image on a worker and releases it once its health check passes."
+          >
+            <DeployTerminal />
+          </Card>
+          <Card
+            title="Open it behind sign-in"
+            caption="Each app gets its own address. Visitors sign in with your team's accounts before they see anything."
+          >
+            <SignInCard />
+          </Card>
+        </ul>
+      </div>
+    </section>
+
+    <Rule />
+    <Feature
+      id="sleep"
+      title="Apps sleep when no one is using them."
+      copy="An app nobody has opened for a while stops and gives its memory back. The next visit wakes it: the visitor waits a moment instead of seeing an error."
+      href={docs.sleep}
+      topic="sleep and wake"
     >
-      Deploy a folder. Get a private address.
-    </h2>
-    <DeployNiche />
-  </section>
+      <SleepScene />
+    </Feature>
 
-  <section class="site-wrap mt-40" aria-labelledby="sleep-title">
-    <h2
-      id="sleep-title"
-      data-words
-      class="mx-auto max-w-3xl text-center text-4xl leading-[1.08] font-semibold tracking-title text-fg sm:text-5xl"
+    <Rule />
+    <Feature
+      id="access"
+      title="Private by default."
+      copy="Every app sits behind sign-in. Choose who may open it: your workspace, only its admins, or guests you add by email. Public apps exist only where an admin allows them."
+      href={docs.access}
+      topic="access to apps"
+      flip
     >
-      Apps rest when no one is there, and wake when someone is.
-    </h2>
-    <div class="mx-auto mt-14 max-w-5xl">
-      <div class="hidden sm:block">
-        <NicheWall
-          cols={18}
-          rows={4}
-          awake={0.22}
-          seed={11}
-          label="A wall of apps: most resting, a few awake, waking one by one as visitors arrive"
-        />
-      </div>
-      <div class="sm:hidden">
-        <NicheWall
-          cols={8}
-          rows={5}
-          awake={0.22}
-          seed={11}
-          label="A wall of apps: most resting, a few awake, waking one by one as visitors arrive"
-        />
-      </div>
-    </div>
-  </section>
+      <AccessScene />
+    </Feature>
 
-  <section class="site-wrap mt-40" aria-labelledby="failover-title" data-failover>
-    <h2
-      id="failover-title"
-      data-words
-      class="mx-auto max-w-3xl text-center text-4xl leading-[1.08] font-semibold tracking-title text-fg sm:text-5xl"
+    <Rule />
+    <Feature
+      id="failover"
+      title="A machine can fail. Your apps keep running."
+      copy="Every machine checks in every few seconds. When one goes quiet, Nook marks it suspect, then dead, and starts its apps on the machines that are left."
+      href={docs.failover}
+      topic="failover"
     >
-      A machine can fail. Your tools move on.
-    </h2>
-    <div class="mx-auto mt-14 grid max-w-4xl gap-6 sm:grid-cols-2">
-      {
-        [
-          { name: "worker-1", seed: 5, awake: 0.45 },
-          { name: "worker-2", seed: 23, awake: 0.2 },
-        ].map((m) => (
-          <figure class="site-machine m-0">
-            <figcaption class="mb-4 flex items-center justify-between text-xs">
-              <span class="font-mono text-fg" translate="no">
-                {m.name}
-              </span>
-              <span class="inline-flex items-center gap-1.5 text-muted" data-machine-status>
-                <span class="size-2 rounded-full bg-ok" aria-hidden="true" data-machine-dot />
-                <span data-machine-label>Ready</span>
-              </span>
-            </figcaption>
-            <NicheWall
-              cols={8}
-              rows={3}
-              awake={m.awake}
-              seed={m.seed}
-              mode="failover"
-              label={`The apps on ${m.name}`}
-            />
-          </figure>
-        ))
-      }
-    </div>
-    <p class="mt-6 text-center text-sm text-muted" data-failover-status aria-hidden="true">
-      When a machine stops answering, its apps start on the others.
-    </p>
-  </section>
+      <FailoverScene />
+    </Feature>
 
-  <section id="install" class="site-wrap mt-40 scroll-mt-24 text-center" aria-labelledby="install-title">
-    <h2 id="install-title" class="text-4xl font-semibold tracking-title text-fg sm:text-5xl">Install Nook</h2>
-    <p class="mt-4 text-lg text-secondary">On a Linux server with Docker.</p>
-    <div class="mx-auto mt-10 max-w-2xl text-left">
-      <CopyCommand command={installCommand} label="Copy the install command" />
-    </div>
-    <p class="mt-8 text-sm text-secondary">
-      Want the details first? <a href="/docs/" class="text-link underline underline-offset-4">Read the docs</a>
-    </p>
-  </section>
+    <Rule />
+    <Feature
+      id="databases"
+      title="A database for any app, backed up all the time."
+      copy="Ask for one and the app gets its own PostgreSQL database and a DATABASE_URL. Its changes reach your storage at least every minute, and if its machine dies, Nook restores it on another."
+      href={docs.databases}
+      topic="app databases"
+      flip
+    >
+      <BackupScene />
+    </Feature>
+
+    <Rule />
+    <Feature
+      id="deploys"
+      title="Deploy with one command. Roll back with one click."
+      copy="Every deployment keeps its image. Rolling back releases an earlier one as a new deployment, with no rebuild, from the dashboard or the CLI."
+      href={docs.deployments}
+      topic="deployments and rollbacks"
+    >
+      <RollbackScene />
+    </Feature>
+
+    <Rule />
+    <section id="works-with" class="site-section scroll-mt-20" aria-labelledby="works-title">
+      <div class="site-frame site-inner">
+        <div class="max-w-2xl sm:mx-auto sm:text-center">
+          <h2 id="works-title" class="site-h2">Works with what you already run.</h2>
+          <p class="site-copy mt-5">
+            Any app with a Dockerfile, on Linux servers with Docker. People sign in with Google, GitHub or any OpenID
+            Connect provider.
+          </p>
+        </div>
+        <div class="mt-14">
+          <WorksWith />
+        </div>
+      </div>
+    </section>
+
+    <Rule />
+    <section id="security" class="site-section scroll-mt-20" aria-labelledby="security-title">
+      <div class="site-frame site-inner">
+        <div class="max-w-2xl sm:mx-auto sm:text-center">
+          <h2 id="security-title" class="site-h2">Safe to trust with internal data.</h2>
+          <p class="site-copy mt-5">
+            Nook treats the code it builds as hostile and keeps a record of every change people make.
+          </p>
+          <a href={docs.security} class="site-more mt-6">Read the security model</a>
+        </div>
+        <ul class="site-cards mt-14" tabindex="0" aria-label="Security, in three parts">
+          <Card
+            title="No root containers"
+            caption="An image that runs as root is refused before release. Containers drop every capability and get a network of their own."
+          >
+            <RootRefusal />
+          </Card>
+          <Card
+            title="Every change audited"
+            caption="Deploys, access, secrets and members are written to the audit log in the same transaction as the change."
+          >
+            <AuditLog />
+          </Card>
+          <Card
+            title="Secrets stay sealed"
+            caption="Values are encrypted with AES-256-GCM. A secret is never shown again, logged or returned by the API."
+          >
+            <SealedEnv />
+          </Card>
+        </ul>
+      </div>
+    </section>
+
+    <Rule />
+    <section id="install" class="relative isolate overflow-hidden scroll-mt-20" aria-labelledby="install-title">
+      <img class="site-sky-panel site-shot-light" src={sky.light.src} alt="" width="2400" height="1400" loading="lazy" decoding="async" />
+      <img class="site-sky-panel site-shot-dark" src={sky.dark.src} alt="" width="2400" height="1400" loading="lazy" decoding="async" />
+      <div class="site-frame site-inner py-24 text-center sm:py-32">
+        <h2 id="install-title" class="site-h2">Run Nook on your own servers.</h2>
+        <p class="site-copy mx-auto mt-5 max-w-xl">Start with one Linux server with Docker. Add machines when you need them.</p>
+        <div class="mx-auto mt-10 max-w-2xl text-left">
+          <CopyCommand command={installCommand} label="Copy the install command" />
+        </div>
+        <a href={docs.installation} class="site-more mt-8">Read the installation guide</a>
+      </div>
+    </section>
+  </div>
 </Base>
 
 <script>
   import { initCopy } from "../scripts/copy";
-  import { initDeploy } from "../scripts/deploy";
-  import { initMotionToggle } from "../scripts/motion";
-  import { initNiches } from "../scripts/niches";
-  import { initSky } from "../scripts/sky";
-  import { initVideo } from "../scripts/video";
-  import { initWords } from "../scripts/words";
+  import { initScenes } from "../scripts/scene";
+  import { scenes } from "../scripts/scenes";
 
-  initMotionToggle();
-  const sky = document.querySelector<HTMLCanvasElement>("[data-sky]");
-  if (sky) initSky(sky);
-  initVideo();
-  initDeploy();
-  initNiches();
-  initWords();
+  initScenes(scenes);
   initCopy();
 </script>

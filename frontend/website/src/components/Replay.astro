@@ -1,0 +1,16 @@
+---
+/** Plays a scene again; shown only where scenes may move. */
+import { Icon, RotateCcw } from "@nook/ui";
+
+interface Props {
+  /** What the scene shows, for screen readers ("Replay: ..."). */
+  label: string;
+}
+
+const { label } = Astro.props;
+---
+
+<button type="button" class="site-replay" data-replay hidden aria-label={`Replay: ${label}`}>
+  <Icon icon={RotateCcw} />
+  <span aria-hidden="true">Replay</span>
+</button>

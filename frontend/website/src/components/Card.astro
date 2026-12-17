@@ -1,0 +1,15 @@
+---
+/** One of three illustrated cards in a row (a list item): a picture, a title, a line or two. */
+interface Props {
+  title: string;
+  caption: string;
+}
+
+const { title, caption } = Astro.props;
+---
+
+<li class="site-card">
+  <div class="site-card-art"><slot /></div>
+  <h3 class="mt-5 text-base font-medium text-fg">{title}</h3>
+  <p class="mt-1.5 text-base leading-6 text-muted">{caption}</p>
+</li>

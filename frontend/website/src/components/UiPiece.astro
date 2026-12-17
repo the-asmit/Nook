@@ -1,0 +1,23 @@
+---
+/**
+ * A piece of the dashboard as an illustration: a panel with a quiet title
+ * bar, holding real UI (status dots, tables, the deploy timeline).
+ */
+interface Props {
+  title?: string;
+  class?: string;
+}
+
+const { title, class: className = "" } = Astro.props;
+---
+
+<div class:list={["site-fragment", className]}>
+  {
+    title ? (
+      <div class="site-fragment-bar">
+        <span class="truncate">{title}</span>
+      </div>
+    ) : null
+  }
+  <slot />
+</div>

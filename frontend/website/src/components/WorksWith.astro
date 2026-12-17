@@ -1,0 +1,43 @@
+---
+/**
+ * What Nook works with, as glossy tiles: only things that are true. Apps
+ * are built from their Dockerfile (Go, Node.js and Python stand for any
+ * language); Nook runs on Docker, keeps app databases on PostgreSQL and
+ * stores builds and backups in S3-compatible storage; people sign in with
+ * Google, GitHub or any OpenID Connect provider. Brand marks come from
+ * Simple Icons (CC0) and are drawn at build time; no script is sent.
+ */
+import { HardDrive, Icon } from "@nook/ui";
+import { siDocker, siGithub, siGo, siGoogle, siNodedotjs, siOpenid, siPostgresql, siPython } from "simple-icons";
+
+const tiles: { label: string; path?: string }[] = [
+  { label: "Docker", path: siDocker.path },
+  { label: "Go", path: siGo.path },
+  { label: "Node.js", path: siNodedotjs.path },
+  { label: "Python", path: siPython.path },
+  { label: "PostgreSQL", path: siPostgresql.path },
+  { label: "S3-compatible storage" },
+  { label: "Google", path: siGoogle.path },
+  { label: "GitHub", path: siGithub.path },
+  { label: "OpenID Connect", path: siOpenid.path },
+];
+---
+
+<ul class="site-tiles" aria-label="Works with">
+  {
+    tiles.map((t) => (
+      <li class="site-tile-item">
+        <span class="site-tile nook-gloss" aria-hidden="true">
+          {t.path ? (
+            <svg viewBox="0 0 24 24" class="size-8 fill-current" focusable="false">
+              <path d={t.path} />
+            </svg>
+          ) : (
+            <Icon icon={HardDrive} className="size-8" />
+          )}
+        </span>
+        <span class="site-tile-label">{t.label}</span>
+      </li>
+    ))
+  }
+</ul>
