@@ -123,7 +123,7 @@ export const access: Scene = {
 };
 
 /** A worker stops answering; its apps start on the others. */
-const lost = ["hello-go", "notes-go"];
+const lost = ["oncall-rota", "team-wiki"];
 
 function failed(root: HTMLElement, dead: boolean) {
   setStatus(part(root, "node"), dead ? "bad" : "ok", dead ? "Dead" : "Ready");

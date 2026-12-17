@@ -12,9 +12,9 @@ import UiPiece from "../UiPiece.astro";
 import Status from "../Status.astro";
 
 const apps = [
-  { name: "hello-go", memory: 64 },
-  { name: "hello-node", memory: 128, sleeps: true },
-  { name: "notes-go", memory: 64 },
+  { name: "team-wiki", memory: 64 },
+  { name: "visitor-log", memory: 128, sleeps: true },
+  { name: "asset-register", memory: 64 },
 ];
 const total = 1024;
 ---
@@ -22,7 +22,7 @@ const total = 1024;
 <div class="site-scene" data-scene="sleep">
   <div
     role="img"
-    aria-label="The apps list: hello-node has had no visits for 15 minutes, so it is sleeping and its 128 MB are released; the next visit wakes it"
+    aria-label="The apps list: visitor-log has had no visits for 15 minutes, so it is sleeping and its 128 MB are released; the next visit wakes it"
   >
     <UiPiece title="Apps">
       <p class="site-chip site-swap" data-part="chip" slot="bar">

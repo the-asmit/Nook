@@ -1,8 +1,9 @@
 ---
 /**
  * The apps list as AppsList.tsx and AppsUsage.tsx draw it, with the same
- * @nook/ui components, for the "team" workspace: hello-go and notes-go
- * running, hello-node asleep. This markup is the hero's still picture;
+ * @nook/ui components, for the "team" workspace: leave-tracker and
+ * invoice-review running, room-booking asleep. This markup is the hero's
+ * still picture;
  * scripts/hero.ts moves it through a deploy, a wake and back to sleep,
  * finding what it changes by data-part.
  */
@@ -31,13 +32,13 @@ const mb = (n: number) => `${n} MB`;
 /** The memory bar and its legend, for the two states the hero shows. */
 const holding = {
   asleep: [
-    { app: "hello-go", memory: 64 },
-    { app: "notes-go", memory: 64 },
+    { app: "invoice-review", memory: 256 },
+    { app: "leave-tracker", memory: 128 },
   ],
   awake: [
-    { app: "hello-node", memory: 128 },
-    { app: "hello-go", memory: 64 },
-    { app: "notes-go", memory: 64 },
+    { app: "invoice-review", memory: 256 },
+    { app: "leave-tracker", memory: 128 },
+    { app: "room-booking", memory: 128 },
   ],
 };
 const stackTones = ["step-1", "step-2", "step-3"] as const;
@@ -65,7 +66,7 @@ const noop = () => undefined;
   <div class="rounded-lg border border-line bg-surface px-5 py-4 shadow-card">
     <p class="text-xs text-muted">Memory reserved</p>
     <p class="mt-1 text-2xl font-semibold tracking-title text-fg">
-      <span class="tabular-nums" data-part="count-memory">{mb(128)}</span>
+      <span class="tabular-nums" data-part="count-memory">{mb(384)}</span>
       <span class="ml-1.5 text-sm font-normal tracking-normal text-muted">of 8&nbsp;GB</span>
     </p>
     <div class="grid">
@@ -82,13 +83,13 @@ const noop = () => undefined;
           />
           <p class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
             {holding[state].map((h, i) => (
-              <span class="inline-flex items-center gap-1.5">
+              <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <span aria-hidden="true" class:list={["size-2 rounded-sm", legendDots[i]]} />
                 {h.app} {mb(h.memory)}
               </span>
             ))}
-            <span>Sleeping and stopped apps reserve none</span>
           </p>
+          <p class="mt-1.5 text-xs text-muted">Sleeping and stopped apps reserve none</p>
         </div>
       ))
     }
@@ -139,36 +140,36 @@ const noop = () => undefined;
     <Tr resting={false}>
       <Td className="max-w-0">
         <div class="min-w-0">
-          <span class="text-sm font-medium text-fg">hello-go</span>
+          <span class="text-sm font-medium text-fg">leave-tracker</span>
           <span class="mt-0.5 flex min-w-0 items-center gap-0.5">
-            <span class="min-w-0 truncate font-mono text-xs text-muted">{host("hello-go")}</span>
-            <CopyButton value={`https://${host("hello-go")}`} label="Copy the address of hello-go" />
+            <span class="min-w-0 truncate font-mono text-xs text-muted">{host("leave-tracker")}</span>
+            <CopyButton value={`https://${host("leave-tracker")}`} label="Copy the address of leave-tracker" />
           </span>
         </div>
       </Td>
       <Td className="whitespace-nowrap">
-        <span class="inline-flex items-center gap-2 text-sm whitespace-nowrap text-fg" data-part="go-status">
+        <span class="inline-flex items-center gap-2 text-sm whitespace-nowrap text-fg" data-part="deploy-status">
           <span aria-hidden="true" class={lampClass("ok")}></span>
           <span data-label>Running</span>
         </span>
       </Td>
       <Td>
         <div>
-          <span class="inline-flex items-center gap-2 text-sm text-fg" data-part="go-latest">
-            <span class="font-mono" data-part="go-number">#8</span>
+          <span class="inline-flex items-center gap-2 text-sm text-fg" data-part="deploy-latest">
+            <span class="font-mono" data-part="deploy-number">#8</span>
             <span aria-hidden="true" class={lampClass("live")}></span>
             <span data-label>Live</span>
           </span>
-          <p class="mt-0.5 text-xs whitespace-nowrap text-muted" data-part="go-when">2 days ago · priya@team.example</p>
+          <p class="mt-0.5 text-xs whitespace-nowrap text-muted" data-part="deploy-when">2 days ago · priya@team.example</p>
         </div>
       </Td>
-      <Td className="text-right whitespace-nowrap"><span class="tabular-nums">{mb(64)}</span></Td>
+      <Td className="text-right whitespace-nowrap"><span class="tabular-nums">{mb(128)}</span></Td>
       <Td className="whitespace-nowrap">Workspace</Td>
       <Td className="w-14 text-right">
         <div class="flex justify-end">
           <span
             class="inline-flex size-8 items-center justify-center rounded-md border border-line-strong bg-surface text-secondary transition-[background-color,box-shadow] duration-150"
-            data-part="go-actions"><Icon icon={Ellipsis} /></span
+            data-part="deploy-actions"><Icon icon={Ellipsis} /></span
           >
         </div>
       </Td>
@@ -176,36 +177,36 @@ const noop = () => undefined;
     <Tr resting={true}>
       <Td className="max-w-0">
         <div class="min-w-0">
-          <span class="text-sm font-medium text-fg">hello-node</span>
+          <span class="text-sm font-medium text-fg">room-booking</span>
           <span class="mt-0.5 flex min-w-0 items-center gap-0.5">
-            <span class="min-w-0 truncate font-mono text-xs text-muted">{host("hello-node")}</span>
-            <CopyButton value={`https://${host("hello-node")}`} label="Copy the address of hello-node" />
+            <span class="min-w-0 truncate font-mono text-xs text-muted">{host("room-booking")}</span>
+            <CopyButton value={`https://${host("room-booking")}`} label="Copy the address of room-booking" />
           </span>
         </div>
       </Td>
       <Td className="whitespace-nowrap">
         <div>
-          <span class="inline-flex items-center gap-2 text-sm whitespace-nowrap text-fg" data-part="node-status">
+          <span class="inline-flex items-center gap-2 text-sm whitespace-nowrap text-fg" data-part="wake-status">
             <span aria-hidden="true" class={lampClass("sleep")}></span>
             <span data-label>Sleeping</span>
           </span>
-          <p class="site-collapse mt-0.5 text-xs text-muted" data-part="node-detail">Wakes on the next visit</p>
+          <p class="site-collapse mt-0.5 text-xs text-muted" data-part="wake-detail">Wakes on the next visit</p>
         </div>
       </Td>
       <Td>
         <div>
           <span class="inline-flex items-center gap-2 text-sm text-fg">
-            <span class="font-mono">#1</span>
+            <span class="font-mono">#5</span>
             <StatusLamp tone="live" />
             Live
           </span>
-          <p class="mt-0.5 text-xs whitespace-nowrap text-muted">3 wk. ago · priya@team.example</p>
+          <p class="mt-0.5 text-xs whitespace-nowrap text-muted">3 wk. ago · marco@team.example</p>
         </div>
       </Td>
       <Td className="text-right whitespace-nowrap">
         <div>
-          <span class="text-muted tabular-nums" data-part="node-memory">{mb(128)}</span>
-          <p class="site-collapse mt-0.5 text-xs whitespace-nowrap text-muted" data-part="node-released">
+          <span class="text-muted tabular-nums" data-part="wake-memory">{mb(128)}</span>
+          <p class="site-collapse mt-0.5 text-xs whitespace-nowrap text-muted" data-part="wake-released">
             Released while asleep
           </p>
         </div>
@@ -223,10 +224,10 @@ const noop = () => undefined;
     <Tr resting={false}>
       <Td className="max-w-0">
         <div class="min-w-0">
-          <span class="text-sm font-medium text-fg">notes-go</span>
+          <span class="text-sm font-medium text-fg">invoice-review</span>
           <span class="mt-0.5 flex min-w-0 items-center gap-0.5">
-            <span class="min-w-0 truncate font-mono text-xs text-muted">{host("notes-go")}</span>
-            <CopyButton value={`https://${host("notes-go")}`} label="Copy the address of notes-go" />
+            <span class="min-w-0 truncate font-mono text-xs text-muted">{host("invoice-review")}</span>
+            <CopyButton value={`https://${host("invoice-review")}`} label="Copy the address of invoice-review" />
           </span>
         </div>
       </Td>
@@ -239,14 +240,14 @@ const noop = () => undefined;
       <Td>
         <div>
           <span class="inline-flex items-center gap-2 text-sm text-fg">
-            <span class="font-mono">#34</span>
+            <span class="font-mono">#21</span>
             <StatusLamp tone="live" />
             Live
           </span>
-          <p class="mt-0.5 text-xs whitespace-nowrap text-muted">2 days ago · Nook, database moved</p>
+          <p class="mt-0.5 text-xs whitespace-nowrap text-muted">4 days ago · dana@team.example</p>
         </div>
       </Td>
-      <Td className="text-right whitespace-nowrap"><span class="tabular-nums">{mb(64)}</span></Td>
+      <Td className="text-right whitespace-nowrap"><span class="tabular-nums">{mb(256)}</span></Td>
       <Td className="whitespace-nowrap">Restricted</Td>
       <Td className="w-14 text-right">
         <div class="flex justify-end">

@@ -35,7 +35,7 @@ function phases(at: At): Phase[] {
 }
 
 /**
- * hello-go's newest deployment, as its page shows it: a panel with its
+ * leave-tracker's newest deployment, as its page shows it: a panel with its
  * status and the deploy timeline. Every phase is drawn here once and
  * scripts/hero.ts shows the current one; the markup shows #8, live.
  */
@@ -44,7 +44,7 @@ export function DeployPanel() {
     <Panel
       title={
         <span>
-          hello-go · Deployment{" "}
+          leave-tracker · Deployment{" "}
           <span className="font-mono" data-part="card-number">
             #8
           </span>

@@ -8,10 +8,10 @@ import { scenes } from "./scenes";
 const statuses = [
   "status",
   "node",
-  "moved-hello-go",
-  "moved-notes-go",
-  "lost-hello-go",
-  "lost-notes-go",
+  "moved-oncall-rota",
+  "moved-team-wiki",
+  "lost-oncall-rota",
+  "lost-team-wiki",
   "d10-status",
   "d9-status",
 ];
@@ -19,7 +19,7 @@ const parts: Record<string, string[]> = {
   deploy: ["l1", "l2", "l3", "l4", "l5"],
   sleep: ["status", "detail", "memory", "row", "total", "bar-awake", "bar-asleep", "chip"],
   access: ["input", "grant", "empty", "row", "denied", "app"],
-  failover: ["node", "beat", "lost-hello-go", "lost-notes-go", "moved-hello-go", "moved-notes-go"],
+  failover: ["node", "beat", "lost-oncall-rota", "lost-team-wiki", "moved-oncall-rota", "moved-team-wiki"],
   backups: ["strip", "age"],
   rollback: ["d10", "d10-status", "d9-status", "rollback"],
 };

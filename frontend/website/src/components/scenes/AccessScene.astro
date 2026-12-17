@@ -3,18 +3,19 @@
  * Private by default: a guest who is not a member gets "No access" until
  * an admin grants their email; then the same address opens the app. The
  * scene explains what an email grant does. Texts are the real ones
- * (pages/app/Access.tsx, internal/gateway, examples/hello-go).
+ * (pages/app/Access.tsx, internal/gateway); the app's own page is the
+ * team's invoice tool.
  */
 import { Icon, Lock } from "@nook/ui";
 
 import { exampleAppsDomain } from "../../../site.config.mjs";
 import UiPiece from "../UiPiece.astro";
 
-const host = ["hello-go--team", exampleAppsDomain].join(".");
-const guest = "sam@contractor.example";
+const host = ["invoice-review--team", exampleAppsDomain].join(".");
+const guest = "kim@auditors.example";
 const modes = [
-  { label: "Workspace", description: "Members of the workspace, plus the emails below", checked: true },
-  { label: "Restricted", description: "Workspace admins and owners, plus the emails below" },
+  { label: "Workspace", description: "Members of the workspace, plus the emails below" },
+  { label: "Restricted", description: "Workspace admins and owners, plus the emails below", checked: true },
   { label: "Public", description: "Anyone with the link, without signing in" },
 ];
 ---
@@ -23,9 +24,9 @@ const modes = [
   <div
     class="grid gap-4 @lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
     role="img"
-    aria-label={`The app's access settings: Workspace mode, and ${guest} granted access by email. That guest, who is not a member, can now open ${host}`}
+    aria-label={`The access settings of invoice-review: Restricted mode, and ${guest} granted access by email. That guest, who is not a member, can now open ${host}`}
   >
-    <UiPiece title="hello-go · Access">
+    <UiPiece title="invoice-review · Access">
       <div class="grid gap-2.5 px-5 py-4">
         {
           modes.map((m) => (
@@ -71,7 +72,8 @@ const modes = [
           </p>
         </div>
         <div class="site-swap col-start-1 row-start-1 max-w-64 px-5 py-4 text-center" data-part="app">
-          <p class="font-mono leading-5 text-fg">Hello from a Nook app written in Go!</p>
+          <p class="text-[15px] font-medium text-fg">Invoices to review</p>
+          <p class="mt-1 leading-5 text-secondary">4 waiting, the oldest from 2 days ago</p>
         </div>
       </div>
     </UiPiece>

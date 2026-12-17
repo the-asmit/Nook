@@ -3,12 +3,15 @@ import { part, setStatus, show } from "./scene";
 
 /*
  * The hero's live dashboard (components/hero). Its markup is the still
- * picture: hello-go and notes-go running, hello-node asleep. On screen it
- * loops calmly through what a team sees in a day: a deploy of hello-go from
- * queued to live with its timeline filling, someone copying its address
- * (the row menu, then the toast), hello-node waking for a visitor and, after
- * a while, falling asleep again. It waits while off screen, while the tab is
- * hidden; under reduced motion it never starts.
+ * picture: leave-tracker and invoice-review running, room-booking asleep.
+ * On screen it plays twice through what a team sees in a day: a new
+ * deployment of leave-tracker from queued to live with its timeline filling
+ * (the app stays Running: the old version serves until the new one is
+ * live), someone copying its address (the row menu, then the toast),
+ * room-booking waking for a visitor and, after a while, falling asleep
+ * again. Then it rests on that calm picture until the visitor scrolls away
+ * and comes back. It waits while off screen or the tab is hidden; under
+ * reduced motion it never starts.
  */
 
 /** A timer whose waits stand still while it is paused. */
@@ -64,33 +67,31 @@ const phaseLabel: Record<Phase, string> = {
   live: "Live",
 };
 
-/** hello-go's newest deployment at one phase: its row, the timeline card and the "Now" figures. */
+/** leave-tracker's newest deployment at one phase: its row, the timeline card and the "Now" figures. */
 export function deployment(root: HTMLElement, n: number, phase: Phase): void {
   const live = phase === "live";
-  part(root, "go-number").textContent = `#${n}`;
+  part(root, "deploy-number").textContent = `#${n}`;
   part(root, "card-number").textContent = `#${n}`;
-  part(root, "go-when").textContent = "just now · priya@team.example";
-  setStatus(part(root, "go-latest"), live ? "live" : "busy", phaseLabel[phase]);
+  part(root, "deploy-when").textContent = "just now · priya@team.example";
+  setStatus(part(root, "deploy-latest"), live ? "live" : "busy", phaseLabel[phase]);
   setStatus(part(root, "card-status"), live ? "live" : "busy", phaseLabel[phase]);
-  // While a newer deployment is on its way, the list says the app is deploying.
-  setStatus(part(root, "go-status"), live ? "ok" : "busy", live ? "Running" : "Deploying");
   for (const p of Object.keys(phaseLabel)) show(part(root, `phase-${p}`), p === phase);
   show(part(root, "now-building"), phase === "building");
 }
 
-/** hello-node asleep, waking or running, and what the workspace reserves for it. */
-export function helloNode(root: HTMLElement, state: "asleep" | "waking" | "running"): void {
+/** room-booking asleep, waking or running, and what the workspace reserves for it. */
+export function roomBooking(root: HTMLElement, state: "asleep" | "waking" | "running"): void {
   const asleep = state === "asleep";
   setStatus(
-    part(root, "node-status"),
+    part(root, "wake-status"),
     asleep ? "sleep" : state === "waking" ? "busy" : "ok",
     asleep ? "Sleeping" : state === "waking" ? "Waking" : "Running",
   );
-  show(part(root, "node-detail"), asleep);
-  show(part(root, "node-released"), asleep);
-  part(root, "node-memory").classList.toggle("text-muted", asleep);
-  part(root, "node-status").closest("tr")?.classList.toggle("nook-resting", asleep);
-  part(root, "count-memory").textContent = asleep ? "128 MB" : "256 MB";
+  show(part(root, "wake-detail"), asleep);
+  show(part(root, "wake-released"), asleep);
+  part(root, "wake-memory").classList.toggle("text-muted", asleep);
+  part(root, "wake-status").closest("tr")?.classList.toggle("nook-resting", asleep);
+  part(root, "count-memory").textContent = asleep ? "384\u00a0MB" : "512\u00a0MB";
   show(part(root, "usage-asleep"), asleep);
   show(part(root, "usage-awake"), !asleep);
   part(root, "now-running").textContent = asleep ? "2" : "3";
@@ -101,9 +102,9 @@ export function helloNode(root: HTMLElement, state: "asleep" | "waking" | "runni
   if (sleeping) sleeping.textContent = asleep ? "1" : "0";
 }
 
-/** Opens hello-go's row menu under its button, or closes it. */
+/** Opens leave-tracker's row menu under its button, or closes it. */
 export function rowMenu(root: HTMLElement, open: boolean, zoom = 1): void {
-  const button = part(root, "go-actions");
+  const button = part(root, "deploy-actions");
   const menu = part(root, "menu");
   button.classList.toggle("bg-hover", open);
   if (open) {
@@ -132,7 +133,7 @@ function countUp(root: HTMLElement): void {
   if (typeof requestAnimationFrame !== "function") return;
   const figures: [HTMLElement, number, (n: number) => string][] = [
     [part(root, "count-apps"), 3, String],
-    [part(root, "count-memory"), 128, (n) => `${n}\u00a0MB`],
+    [part(root, "count-memory"), 384, (n) => `${n}\u00a0MB`],
   ];
   const start = performance.now();
   const tick = (now: number) => {
@@ -162,17 +163,20 @@ export async function day(root: HTMLElement, clock: Clock, n: number, zoom: () =
   rowMenu(root, false);
   toast(root, true);
   await clock.wait(1500);
-  helloNode(root, "waking");
+  roomBooking(root, "waking");
   await clock.wait(1500);
-  helloNode(root, "running");
+  roomBooking(root, "running");
   await clock.wait(1000);
   toast(root, false);
   await clock.wait(200);
   show(part(root, "toast"), false);
   await clock.wait(6000);
-  helloNode(root, "asleep");
+  roomBooking(root, "asleep");
   await clock.wait(5000);
 }
+
+/** How many times the story plays each time the hero comes into view. */
+export const passes = 2;
 
 /** Fits the dashboard's desktop layout to the frame's width. */
 function fit(frame: HTMLElement): () => number {
@@ -202,12 +206,26 @@ export function initHero(): void {
     else clock.resume();
   };
   clock.pause();
+  // Two passes, then rest on the still picture; coming back plays it again.
+  let n = 9;
+  let playing = false;
+  let counted = false;
+  const play = async () => {
+    if (playing) return;
+    playing = true;
+    await clock.wait(0);
+    if (!counted) countUp(root);
+    counted = true;
+    for (let pass = 0; pass < passes; pass += 1) await day(root, clock, n++, zoom);
+    playing = false;
+  };
   whileVisible(
     root,
     {
       enter: () => {
         why.offscreen = false;
         update();
+        void play();
       },
       leave: () => {
         why.offscreen = true;
@@ -220,9 +238,4 @@ export function initHero(): void {
     why.hidden = document.hidden;
     update();
   });
-  void (async () => {
-    await clock.wait(0);
-    countUp(root);
-    for (let n = 9; ; n += 1) await day(root, clock, n, zoom);
-  })();
 }
