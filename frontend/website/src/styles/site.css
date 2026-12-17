@@ -183,7 +183,7 @@
     @apply w-[min(20rem,85%)] shrink-0 snap-start xl:w-auto;
   }
   .site-card-art {
-    @apply relative h-72 overflow-hidden rounded-xl bg-raised;
+    @apply relative h-80 overflow-hidden rounded-xl bg-raised;
   }
   /* A second window behind the piece, its top edge showing. */
   .site-card-art::before {
@@ -229,6 +229,13 @@
   }
   .site-code {
     @apply m-0 px-4 py-3.5 font-mono text-[13px] leading-6 whitespace-pre-wrap text-secondary;
+  }
+  /* Two files in one card: shorter bars and lines. */
+  .site-code-pair .site-fragment-bar {
+    @apply h-8;
+  }
+  .site-code-pair .site-code {
+    @apply py-1.5 leading-5;
   }
   .site-term {
     @apply grid content-start gap-1.5 overflow-hidden rounded-tl-xl border border-r-0 border-b-0 border-line bg-log-bg px-4 py-3.5 font-mono text-[13px] leading-5 text-log-fg;

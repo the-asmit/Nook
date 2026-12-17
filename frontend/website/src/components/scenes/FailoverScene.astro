@@ -10,16 +10,16 @@ import UiPiece from "../UiPiece.astro";
 import Status from "../Status.astro";
 
 const nodes = [
-  { name: "worker-1", beat: "2 s ago", apps: ["hello-go", "notes-go"], moved: [] },
-  { name: "worker-2", beat: "1 s ago", apps: ["hello-node"], moved: ["hello-go"] },
-  { name: "worker-3", beat: "3 s ago", apps: [], moved: ["notes-go"] },
+  { name: "worker-1", beat: "2 s ago", apps: ["oncall-rota", "team-wiki"], moved: [] },
+  { name: "worker-2", beat: "1 s ago", apps: ["asset-register"], moved: ["oncall-rota"] },
+  { name: "worker-3", beat: "3 s ago", apps: [], moved: ["team-wiki"] },
 ];
 ---
 
 <div class="site-scene" data-scene="failover">
   <div
     role="img"
-    aria-label="The nodes list: worker-1 missed its heartbeats and is dead; its apps, hello-go and notes-go, now run on worker-2 and worker-3"
+    aria-label="The nodes list: worker-1 missed its heartbeats and is dead; its apps, oncall-rota and team-wiki, now run on worker-2 and worker-3"
   >
     <UiPiece title="Nodes">
       <table class="site-table">
