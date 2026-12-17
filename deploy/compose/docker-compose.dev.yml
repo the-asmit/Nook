@@ -194,7 +194,7 @@ services:
     # DEVELOPMENT ONLY: catches every email Nook sends (verification links,
     # password resets, notices) so sign-up works without a real mail server.
     # Read them at http://localhost:${MAILPIT_UI_PORT:-8025}.
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     user: "65534:65534"
     environment:
       # Keeps the newest messages only; nothing here needs to last.
