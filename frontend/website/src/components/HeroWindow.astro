@@ -1,8 +1,8 @@
 ---
 /**
  * The real dashboard in a large window over the hero's sky: the apps list,
- * captured from a development install in both themes. The page shows the
- * one that matches its theme.
+ * captured from a development install in both themes at 1280x800, 2x.
+ * The page shows the one that matches its theme.
  */
 import { getImage } from "astro:assets";
 
@@ -10,8 +10,8 @@ import appsDark from "../assets/screens/apps-dark.png";
 import appsLight from "../assets/screens/apps-light.png";
 
 const sizes = "(min-width: 1280px) 1248px, (min-width: 640px) calc(100vw - 64px), 760px";
-const light = await getImage({ src: appsLight, widths: [760, 1280], format: "webp" });
-const dark = await getImage({ src: appsDark, widths: [760, 1280], format: "webp" });
+const light = await getImage({ src: appsLight, widths: [760, 1280, 1920, 2560], format: "webp" });
+const dark = await getImage({ src: appsDark, widths: [760, 1280, 1920, 2560], format: "webp" });
 const alt =
   "The Nook dashboard's apps list: three apps, two running and one sleeping, with the memory they reserve and their latest deployments";
 ---
