@@ -18,7 +18,7 @@ const statuses = [
 const parts: Record<string, string[]> = {
   deploy: ["l1", "l2", "l3", "l4", "l5"],
   sleep: ["status", "detail", "memory", "row", "total", "bar-awake", "bar-asleep", "chip"],
-  access: ["input", "grant", "empty", "row", "denied", "app"],
+  access: ["input", "grant", "empty", "row", "guest", "denied", "app"],
   failover: ["node", "beat", "lost-oncall-rota", "lost-team-wiki", "moved-oncall-rota", "moved-team-wiki"],
   backups: ["strip", "age"],
   rollback: ["d10", "d10-status", "d9-status", "rollback"],
@@ -53,6 +53,18 @@ function still(name: string, scene: Scene): string {
   scene.still(root);
   return state(root);
 }
+
+describe("access", () => {
+  it("types the same address the grant then shows", () => {
+    const root = fixture("access");
+    const guest = root.querySelector<HTMLElement>('[data-part="guest"]');
+    if (!guest) throw new Error("no guest part");
+    guest.textContent = "kim@auditors.example";
+    scenes.access.start(root);
+    for (const [, step] of scenes.access.steps.slice(0, 3)) step(root);
+    expect(root.querySelector('[data-part="input"]')?.textContent).toBe("kim@auditors.example");
+  });
+});
 
 describe("scenes", () => {
   it.each(Object.entries(scenes))("%s runs in under five seconds", (_, scene) => {

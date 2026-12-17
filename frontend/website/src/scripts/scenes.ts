@@ -74,8 +74,12 @@ export const sleep: Scene = {
   },
 };
 
-/** An email grant lets a guest who is not a member open the app. */
-const guest = "sam@contractor.example";
+/**
+ * An email grant lets a guest who is not a member open the app. The
+ * address typed is the one the markup grants (data-part="guest"), so the
+ * two can never disagree.
+ */
+const guest = (root: HTMLElement) => part(root, "guest").textContent.trim();
 
 function granted(root: HTMLElement, yes: boolean) {
   show(part(root, "empty"), !yes);
@@ -90,9 +94,9 @@ export const access: Scene = {
     part(root, "input").textContent = "";
   },
   steps: [
-    [700, (root) => (part(root, "input").textContent = guest.slice(0, 4))],
-    [200, (root) => (part(root, "input").textContent = guest.slice(0, 14))],
-    [200, (root) => (part(root, "input").textContent = guest)],
+    [700, (root) => (part(root, "input").textContent = guest(root).slice(0, 4))],
+    [200, (root) => (part(root, "input").textContent = guest(root).slice(0, 14))],
+    [200, (root) => (part(root, "input").textContent = guest(root))],
     [
       500,
       (root) => {
