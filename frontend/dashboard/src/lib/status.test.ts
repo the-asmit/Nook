@@ -11,18 +11,33 @@ describe("appStatus", () => {
     expect(appStatus({ ...running, health: "crashed" }, null).tone).toBe("bad");
   });
 
-  it("shows Deploying while a newer deployment is on its way", () => {
+  it("shows Deploying only while an app's first deployment is on its way", () => {
+    const fresh = {
+      health: "not_deployed" as const,
+      desired_state: "running" as const,
+      live_deployment: null,
+    };
     for (const status of ["queued", "building", "deploying", "uploading", "pending"] as const) {
-      const s = appStatus(running, { number: 4, status });
+      const s = appStatus(fresh, { number: 1, status });
       expect(s.label).toBe("Deploying");
-      expect(s.detail).toContain("#4");
+      expect(s.detail).toContain("#1");
     }
+    expect(appStatus(fresh, { number: 1, status: "built" }).label).toBe("Deploying");
     // A built deployment waits for a stopped app to be started.
     expect(
-      appStatus({ ...running, health: "stopped", desired_state: "stopped" }, { number: 4, status: "built" })
+      appStatus({ ...fresh, health: "stopped", desired_state: "stopped" }, { number: 1, status: "built" })
         .label,
     ).toBe("Stopped");
-    expect(appStatus(running, { number: 4, status: "built" }).label).toBe("Deploying");
+  });
+
+  it("keeps the health of a live app while a newer deployment is on its way", () => {
+    // The old version keeps serving; only the deployment column changes.
+    for (const status of ["queued", "building", "deploying", "uploading", "pending", "built"] as const) {
+      expect(appStatus(running, { number: 4, status }).label).toBe("Running");
+    }
+    expect(appStatus({ ...running, health: "sleeping" }, { number: 4, status: "building" }).label).toBe(
+      "Sleeping",
+    );
   });
 
   it("shows Failed only when nothing older serves", () => {
