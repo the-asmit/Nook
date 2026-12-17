@@ -17,18 +17,7 @@ const statuses = [
 ];
 const parts: Record<string, string[]> = {
   deploy: ["l1", "l2", "l3", "l4", "l5"],
-  sleep: [
-    "status",
-    "detail",
-    "memory",
-    "row",
-    "total",
-    "bar-awake",
-    "bar-asleep",
-    "chip",
-    "chip-text",
-    "chip-dot",
-  ],
+  sleep: ["status", "detail", "memory", "row", "total", "bar-awake", "bar-asleep", "chip"],
   access: ["input", "grant", "empty", "row", "denied", "app"],
   failover: ["node", "beat", "lost-hello-go", "lost-notes-go", "moved-hello-go", "moved-notes-go"],
   backups: ["strip", "age"],
@@ -76,26 +65,23 @@ describe("scenes", () => {
     expect(() => still(name, scene)).not.toThrow();
   });
 
-  // The still picture is where the scene ends, except for sleep, whose
-  // still is the app asleep (the middle of its cycle).
-  it.each(["deploy", "access", "failover", "backups", "rollback"])(
-    "%s rests where its still picture is",
-    (name) => {
-      const scene = scenes[name];
-      if (!scene) throw new Error(name);
-      expect(run(name, scene)).toBe(still(name, scene));
-    },
-  );
+  // The still picture is where each scene ends.
+  it.each(Object.keys(scenes))("%s rests where its still picture is", (name) => {
+    const scene = scenes[name];
+    if (!scene) throw new Error(name);
+    expect(run(name, scene)).toBe(still(name, scene));
+  });
 
-  it("sleep's still picture is the app asleep, before the visit", () => {
+  it("sleep ends with the app asleep and its memory released", () => {
     const scene = scenes["sleep"];
     if (!scene) throw new Error("sleep");
-    expect(run("sleep", scene, 2)).toBe(still("sleep", scene));
-    // And the full cycle ends awake again.
     const root = fixture("sleep");
     scene.start(root);
-    for (const [, step] of scene.steps) step(root);
     expect(root.querySelector('[data-part="status"] [data-label]')?.textContent).toBe("Running");
-    expect(root.querySelector('[data-part="memory"]')?.textContent).toBe("128 MB");
+    expect(root.querySelector('[data-part="total"]')?.textContent).toBe("256 MB");
+    for (const [, step] of scene.steps) step(root);
+    expect(root.querySelector('[data-part="status"] [data-label]')?.textContent).toBe("Sleeping");
+    expect(root.querySelector('[data-part="memory"]')?.textContent).toBe("Released while asleep");
+    expect(root.querySelector('[data-part="total"]')?.textContent).toBe("128 MB");
   });
 });
