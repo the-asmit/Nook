@@ -1,7 +1,8 @@
 ---
 /**
  * A piece of the dashboard as an illustration: a panel with a quiet title
- * bar, holding real UI (status dots, tables, the deploy timeline).
+ * bar, holding real UI (status dots, tables, the deploy timeline). A note
+ * for the bar's right end goes in the "bar" slot.
  */
 interface Props {
   title?: string;
@@ -16,6 +17,7 @@ const { title, class: className = "" } = Astro.props;
     title ? (
       <div class="site-fragment-bar">
         <span class="truncate">{title}</span>
+        <slot name="bar" />
       </div>
     ) : null
   }

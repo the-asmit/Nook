@@ -23,64 +23,54 @@ export const deploy: Scene = {
   },
 };
 
-/** One app's sleep and wake, and the memory it gives back meanwhile. */
-function sleeping(root: HTMLElement, asleep: boolean) {
-  setStatus(part(root, "status"), asleep ? "sleep" : "ok", asleep ? "Sleeping" : "Running");
-  show(part(root, "detail"), asleep);
-  part(root, "memory").textContent = asleep ? "Released while asleep" : "128 MB";
-  part(root, "row").classList.toggle("nook-resting", asleep);
-  part(root, "total").textContent = asleep ? "128 MB" : "256 MB";
-  show(part(root, "bar-awake"), !asleep);
-  show(part(root, "bar-asleep"), asleep);
+/** One app asleep or awake, and the memory the workspace reserves for it. */
+function asleep(root: HTMLElement, yes: boolean) {
+  setStatus(part(root, "status"), yes ? "sleep" : "ok", yes ? "Sleeping" : "Running");
+  show(part(root, "detail"), yes);
+  part(root, "row").classList.toggle("nook-resting", yes);
 }
 
-function chip(root: HTMLElement, text: string | null, visit = false) {
-  show(part(root, "chip"), text !== null);
-  if (text !== null) part(root, "chip-text").textContent = text;
-  part(root, "chip-dot").classList.toggle("is-visit", visit);
+function released(root: HTMLElement, yes: boolean) {
+  part(root, "memory").textContent = yes ? "Released while asleep" : "128 MB";
+  part(root, "total").textContent = yes ? "128 MB" : "256 MB";
+  show(part(root, "bar-awake"), !yes);
+  show(part(root, "bar-asleep"), yes);
 }
 
+/**
+ * An app nobody opens goes to sleep, and its memory goes back to the
+ * workspace. It ends asleep: that is the point, and the still picture.
+ */
 export const sleep: Scene = {
   start(root) {
-    sleeping(root, false);
-    chip(root, null);
+    asleep(root, false);
+    released(root, false);
+    show(part(root, "chip"), false);
   },
   steps: [
     [
-      400,
+      500,
       (root) => {
-        chip(root, "No visits for 15 minutes");
+        show(part(root, "chip"), true);
       },
     ],
     [
-      1100,
+      1200,
       (root) => {
-        sleeping(root, true);
+        asleep(root, true);
       },
     ],
     [
-      1500,
+      900,
       (root) => {
-        chip(root, "Someone opens hello-node", true);
-      },
-    ],
-    [
-      400,
-      (root) => {
-        setStatus(part(root, "status"), "busy", "Waking");
-      },
-    ],
-    [
-      1300,
-      (root) => {
-        sleeping(root, false);
-        chip(root, null);
+        released(root, true);
       },
     ],
   ],
   still(root) {
-    sleeping(root, true);
-    chip(root, "No visits for 15 minutes");
+    asleep(root, true);
+    released(root, true);
+    show(part(root, "chip"), true);
   },
 };
 
