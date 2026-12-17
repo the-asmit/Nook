@@ -1,0 +1,29 @@
+---
+/** Security: the audit log, with real action names (internal/audit callers). */
+import UiPiece from "../UiPiece.astro";
+
+const entries = [
+  ["09:41", "alice", "deployment.rollback"],
+  ["09:38", "alice", "access.grant"],
+  ["09:12", "sam", "env.set"],
+  ["08:57", "alice", "member.role_change"],
+];
+---
+
+<div class="site-card-inset" role="img" aria-label="The audit log: who rolled back, granted access, set a variable and changed a role, and when">
+  <UiPiece title="Audit log" class="h-full">
+    <table class="site-table">
+      <tbody>
+        {
+          entries.map(([time, who, action]) => (
+            <tr>
+              <td class="tabular-nums text-muted">{time}</td>
+              <td class="text-fg">{who}</td>
+              <td class="font-mono text-secondary">{action}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </UiPiece>
+</div>

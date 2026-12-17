@@ -1,0 +1,60 @@
+---
+/**
+ * Failover, on the nodes list: worker-1 stops sending heartbeats, turns
+ * suspect, then dead, and its apps start on the other workers. The scene
+ * explains where a dead machine's apps go. Statuses and columns are the
+ * dashboard's (pages/admin/Nodes.tsx); the apps under each node are what
+ * runs there.
+ */
+import UiPiece from "../UiPiece.astro";
+import Replay from "../Replay.astro";
+import Status from "../Status.astro";
+
+const nodes = [
+  { name: "worker-1", beat: "2 s ago", apps: ["hello-go", "notes-go"], moved: [] },
+  { name: "worker-2", beat: "1 s ago", apps: ["hello-node"], moved: ["hello-go"] },
+  { name: "worker-3", beat: "3 s ago", apps: [], moved: ["notes-go"] },
+];
+---
+
+<div class="site-scene" data-scene="failover">
+  <div
+    class="site-tilt"
+    role="img"
+    aria-label="The nodes list: worker-1 missed its heartbeats and is dead; its apps, hello-go and notes-go, now run on worker-2 and worker-3"
+  >
+    <UiPiece title="Nodes">
+      <table class="site-table">
+        <thead>
+          <tr><th>Node</th><th>Status</th><th>Apps</th><th class="hidden text-right sm:table-cell">Last heartbeat</th></tr>
+        </thead>
+        <tbody>
+          {
+            nodes.map((n, i) => (
+              <tr data-part={i === 0 ? "dead-row" : undefined}>
+                <td class="font-mono whitespace-nowrap text-fg">{n.name}</td>
+                <td>
+                  {i === 0 ? <Status tone="bad" label="Dead" part="node" /> : <Status tone="ok" label="Ready" />}
+                </td>
+                <td>
+                  <span class="flex flex-wrap gap-x-3 gap-y-1">
+                    {n.apps.map((a) => (
+                      <Status tone="ok" label={a} part={i === 0 ? `lost-${a}` : undefined} class:list={["site-swap", i === 0 && "is-hidden"]} />
+                    ))}
+                    {n.moved.map((a) => (
+                      <Status tone="ok" label={a} part={`moved-${a}`} class="site-swap" />
+                    ))}
+                  </span>
+                </td>
+                <td class="hidden text-right tabular-nums whitespace-nowrap text-secondary sm:table-cell" data-part={i === 0 ? "beat" : undefined}>
+                  {i === 0 ? "41 s ago" : n.beat}
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </UiPiece>
+  </div>
+  <Replay label="a machine failing and its apps moving" />
+</div>

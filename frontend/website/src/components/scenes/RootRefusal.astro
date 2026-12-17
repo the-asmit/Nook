@@ -1,0 +1,17 @@
+---
+/** Security: a deployment whose image runs as root is refused (internal/rollout/rootuser.go). */
+import UiPiece from "../UiPiece.astro";
+import Status from "../Status.astro";
+---
+
+<div class="site-card-inset" role="img" aria-label="Deployment 4 failed: the image runs as root">
+  <UiPiece title="hello-go · Deployment #4" class="h-full">
+    <div class="px-5 py-4">
+      <Status tone="fail" label="Failed" />
+      <p class="mt-3 leading-5 text-fg">
+        the image runs as root: add a non-root USER to the Dockerfile and deploy again
+      </p>
+      <p class="mt-3 font-mono leading-5 text-muted">not released: the image runs as root (USER root)</p>
+    </div>
+  </UiPiece>
+</div>

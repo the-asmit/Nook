@@ -1,8 +1,8 @@
 /*
  * The website on Nook's design system: the dashboard's tokens, fonts, motion
- * and signature details (@nook/ui), plus the few pictures only the site has:
- * the light over the hero, the product window, the walls of niches and the
- * deploy niche.
+ * and signature details (@nook/ui), laid out as a framed page. The site adds
+ * only what the dashboard has no need for: the painted sky, the page frame
+ * with its corner dots, illustrated cards and the tiles.
  */
 @import "@nook/ui/styles.css";
 
@@ -19,21 +19,59 @@
 }
 
 @layer components {
-  .site-wrap {
-    @apply mx-auto w-full max-w-[1200px] px-5 sm:px-8;
+  /* The page frame: one column with hairlines down both sides (wide
+     screens), sections divided by rules with a dot where they meet. */
+  .site-frame {
+    @apply relative mx-auto w-[calc(100%-2rem)] max-w-[78rem];
+  }
+  .site-framed {
+    @apply relative;
+  }
+  .site-framed::before {
+    content: "";
+    @apply pointer-events-none absolute inset-y-0 left-1/2 w-[calc(100%-2rem)] max-w-[78rem] -translate-x-1/2 border-x border-line;
+  }
+  .site-rule {
+    @apply relative h-px bg-line;
+  }
+  .site-rule-dots::before,
+  .site-rule-dots::after {
+    content: "";
+    @apply absolute -top-[2.5px] size-1.5 rounded-full bg-fg;
+  }
+  .site-rule-dots::before {
+    @apply -left-[3px];
+  }
+  .site-rule-dots::after {
+    @apply -right-[3px];
+  }
+  .site-inner {
+    @apply px-5 sm:px-10 lg:px-20;
+  }
+  .site-section {
+    @apply py-20 sm:py-28;
   }
 
-  /* The light over the hero: a small canvas, scaled up and blurred, fading
-     into the page. */
-  .site-sky {
-    @apply pointer-events-none absolute inset-x-0 top-0 -z-10 h-[78vh] w-full;
-    filter: blur(28px);
-    mask-image: linear-gradient(to bottom, black 45%, transparent);
+  /* Type: big sentence-case headings, a line or two of copy, a link on. */
+  .site-h1 {
+    @apply text-[2.5rem] leading-[1.05] font-medium tracking-title text-balance text-fg sm:text-[3.25rem] lg:text-[3.5rem];
+  }
+  .site-h2 {
+    @apply text-[2rem] leading-[1.1] font-medium tracking-title text-balance text-fg sm:text-[2.5rem];
+  }
+  .site-copy {
+    @apply text-lg leading-7 text-secondary;
+  }
+  .site-more {
+    @apply inline-flex items-center gap-1 rounded-sm text-base font-medium text-link underline-offset-4 hover:underline;
   }
 
-  /* The pill buttons of the page. */
+  /* Pill buttons. */
   .site-pill {
     @apply inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.98];
+  }
+  .site-pill-sm {
+    @apply h-9 px-4;
   }
   .site-pill-primary {
     @apply bg-primary text-primary-fg hover:bg-primary-hover;
@@ -42,133 +80,164 @@
     @apply border border-line-strong bg-surface text-fg shadow-card hover:bg-hover;
   }
 
-  /* The product window around the dashboard recording. */
+  /* The painted sky (scripts/sky-image.mjs), fading into the page. */
+  .site-sky {
+    @apply pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover;
+    mask-image: linear-gradient(to bottom, black 55%, transparent);
+  }
+  .site-sky-panel {
+    @apply pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover;
+  }
+
+  /* The hero's window: on phones wider than the screen and cut off at the
+     right edge, so the dashboard stays legible. */
+  .site-hero-window {
+    @apply w-[47.5rem] max-w-none sm:w-full;
+  }
   .site-window {
-    @apply overflow-hidden rounded-2xl;
-    border: 1px solid var(--line-strong);
-    background: var(--surface);
+    @apply overflow-hidden rounded-t-2xl border border-b-0 border-line-strong bg-surface;
     box-shadow:
       var(--float-shadow),
       0 40px 120px -40px var(--accent-glow);
   }
-  .site-window-bar {
-    @apply flex h-11 items-center gap-2 border-b border-line px-4;
+
+  /* Illustrated cards: a raised picture with a real UI piece inset, cut off
+     by the picture's edge, then a title and a caption. */
+  .site-cards {
+    @apply -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0;
+  }
+  .site-card {
+    @apply w-[82%] shrink-0 snap-start sm:w-auto;
+  }
+  .site-card-art {
+    @apply relative h-64 overflow-hidden rounded-xl bg-raised;
+  }
+  .site-card-inset {
+    @apply absolute top-6 right-0 bottom-0 left-6 text-[13px];
+  }
+  .site-card-inset > :first-child {
+    @apply rounded-tr-none rounded-b-none border-r-0 border-b-0;
+  }
+
+  /* A piece of the dashboard: a panel at 13px with a quiet title bar. */
+  .site-fragment {
+    @apply relative overflow-hidden rounded-xl border border-line bg-surface text-[13px] shadow-card;
+  }
+  .site-fragment-bar {
+    @apply flex h-10 items-center border-b border-line px-4 text-muted;
     background: var(--gloss), var(--surface);
   }
-  .site-window-toggle {
-    @apply ml-auto rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-hover hover:text-fg;
+  .site-table {
+    @apply w-full border-collapse text-left;
+  }
+  .site-table th {
+    @apply h-9 border-b border-line px-3 font-normal whitespace-nowrap text-muted sm:px-4;
+  }
+  .site-table td {
+    @apply h-11 border-b border-line px-3 align-middle sm:px-4;
+  }
+  .site-table tr:last-child td {
+    @apply border-b-0;
+  }
+  .site-code {
+    @apply m-0 px-4 py-3.5 font-mono text-[13px] leading-6 whitespace-pre-wrap text-secondary;
+  }
+  .site-term {
+    @apply grid content-start gap-1.5 overflow-hidden rounded-tl-xl border border-r-0 border-b-0 border-line bg-log-bg px-4 py-3.5 font-mono text-[13px] leading-5 text-log-fg;
+  }
+  .site-fake-button {
+    @apply inline-flex h-8 items-center justify-center rounded-lg border border-line-strong bg-surface px-3 font-medium text-fg shadow-card transition-[background-color,box-shadow] duration-150;
+  }
+  .site-fake-button-sm {
+    @apply h-7 px-2.5;
+  }
+  .site-fake-button.is-pressed {
+    @apply bg-hover;
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .site-fake-input {
+    @apply flex h-8 min-w-0 flex-1 items-center truncate rounded-lg border border-line-strong bg-surface px-2.5 font-mono text-fg;
+  }
+  .site-radio {
+    @apply mt-0.5 size-4 shrink-0 rounded-full border border-line-strong bg-surface;
+  }
+  .site-radio.is-checked {
+    border: 5px solid var(--fg);
   }
 
-  /* Words that light up as their line scrolls into place. */
-  .site-word {
-    transition: color var(--motion-enter) var(--ease);
-    color: var(--line-strong);
+  /* A scene: its piece of UI, a note that floats over it, and its replay
+     button. States change by opacity only. */
+  .site-scene {
+    @apply relative;
   }
-  .site-word.is-lit {
-    color: var(--fg);
+  .site-swap {
+    transition: opacity var(--motion-layout) var(--ease);
   }
-
-  /* A wall of niches: each one an app. */
-  .site-niches .bay {
-    fill: var(--raised);
-    stroke: var(--line);
-    stroke-width: 0.8;
-    transition:
-      fill var(--motion-layout) var(--ease),
-      stroke var(--motion-layout) var(--ease);
-  }
-  .site-niches .dot {
-    fill: var(--off);
-    transform-box: fill-box;
-    transform-origin: center;
-    transition: fill var(--motion-layout) var(--ease);
-    animation: nook-rest 2.4s ease-in-out infinite alternate;
-  }
-  .site-niches .niche:nth-child(3n) .dot {
-    animation-delay: -0.8s;
-  }
-  .site-niches .niche:nth-child(3n + 1) .dot {
-    animation-delay: -1.6s;
-  }
-  .site-niches .niche[data-state="awake"] .bay {
-    fill: color-mix(in oklab, var(--accent) 16%, var(--surface));
-    stroke: color-mix(in oklab, var(--accent) 30%, var(--line));
-  }
-  .site-niches .niche[data-state="awake"] .dot {
-    fill: var(--ok);
-    animation: none;
-  }
-  .site-niches .niche[data-state="waking"] .bay {
-    fill: color-mix(in oklab, var(--accent) 30%, var(--surface));
-  }
-  .site-niches .niche[data-state="waking"] .dot {
-    fill: var(--accent);
-    animation: site-wake 0.9s var(--ease) infinite;
-  }
-  .site-niches .niche[data-state="lost"] .bay {
-    fill: transparent;
-    stroke: var(--line-strong);
-    stroke-dasharray: 3 3;
-  }
-  .site-niches .niche[data-state="lost"] .dot {
+  .site-swap.is-hidden {
     opacity: 0;
-    animation: none;
+  }
+  tr.site-swap.is-hidden {
+    display: none;
+  }
+  tr.site-swap:not(.is-hidden) {
+    animation: nook-fade-in var(--motion-layout) var(--ease);
+  }
+  .site-chip {
+    @apply absolute -top-4 right-4 inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1.5 text-[13px] whitespace-nowrap text-fg shadow-card;
+  }
+  .site-chip-dot {
+    @apply size-2 rounded-full bg-off;
+  }
+  .site-chip-dot.is-visit {
+    @apply bg-accent;
+  }
+  .site-replay {
+    @apply absolute top-full right-0 mt-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted transition-colors hover:bg-hover hover:text-fg;
+  }
+  .site-card-art .site-replay {
+    @apply top-2 right-2 mt-0 bg-surface/80;
+  }
+  .site-wal {
+    @apply grid grid-cols-12 gap-1;
+  }
+  .site-wal > span {
+    @apply h-2 rounded-full bg-raised;
+    transition: background-color var(--motion-layout) var(--ease);
+  }
+  .site-wal > [data-state="done"] {
+    @apply bg-secondary;
+  }
+  .site-wal > [data-state="sending"] {
+    @apply bg-accent;
   }
 
-  /* The deploy niche: the mark's arch, dark until the deploy goes live. */
-  .site-deploy {
-    @apply mx-auto w-full max-w-[26rem] min-w-0;
-  }
-  .site-deploy-arch {
-    @apply relative isolate overflow-hidden;
-    border-radius: 9999px 9999px 18px 18px;
-    border: 1px solid var(--line-strong);
-    background: var(--raised);
-    box-shadow: var(--card-shadow);
-    transition: border-color var(--motion-layout) var(--ease);
-  }
-  .site-deploy-arch::before {
-    content: "";
-    @apply absolute inset-0 -z-10;
-    background: radial-gradient(70% 55% at 50% 22%, var(--accent-soft), transparent 75%), var(--surface);
-    opacity: 0;
-    transition: opacity 600ms var(--ease);
-  }
-  .site-deploy[data-state="lit"] .site-deploy-arch {
-    border-color: color-mix(in oklab, var(--accent) 35%, var(--line-strong));
-  }
-  .site-deploy[data-state="lit"] .site-deploy-arch::before {
-    opacity: 1;
-  }
-  .site-deploy-inner {
-    @apply px-8 pt-36 pb-10 sm:px-10 sm:pt-44;
-  }
-  [data-deploy-step] {
-    transition:
-      opacity var(--motion-enter) var(--ease),
-      transform var(--motion-enter) var(--ease);
-  }
-  [data-deploy-step].is-pending {
-    opacity: 0;
-    transform: translateY(4px);
+  /* Some pieces stand at a slight angle, on wide screens. */
+  @media (min-width: 1024px) {
+    .site-tilt {
+      transform: perspective(1800px) rotateY(-8deg) rotateX(4deg);
+      transform-origin: left center;
+    }
+    .site-tilt-left {
+      transform: perspective(1800px) rotateY(8deg) rotateX(4deg);
+      transform-origin: right center;
+    }
   }
 
-  /* A machine in the failover picture: a server card holding its apps. */
-  .site-machine {
-    @apply rounded-xl border border-line bg-surface p-4 shadow-card;
-    transition:
-      border-color var(--motion-layout) var(--ease),
-      opacity var(--motion-layout) var(--ease);
+  /* Works-with tiles, glossy through the design system's own surface. */
+  .site-tiles {
+    @apply mx-auto grid max-w-4xl grid-cols-3 gap-x-4 gap-y-8 sm:grid-cols-5 lg:grid-cols-9;
   }
-  [data-failover][data-phase="dead"] .site-machine:first-child {
-    border-style: dashed;
-    border-color: var(--line-strong);
+  .site-tile-item {
+    @apply flex flex-col items-center gap-3 text-center;
+  }
+  .site-tile {
+    @apply inline-flex size-[4.5rem] items-center justify-center rounded-[1.25rem] text-fg transition-transform duration-200 hover:-translate-y-0.5;
+  }
+  .site-tile-label {
+    @apply text-[13px] leading-4 text-muted;
   }
 
-  /* Screenshots and recordings follow the theme on screen. */
-  .site-shot-light {
-    display: block;
-  }
+  /* Screenshots follow the theme on screen. */
   .site-shot-dark {
     display: none;
   }
@@ -186,15 +255,4 @@
   :root[data-theme="dark"] .site-shot-dark {
     display: block;
   }
-}
-
-@keyframes site-wake {
-  50% {
-    transform: scale(1.8);
-  }
-}
-
-/* "Pause motion" stops every animation the page runs by itself. */
-:root[data-motion-paused] .site-niches .dot {
-  animation: none !important;
 }

@@ -1,0 +1,24 @@
+---
+/**
+ * How it works, step two: what `nook deploy` prints (its real lines, from
+ * internal/cli). The scene shows them one by one; it explains that one
+ * command takes the folder all the way to live.
+ */
+import Replay from "../Replay.astro";
+---
+
+<div class="site-card-inset" data-scene="deploy">
+  <div
+    class="site-term h-full"
+    role="img"
+    aria-label="The terminal after nook deploy: the folder is packed and uploaded, then deployment 8 is queued, built, deployed and live"
+  >
+    <p><span class="text-log-muted">$</span> nook deploy</p>
+    <p class="text-log-muted" data-part="l1">Packed 4 files into 2.1 KB (sha256 9b1e04c7a2f3).</p>
+    <p data-part="l2">Deployment #8 is queued.</p>
+    <p data-part="l3">Deployment #8 is building.</p>
+    <p data-part="l4">Deployment #8 is deploying.</p>
+    <p data-part="l5">Deployment #8 of hello-go is <span class="text-accent">live</span>.</p>
+  </div>
+  <Replay label="a deploy from the terminal" />
+</div>
