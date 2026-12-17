@@ -1,0 +1,123 @@
+---
+/**
+ * The dashboard's sidebar, expanded, as Sidebar.tsx and AccountMenu.tsx
+ * draw it for a workspace owner who is also an instance admin: the mark,
+ * the workspace switcher, the workspace's pages (Apps current), the admin
+ * pages and the account at the bottom. Same classes, icons and tokens.
+ */
+import {
+  Activity,
+  AppWindow,
+  ChevronsUpDown,
+  Database,
+  Gauge,
+  HardDrive,
+  Icon,
+  KeyRound,
+  LogOut,
+  type LucideIcon,
+  Mark,
+  Moon,
+  PanelLeftClose,
+  Server,
+  Settings,
+  Sun,
+  Ticket,
+  UserCog,
+  Users,
+} from "@nook/ui";
+
+const sections: { label: string; items: { label: string; icon: LucideIcon; current?: boolean }[] }[] = [
+  {
+    label: "Workspace",
+    items: [
+      { label: "Apps", icon: AppWindow, current: true },
+      { label: "Databases", icon: Database },
+      { label: "Members", icon: Users },
+      { label: "Settings", icon: Settings },
+    ],
+  },
+  {
+    label: "Admin",
+    items: [
+      { label: "Overview", icon: Activity },
+      { label: "Nodes", icon: Server },
+      { label: "Join tokens", icon: Ticket },
+      { label: "Users", icon: UserCog },
+      { label: "Quotas", icon: Gauge },
+      { label: "App database server", icon: HardDrive },
+      { label: "Sign-in settings", icon: KeyRound },
+    ],
+  },
+];
+---
+
+<aside class="site-dash-side">
+  <div class="flex h-full flex-col bg-sidebar">
+    <div class="flex h-14 shrink-0 items-center gap-2 px-4">
+      <Mark />
+      <span class="flex-1 text-base font-semibold tracking-heading text-fg">Nook</span>
+      <span class="inline-flex size-8 items-center justify-center rounded-md text-muted">
+        <Icon icon={PanelLeftClose} />
+      </span>
+    </div>
+    <div class="px-3">
+      <span class="flex h-12 w-full items-center gap-2 rounded-md px-2 text-left">
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-sm font-medium text-fg">team</span>
+          <span class="block truncate text-xs text-muted">Owner</span>
+        </span>
+        <Icon icon={ChevronsUpDown} className="text-muted" />
+      </span>
+    </div>
+    <nav class="mt-6 min-h-0 flex-1 overflow-hidden px-3 pb-2">
+      {
+        sections.map((s) => (
+          <div class="mt-6 first:mt-0">
+            <p class="mb-2 px-2 text-xs text-muted">{s.label}</p>
+            <ul class="space-y-0.5">
+              {s.items.map((i) => (
+                <li>
+                  <span
+                    class:list={[
+                      "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium",
+                      i.current ? "nook-corner bg-accent-soft text-fg" : "text-secondary",
+                    ]}
+                  >
+                    <Icon icon={i.icon} className={i.current ? "text-accent" : "text-muted"} />
+                    <span class="min-w-0 truncate">{i.label}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </nav>
+    <div class="shrink-0 border-t border-line px-3 py-3">
+      <div class="flex items-center gap-1.5">
+        <span class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 text-left">
+          <span
+            class="flex size-7 shrink-0 items-center justify-center rounded-full border border-line-strong bg-raised text-xs font-semibold text-secondary"
+            >PS</span
+          >
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm text-fg">Priya Shah</span>
+            <span class="block truncate text-xs text-muted">priya@team.example</span>
+          </span>
+        </span>
+        <span
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-secondary shadow-card"
+        >
+          <span class="site-shot-light"><Icon icon={Moon} /></span>
+          <span class="site-shot-dark"><Icon icon={Sun} /></span>
+        </span>
+        <span
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-bad/30 bg-bad-surface text-bad"
+        >
+          <Icon icon={LogOut} />
+        </span>
+      </div>
+    </div>
+  </div>
+</aside>

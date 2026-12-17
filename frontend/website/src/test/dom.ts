@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-type Callback = (entries: { isIntersecting: boolean }[]) => void;
+type Callback = (entries: { isIntersecting: boolean; intersectionRatio: number }[]) => void;
 
 /**
  * Test doubles for the browser features jsdom lacks: a reduced-motion
@@ -28,9 +28,10 @@ export function stubBrowser(reduced = false) {
     addEventListener: () => undefined,
   }));
   return {
-    /** Puts an observed element on or off screen. */
-    show(el: Element, visible = true) {
-      observed.get(el)?.([{ isIntersecting: visible }]);
+    /** Puts an observed element on screen (wholly, or this share of it) or off it. */
+    show(el: Element, visible: boolean | number = true) {
+      const ratio = visible === true ? 1 : visible === false ? 0 : visible;
+      observed.get(el)?.([{ isIntersecting: ratio > 0, intersectionRatio: ratio }]);
     },
     /** Whether anything still watches the element. */
     watched(el: Element) {

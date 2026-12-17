@@ -39,7 +39,6 @@ export {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  RotateCcw,
   Search,
   Server,
   Settings,

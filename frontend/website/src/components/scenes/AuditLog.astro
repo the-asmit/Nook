@@ -3,10 +3,10 @@
 import UiPiece from "../UiPiece.astro";
 
 const entries = [
-  ["09:41", "alice", "deployment.rollback"],
-  ["09:38", "alice", "access.grant"],
-  ["09:12", "sam", "env.set"],
-  ["08:57", "alice", "member.role_change"],
+  ["09:41", "priya", "deployment.rollback"],
+  ["09:38", "priya", "access.grant"],
+  ["09:12", "marco", "env.set"],
+  ["08:57", "priya", "member.role_change"],
 ];
 ---
 
@@ -17,7 +17,7 @@ const entries = [
         {
           entries.map(([time, who, action]) => (
             <tr>
-              <td class="tabular-nums text-muted">{time}</td>
+              <td class="hidden tabular-nums text-muted @xs:table-cell">{time}</td>
               <td class="text-fg">{who}</td>
               <td class="font-mono text-secondary">{action}</td>
             </tr>

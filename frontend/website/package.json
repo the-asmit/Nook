@@ -9,7 +9,8 @@
     "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
     "typecheck": "ASTRO_TELEMETRY_DISABLED=1 astro check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:layout": "playwright test"
   },
   "dependencies": {
     "@nook/ui": "0.0.0",
@@ -20,6 +21,7 @@
     "@astrojs/check": "0.9.12",
     "@astrojs/react": "7.1.9",
     "@astrojs/sitemap": "3.7.6",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
