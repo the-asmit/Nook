@@ -7,7 +7,7 @@ import Card from "../components/Card.astro";
 import CopyCommand from "../components/CopyCommand.astro";
 import Feature from "../components/Feature.astro";
 import Layered from "../components/Layered.astro";
-import HeroWindow from "../components/HeroWindow.astro";
+import Hero from "../components/hero/Hero.astro";
 import Rule from "../components/Rule.astro";
 import AccessScene from "../components/scenes/AccessScene.astro";
 import AppFiles from "../components/scenes/AppFiles.astro";
@@ -57,12 +57,8 @@ const sky = {
         <a href={docs.home} class="site-pill site-pill-quiet">Read the docs</a>
       </div>
     </div>
-    <div class="site-frame mt-14 h-[22rem] sm:mt-16 sm:h-[30rem] lg:h-[35rem]">
-      <div class="site-hero-stage">
-        <div class="site-hero-tilt">
-          <HeroWindow />
-        </div>
-      </div>
+    <div class="site-frame mt-10 sm:mt-12">
+      <Hero />
     </div>
   </section>
 
@@ -109,7 +105,7 @@ const sky = {
       href={docs.sleep}
       topic="sleep and wake"
     >
-      <Layered nav="workspace" active="Apps" crumbs={["team", "Apps"]}>
+      <Layered active="Apps" crumbs={["team", "Apps"]}>
         <SleepScene />
       </Layered>
     </Feature>
@@ -123,7 +119,7 @@ const sky = {
       topic="access to apps"
       flip
     >
-      <Layered nav="workspace" active="Apps" crumbs={["team", "Apps", "hello-go", "Access"]} flip>
+      <Layered active="Apps" crumbs={["team", "Apps", "hello-go", "Access"]} flip>
         <AccessScene />
       </Layered>
     </Feature>
@@ -136,7 +132,7 @@ const sky = {
       href={docs.failover}
       topic="failover"
     >
-      <Layered nav="admin" active="Nodes" crumbs={["Admin", "Nodes"]}>
+      <Layered active="Nodes" crumbs={["Admin", "Nodes"]}>
         <FailoverScene />
       </Layered>
     </Feature>
@@ -150,7 +146,7 @@ const sky = {
       topic="app databases"
       flip
     >
-      <Layered nav="workspace" active="Apps" crumbs={["team", "Apps", "notes-go", "Database"]} flip>
+      <Layered active="Apps" crumbs={["team", "Apps", "notes-go", "Database"]} flip>
         <BackupScene />
       </Layered>
     </Feature>
@@ -163,7 +159,7 @@ const sky = {
       href={docs.deployments}
       topic="deployments and rollbacks"
     >
-      <Layered nav="workspace" active="Apps" crumbs={["team", "Apps", "hello-go", "Deployments"]}>
+      <Layered active="Apps" crumbs={["team", "Apps", "hello-go", "Deployments"]}>
         <RollbackScene />
       </Layered>
     </Feature>
@@ -235,9 +231,11 @@ const sky = {
 
 <script>
   import { initCopy } from "../scripts/copy";
+  import { initHero } from "../scripts/hero";
   import { initScenes } from "../scripts/scene";
   import { scenes } from "../scripts/scenes";
 
+  initHero();
   initScenes(scenes);
   initCopy();
 </script>

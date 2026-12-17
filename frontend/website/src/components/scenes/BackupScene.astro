@@ -7,7 +7,6 @@
  * archive_timeout 60 s, daily base backups, 7 days, encrypted).
  */
 import UiPiece from "../UiPiece.astro";
-import Replay from "../Replay.astro";
 
 // The strip of archived segments: the still picture has ten of twelve.
 const slots = 12;
@@ -19,7 +18,7 @@ const archived = 10;
     role="img"
     aria-label="An app's database: PostgreSQL, connected through DATABASE_URL. Its changes are archived continuously; the last one just now. A full backup runs daily and backups are kept 7 days, encrypted"
   >
-    <UiPiece title="hello-go · Database">
+    <UiPiece title="notes-go · Database">
       <div class="px-5 py-4">
         <dl class="grid grid-cols-2 gap-x-6">
           <div class="min-w-0">
@@ -49,5 +48,4 @@ const archived = 10;
       </div>
     </UiPiece>
   </div>
-  <Replay label="a database's changes being archived" />
 </div>

@@ -9,7 +9,6 @@ import { Icon, Lock } from "@nook/ui";
 
 import { exampleAppsDomain } from "../../../site.config.mjs";
 import UiPiece from "../UiPiece.astro";
-import Replay from "../Replay.astro";
 
 const host = ["hello-go--team", exampleAppsDomain].join(".");
 const guest = "sam@contractor.example";
@@ -22,7 +21,7 @@ const modes = [
 
 <div class="site-scene" data-scene="access">
   <div
-    class="grid gap-4 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
+    class="grid gap-4 @lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
     role="img"
     aria-label={`The app's access settings: Workspace mode, and ${guest} granted access by email. That guest, who is not a member, can now open ${host}`}
   >
@@ -77,5 +76,4 @@ const modes = [
       </div>
     </UiPiece>
   </div>
-  <Replay label="an email grant letting a guest in" />
 </div>

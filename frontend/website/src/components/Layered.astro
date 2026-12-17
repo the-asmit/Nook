@@ -1,16 +1,18 @@
 ---
 /**
- * A feature's illustration in depth: the dashboard's own shell (its
- * sidebar and breadcrumb, with the same markup, icons and tokens as the
- * product) as a window behind, the scene's panel in front, and the pair at
- * a slight angle on wide screens. The back window is decoration, hidden
- * from assistive technology; the scene in front carries the meaning.
+ * A feature's illustration in depth: the dashboard's own shell as a window
+ * behind (its sidebar collapsed to icons, the way the product draws it,
+ * with the markup, icons and tokens of Sidebar.tsx; the breadcrumb along
+ * the top), the scene's panel in front over the page area, and the pair at
+ * a slight angle where it stands beside its text. The panel covers the
+ * whole page area and only icons sit beside it, so it never cuts through
+ * text. The back window is decoration, hidden from assistive technology;
+ * the scene in front carries the meaning.
  */
 import {
   Activity,
   AppWindow,
   ChevronRight,
-  ChevronsUpDown,
   Database,
   Gauge,
   HardDrive,
@@ -26,8 +28,6 @@ import {
 } from "@nook/ui";
 
 interface Props {
-  /** Which part of the sidebar the page belongs to. */
-  nav: "workspace" | "admin";
   /** The sidebar item the page is under. */
   active: string;
   /** The breadcrumb, last item the current page. */
@@ -36,16 +36,18 @@ interface Props {
   flip?: boolean;
 }
 
-const { nav, active, crumbs, flip = false } = Astro.props;
+const { active, crumbs, flip = false } = Astro.props;
 
-const items: Record<Props["nav"], { label: string; icon: LucideIcon }[]> = {
-  workspace: [
+// Both groups, as an instance admin sees them: the workspace's pages, then
+// the admin pages, in the dashboard's order.
+const groups: { label: string; icon: LucideIcon }[][] = [
+  [
     { label: "Apps", icon: AppWindow },
     { label: "Databases", icon: Database },
     { label: "Members", icon: Users },
     { label: "Settings", icon: Settings },
   ],
-  admin: [
+  [
     { label: "Overview", icon: Activity },
     { label: "Nodes", icon: Server },
     { label: "Join tokens", icon: Ticket },
@@ -54,39 +56,37 @@ const items: Record<Props["nav"], { label: string; icon: LucideIcon }[]> = {
     { label: "App database server", icon: HardDrive },
     { label: "Sign-in settings", icon: KeyRound },
   ],
-};
+];
 ---
 
 <div class="site-depth">
   <div class:list={["site-layered", flip && "is-flipped"]}>
     <div class="site-desk" aria-hidden="true">
       <div class="site-desk-side">
-        <span class="flex h-8 items-center gap-2 px-1.5 font-semibold text-fg"><Mark /> Nook</span>
-        <span class="mt-3 flex h-11 items-center gap-2 px-1.5">
-          <span class="min-w-0 flex-1">
-            <span class="block truncate font-medium text-fg">team</span>
-            <span class="block truncate text-xs text-muted">Owner</span>
-          </span>
-          <Icon icon={ChevronsUpDown} className="text-muted" />
-        </span>
-        <span class="mt-4 mb-2 block px-1.5 text-xs text-muted">{nav === "admin" ? "Admin" : "Workspace"}</span>
-        <ul class="space-y-0.5">
-          {
-            items[nav].map((i) => (
-              <li class:list={["site-desk-item", i.label === active && "nook-corner is-active"]}>
-                <Icon icon={i.icon} className={i.label === active ? "text-accent" : "text-muted"} />
-                <span class="min-w-0 truncate">{i.label}</span>
-              </li>
-            ))
-          }
-        </ul>
+        <span class="mb-2 inline-flex size-9 items-center justify-center"><Mark /></span>
+        <span
+          class="mb-4 flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-xs font-medium text-fg"
+          >T</span
+        >
+        {
+          groups.map((items, g) => (
+            <>
+              {g > 0 ? <span class="my-2 h-px w-6 shrink-0 bg-line" /> : null}
+              {items.map((i) => (
+                <span class:list={["site-desk-item", i.label === active && "nook-corner is-active"]}>
+                  <Icon icon={i.icon} className={i.label === active ? "text-accent" : "text-muted"} />
+                </span>
+              ))}
+            </>
+          ))
+        }
       </div>
       <div class="site-desk-top">
         {
           crumbs.map((c, i) => (
             <>
               {i > 0 ? <Icon icon={ChevronRight} className="size-3.5 shrink-0 text-muted" /> : null}
-              <span class:list={["truncate", i === crumbs.length - 1 ? "text-fg" : "text-secondary"]}>{c}</span>
+              <span class:list={["shrink-0", i === crumbs.length - 1 ? "text-fg" : "text-secondary"]}>{c}</span>
             </>
           ))
         }

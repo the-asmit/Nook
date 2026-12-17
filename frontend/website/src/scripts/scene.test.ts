@@ -26,14 +26,14 @@ describe("initScenes", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     log.length = 0;
-    document.body.innerHTML = `<div data-scene="demo"><button data-replay hidden>Replay</button></div>`;
+    document.body.innerHTML = `<div data-scene="demo"></div>`;
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it("plays once when the scene comes into view and rests on its last step", async () => {
+  it("plays when the scene comes into view and rests on its last step", async () => {
     const browser = stubBrowser();
     initScenes({ demo: scene });
     const root = must(document.querySelector("[data-scene]"));
@@ -41,8 +41,12 @@ describe("initScenes", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(at()).toBe("start");
 
+    // A sliver on screen is not enough.
+    browser.show(root, 0.1);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(at()).toBe("start");
+
     browser.show(root);
-    expect(browser.watched(root)).toBe(false);
     await vi.advanceTimersByTimeAsync(100);
     expect(at()).toBe("one");
     await vi.advanceTimersByTimeAsync(200);
@@ -50,26 +54,27 @@ describe("initScenes", () => {
     expect(root.hasAttribute("data-playing")).toBe(false);
   });
 
-  it("replays from the start, canceling a play in progress", async () => {
+  it("resets when it leaves the screen and plays again when it comes back", async () => {
     const browser = stubBrowser();
     initScenes({ demo: scene });
     const root = must(document.querySelector("[data-scene]"));
-    const replay = must(document.querySelector<HTMLButtonElement>("[data-replay]"));
-    expect(replay.hidden).toBe(false);
     browser.show(root);
     await vi.advanceTimersByTimeAsync(150);
     expect(at()).toBe("one");
 
-    replay.click();
+    // Scrolled away mid-play: back to the start, and the pending step never lands.
+    browser.show(root, false);
     expect(at()).toBe("start");
-    // The first play's last step (due at 300 ms) must not land.
-    await vi.advanceTimersByTimeAsync(160);
-    expect(at()).toBe("one");
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(at()).toBe("start");
+
+    browser.show(root);
+    await vi.advanceTimersByTimeAsync(300);
     expect(at()).toBe("two");
+    expect(browser.watched(root)).toBe(true);
   });
 
-  it("shows the still picture under reduced motion and offers no replay", async () => {
+  it("shows the still picture under reduced motion and never plays", async () => {
     const browser = stubBrowser(true);
     initScenes({ demo: scene });
     const root = must(document.querySelector("[data-scene]"));
@@ -77,7 +82,7 @@ describe("initScenes", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(at()).toBe("still");
     expect(log).toEqual(["still"]);
-    expect(must(document.querySelector<HTMLButtonElement>("[data-replay]")).hidden).toBe(true);
+    expect(browser.watched(root)).toBe(false);
   });
 
   it("leaves unknown scenes alone", () => {

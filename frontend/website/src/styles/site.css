@@ -89,16 +89,63 @@
     @apply pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover;
   }
 
-  /* The hero's window: on phones wider than the screen and cut off at the
-     right edge, so the dashboard stays legible. */
-  .site-hero-window {
-    @apply w-[47.5rem] max-w-none sm:w-full;
-  }
-  .site-window {
-    @apply overflow-hidden rounded-t-2xl border border-b-0 border-line-strong bg-surface;
+  /* The hero's live dashboard (components/hero): laid out at the
+     dashboard's own desktop width and height and zoomed to the frame
+     (scripts/hero.ts sets --hero-zoom from the frame's width; these are
+     the values before it runs). Below lg it has no sidebar, as the
+     dashboard does; on phones it keeps a legible size and is cut off at
+     the right. */
+  .site-hero-frame {
+    --hero-w: 62rem;
+    --hero-h: 53rem;
+    --hero-zoom: 0.6;
+    @apply relative overflow-hidden rounded-t-2xl border border-b-0 border-line-strong bg-canvas text-left;
+    height: calc(var(--hero-h) * var(--hero-zoom));
     box-shadow:
       var(--float-shadow),
       0 40px 120px -40px var(--accent-glow);
+  }
+  @media (min-width: 768px) {
+    .site-hero-frame {
+      --hero-zoom: 0.74;
+    }
+  }
+  @media (min-width: 1024px) {
+    .site-hero-frame {
+      --hero-w: 78rem;
+      --hero-zoom: 0.79;
+    }
+  }
+  @media (min-width: 1280px) {
+    .site-hero-frame {
+      --hero-zoom: 1;
+    }
+  }
+  .site-hero-zoom {
+    @apply relative;
+    width: var(--hero-w);
+    height: var(--hero-h);
+    zoom: var(--hero-zoom);
+  }
+  .site-dash {
+    @apply flex h-full bg-canvas;
+  }
+  /* Fixed columns, so a status line coming or going never shifts them. */
+  .site-dash table {
+    table-layout: fixed;
+  }
+  .site-dash-side {
+    @apply hidden w-64 shrink-0 border-r border-line bg-sidebar lg:block;
+  }
+  .site-hero-card {
+    @apply absolute bottom-6 left-4 w-[24rem] lg:left-[18rem];
+  }
+  /* On phones the row it confirms is cut off, so the toast stays out. */
+  .site-hero-toast {
+    @apply absolute right-6 bottom-6 hidden w-80 sm:block;
+  }
+  .site-hero-menu {
+    @apply absolute z-10 min-w-40 origin-top-right rounded-lg p-1 text-fg;
   }
 
   /* The hero window leans back a little and stands up as the page scrolls
@@ -127,14 +174,16 @@
 
   /* Illustrated cards: a raised picture with a real UI piece inset, cut off
      by the picture's edge, then a title and a caption. */
+  /* Three across only where each has room for its piece; a row that
+     scrolls sideways before that. */
   .site-cards {
-    @apply -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0;
+    @apply -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:-mx-10 sm:px-10 lg:-mx-20 lg:px-20 xl:mx-0 xl:grid xl:grid-cols-3 xl:gap-6 xl:overflow-visible xl:px-0 xl:pb-0;
   }
   .site-card {
-    @apply w-[82%] shrink-0 snap-start sm:w-auto;
+    @apply w-[min(20rem,85%)] shrink-0 snap-start xl:w-auto;
   }
   .site-card-art {
-    @apply relative h-64 overflow-hidden rounded-xl bg-raised;
+    @apply relative h-72 overflow-hidden rounded-xl bg-raised;
   }
   /* A second window behind the piece, its top edge showing. */
   .site-card-art::before {
@@ -152,7 +201,7 @@
     }
   }
   .site-card-inset {
-    @apply absolute top-6 right-0 bottom-0 left-6 text-[13px];
+    @apply @container absolute top-6 right-0 bottom-0 left-6 text-[13px];
   }
   .site-card-inset > :first-child {
     @apply rounded-tr-none rounded-b-none border-r-0 border-b-0;
@@ -170,10 +219,10 @@
     @apply w-full border-collapse text-left;
   }
   .site-table th {
-    @apply h-9 border-b border-line px-3 font-normal whitespace-nowrap text-muted sm:px-4;
+    @apply h-9 border-b border-line px-2 font-normal whitespace-nowrap text-muted @sm:px-3 @lg:px-4;
   }
   .site-table td {
-    @apply h-11 border-b border-line px-3 align-middle sm:px-4;
+    @apply h-11 border-b border-line px-2 align-middle @sm:px-3 @lg:px-4;
   }
   .site-table tr:last-child td {
     @apply border-b-0;
@@ -185,7 +234,7 @@
     @apply grid content-start gap-1.5 overflow-hidden rounded-tl-xl border border-r-0 border-b-0 border-line bg-log-bg px-4 py-3.5 font-mono text-[13px] leading-5 text-log-fg;
   }
   .site-fake-button {
-    @apply inline-flex h-8 items-center justify-center rounded-lg border border-line-strong bg-surface px-3 font-medium text-fg shadow-card transition-[background-color,box-shadow] duration-150;
+    @apply inline-flex h-8 shrink-0 items-center whitespace-nowrap justify-center rounded-lg border border-line-strong bg-surface px-3 font-medium text-fg shadow-card transition-[background-color,box-shadow] duration-150;
   }
   .site-fake-button-sm {
     @apply h-7 px-2.5;
@@ -204,10 +253,11 @@
     border: 5px solid var(--fg);
   }
 
-  /* A scene: its piece of UI, a note that floats over it, and its replay
-     button. States change by opacity only. */
+  /* A scene: its piece of UI, whose columns follow the scene's own width
+     (container queries), so it fits wherever it stands. States change by
+     opacity only. */
   .site-scene {
-    @apply relative;
+    @apply @container relative;
   }
   .site-swap {
     transition: opacity var(--motion-layout) var(--ease);
@@ -217,7 +267,8 @@
   }
   /* A line that is there only in one state (the rows keep their height). */
   .site-collapse.is-hidden {
-    display: none;
+    /* Wins over display utilities (flex, block) on the same element. */
+    display: none !important;
   }
   tr.site-swap.is-hidden {
     display: none;
@@ -230,12 +281,6 @@
   }
   .site-chip-dot {
     @apply size-2 rounded-full bg-off;
-  }
-  .site-replay {
-    @apply absolute top-full right-0 mt-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted transition-colors hover:bg-hover hover:text-fg;
-  }
-  .site-card-art .site-replay {
-    @apply top-2 right-2 mt-0 bg-surface/80;
   }
   .site-wal {
     @apply grid grid-cols-12 gap-1;
@@ -251,34 +296,37 @@
     @apply bg-accent;
   }
 
-  /* A feature's picture in depth (Layered.astro): the dashboard's shell as
-     a window behind, the scene's panel in front; at an angle on wide
-     screens, and the panel lifts toward the pointer. */
+  /* A feature's picture in depth (Layered.astro): the dashboard's shell,
+     its sidebar collapsed to icons as the product draws it, as a window
+     behind; the scene's panel in front covers the whole page area, so
+     nothing behind is ever cut through. At an angle when it stands beside
+     its text, and the panel lifts toward the pointer. */
   .site-layered {
-    @apply relative sm:min-h-[22rem];
+    @apply relative;
   }
   .site-desk {
-    @apply absolute top-0 bottom-12 left-0 hidden min-h-[20rem] w-[88%] grid-cols-[9.5rem_1fr] overflow-hidden rounded-xl border border-line bg-surface text-[13px] shadow-card sm:grid;
+    @apply absolute top-0 bottom-8 left-0 hidden w-[94%] grid-cols-[3.5rem_1fr] grid-rows-[2.75rem_1fr] overflow-hidden rounded-xl border border-line bg-surface text-[13px] shadow-card sm:grid;
   }
   .site-desk-side {
-    @apply row-span-2 border-r border-line bg-sidebar p-3;
+    @apply row-span-2 flex flex-col items-center gap-1 overflow-hidden border-r border-line bg-sidebar pt-2.5;
+    mask-image: linear-gradient(to bottom, black 70%, transparent);
   }
   .site-desk-item {
-    @apply flex h-8 items-center gap-2.5 rounded-md px-2 font-medium text-secondary;
+    @apply inline-flex size-9 shrink-0 items-center justify-center rounded-md;
   }
   .site-desk-item.is-active {
-    @apply bg-accent-soft text-fg;
+    @apply bg-accent-soft;
   }
   .site-desk-top {
-    @apply flex h-11 min-w-0 items-center gap-1.5 border-b border-line px-4 whitespace-nowrap;
+    @apply flex min-w-0 items-center gap-1.5 border-b border-line px-4 whitespace-nowrap;
   }
   .site-layered-front {
-    @apply relative sm:ml-[16%] sm:pt-14;
+    @apply relative sm:ml-[4.5rem] sm:pt-14;
   }
   .site-layered-front .site-fragment {
     @apply shadow-float;
   }
-  @media (min-width: 1024px) {
+  @media (min-width: 1280px) {
     .site-depth {
       perspective: 2200px;
     }
@@ -295,7 +343,7 @@
       transform: translateZ(28px);
     }
   }
-  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  @media (min-width: 1280px) and (prefers-reduced-motion: no-preference) {
     .site-layered-front {
       transition: transform var(--motion-layout) var(--ease);
     }

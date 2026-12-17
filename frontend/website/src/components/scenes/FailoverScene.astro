@@ -7,7 +7,6 @@
  * runs there.
  */
 import UiPiece from "../UiPiece.astro";
-import Replay from "../Replay.astro";
 import Status from "../Status.astro";
 
 const nodes = [
@@ -25,7 +24,7 @@ const nodes = [
     <UiPiece title="Nodes">
       <table class="site-table">
         <thead>
-          <tr><th>Node</th><th>Status</th><th>Apps</th><th class="hidden text-right sm:table-cell">Last heartbeat</th></tr>
+          <tr><th>Node</th><th>Status</th><th>Apps</th><th class="hidden text-right @xl:table-cell">Last heartbeat</th></tr>
         </thead>
         <tbody>
           {
@@ -45,7 +44,7 @@ const nodes = [
                     ))}
                   </span>
                 </td>
-                <td class="hidden text-right tabular-nums whitespace-nowrap text-secondary sm:table-cell" data-part={i === 0 ? "beat" : undefined}>
+                <td class="hidden text-right tabular-nums whitespace-nowrap text-secondary @xl:table-cell" data-part={i === 0 ? "beat" : undefined}>
                   {i === 0 ? "41 s ago" : n.beat}
                 </td>
               </tr>
@@ -55,5 +54,4 @@ const nodes = [
       </table>
     </UiPiece>
   </div>
-  <Replay label="a machine failing and its apps moving" />
 </div>

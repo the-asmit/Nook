@@ -1,15 +1,15 @@
 import { lampClass, type Tone } from "@nook/ui/tones";
 
-import { motionAllowed, onceVisible } from "./motion";
+import { motionAllowed, whileVisible } from "./motion";
 
 /**
  * The illustrations are small scenes made of the dashboard's real pieces.
  * Each one explains a single thing by changing a few states in order. It
- * plays once when it scrolls into view and rests on its last state, so
- * nothing moves for more than five seconds on its own (WCAG 2.2.2); its
- * Replay button plays it again. Under reduced motion it shows its still
- * picture instead, and the markup itself is that picture, so the page reads
- * the same without scripts.
+ * plays when it scrolls into view and rests on its last state, so nothing
+ * moves for more than five seconds on its own (WCAG 2.2.2); once it has
+ * left the screen it resets, and plays again when the visitor comes back.
+ * Under reduced motion it shows its still picture instead, and the markup
+ * itself is that picture, so the page reads the same without scripts.
  */
 export interface Scene {
   /** Puts the scene in its first state. */
@@ -46,25 +46,30 @@ export function play(root: HTMLElement, scene: Scene): void {
   });
 }
 
+/** Cancels a scene's pending steps. */
+function stop(root: HTMLElement): void {
+  plays.set(root, (plays.get(root) ?? 0) + 1);
+  delete root.dataset["playing"];
+}
+
 /** Wires every [data-scene] root on the page to its scene. */
 export function initScenes(scenes: Record<string, Scene>): void {
   for (const root of document.querySelectorAll<HTMLElement>("[data-scene]")) {
     const scene = scenes[root.dataset["scene"] ?? ""];
     if (!scene) continue;
-    const replay = root.querySelector<HTMLButtonElement>("[data-replay]");
     if (!motionAllowed()) {
       scene.still(root);
       continue;
     }
-    if (replay) {
-      replay.hidden = false;
-      replay.addEventListener("click", () => {
-        play(root, scene);
-      });
-    }
     scene.start(root);
-    onceVisible(root, () => {
-      play(root, scene);
+    whileVisible(root, {
+      enter: () => {
+        play(root, scene);
+      },
+      leave: () => {
+        stop(root);
+        scene.start(root);
+      },
     });
   }
 }

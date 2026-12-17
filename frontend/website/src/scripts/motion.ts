@@ -8,18 +8,29 @@ export function motionAllowed(): boolean {
 }
 
 /**
- * Calls back once, the first time at least `share` of the element is on
- * screen.
+ * Calls enter each time at least `share` of the element comes on screen,
+ * and leave each time it has gone off screen entirely after that, so an
+ * illustration plays again when the visitor scrolls back to it.
  */
-export function onceVisible(el: Element, callback: () => void, share = 0.4): void {
+export function whileVisible(
+  el: Element,
+  { enter, leave }: { enter: () => void; leave?: () => void },
+  share = 0.4,
+): void {
+  let shown = false;
   const observer = new IntersectionObserver(
     (entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        observer.disconnect();
-        callback();
+      for (const e of entries) {
+        if (!shown && e.isIntersecting && e.intersectionRatio >= share) {
+          shown = true;
+          enter();
+        } else if (shown && !e.isIntersecting) {
+          shown = false;
+          leave?.();
+        }
       }
     },
-    { threshold: share },
+    { threshold: [0, share] },
   );
   observer.observe(el);
 }
