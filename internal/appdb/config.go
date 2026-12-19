@@ -66,8 +66,9 @@ type Config struct {
 	// NodeLabel: nodes labeled NodeLabel=true are preferred for the server.
 	NodeLabel string `env:"NOOK_APPDB_NODE_LABEL" envDefault:"nook.database"`
 	// AdminHost overrides the host the control plane connects to (the
-	// server's port stays), for development where the control plane
-	// reaches published ports on 127.0.0.1.
+	// server's port stays), for a control plane that cannot reach the
+	// server's node at its advertise address, such as a single machine
+	// whose apps are published on 127.0.0.1.
 	AdminHost string `env:"NOOK_APPDB_ADMIN_HOST"`
 	// Interval paces the leader's pass over the database server.
 	Interval time.Duration `env:"NOOK_APPDB_INTERVAL" envDefault:"5s"`
