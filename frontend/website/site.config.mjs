@@ -1,7 +1,8 @@
 // The website's single configuration. Every absolute address on the site
 // (canonical links, the sitemap, Open Graph tags, the install command) is
 // derived from siteURL, and example addresses from exampleAppsDomain and
-// exampleDashboardDomain (the docs write them as {{apps}} and {{dashboard}});
+// exampleDashboardDomain (the docs write them as {{apps}} and {{dashboard}}),
+// and the license's page from licenseURL ({{license}});
 // nothing else may name a domain (scripts/check-domains.mjs fails if
 // something does). nook.example is a placeholder until
 // the real domain is chosen; the installer it names arrives with stage 13.
@@ -20,6 +21,20 @@ export const exampleAppsDomain = "apps.example.com";
  * NOOK_PUBLIC_URL host).
  */
 export const exampleDashboardDomain = "nook.example.com";
+
+/**
+ * The license's own page (the terms Nook is licensed under: PolyForm
+ * Shield 1.0.0; the repository's LICENSE holds the same text).
+ */
+export const licenseURL = "https://polyformproject.org/licenses/shield/1.0.0";
+
+/** The author's pages, linked from the footer. */
+export const author = {
+  name: "Asmit Nayan",
+  portfolio: "https://asmitnayan.me",
+  github: "https://github.com/the-asmit",
+  linkedin: "https://www.linkedin.com/in/asmit-nayan/",
+};
 
 /** The one-line install command shown on the site. */
 export const installCommand = `curl -fsSL ${siteURL}/install.sh | sh`;

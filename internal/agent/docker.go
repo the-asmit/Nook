@@ -29,17 +29,21 @@ const dockerTimeout = 10 * time.Second
 // docker talks to the local Docker engine through its Engine API.
 type docker struct {
 	client *client.Client
+	// owner marks the helper containers this agent creates (its firewall
+	// chain), see helpers.go.
+	owner string
 }
 
 // newDocker connects using the standard DOCKER_HOST/DOCKER_* environment
 // (default: the local Unix socket) and negotiates the API version, so the
-// agent works with any supported engine version.
-func newDocker() (*docker, error) {
+// agent works with any supported engine version. owner marks the helper
+// containers it creates.
+func newDocker(owner string) (*docker, error) {
 	c, err := client.New(client.FromEnv)
 	if err != nil {
 		return nil, fmt.Errorf("configure docker client: %w", err)
 	}
-	return &docker{client: c}, nil
+	return &docker{client: c, owner: owner}, nil
 }
 
 func (d *docker) close() error { return d.client.Close() }
@@ -147,25 +151,34 @@ func (d *docker) ensureImage(ctx context.Context, ref string) error {
 	return nil
 }
 
-// runOnce runs a short-lived container to completion and returns its exit
-// code and combined output (at most 64 KiB). The container is removed with
-// its anonymous volumes: an image that declares a VOLUME (BuildKit's, for
-// the start-up check) would otherwise leave one behind on every run.
-func (d *docker) runOnce(ctx context.Context, spec client.ContainerCreateOptions) (int64, string, error) {
+// runOnce runs a short-lived helper container to completion and returns
+// its exit code and combined output (at most 64 KiB). The container is
+// removed with its anonymous volumes: an image that declares a VOLUME
+// (BuildKit's, for the start-up check) would otherwise leave one behind
+// on every run. It is removed by name when creating it reported an error
+// too: the engine may have created it after the call gave up (a canceled
+// context), and nothing else would ever remove it.
+func (d *docker) runOnce(ctx context.Context, spec client.ContainerCreateOptions) (code int64, out string, err error) {
+	spec, err = d.helperSpec(spec)
+	if err != nil {
+		return 0, "", err
+	}
 	created, err := d.client.ContainerCreate(ctx, spec)
 	if err != nil {
+		if rmErr := d.removeHelper(ctx, spec.Name); rmErr != nil && !isNotFound(rmErr) {
+			return 0, "", fmt.Errorf("create helper container: %w (and remove it: %w)", err, rmErr)
+		}
 		return 0, "", fmt.Errorf("create helper container: %w", err)
 	}
 	defer func() {
-		rmCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
-		defer cancel()
-		_, _ = d.client.ContainerRemove(rmCtx, created.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
+		if rmErr := d.removeHelper(ctx, created.ID); rmErr != nil && err == nil {
+			err = fmt.Errorf("remove helper container: %w", rmErr)
+		}
 	}()
 	wait := d.client.ContainerWait(ctx, created.ID, client.ContainerWaitOptions{Condition: container.WaitConditionNextExit})
 	if _, startErr := d.client.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); startErr != nil {
 		return 0, "", fmt.Errorf("start helper container: %w", startErr)
 	}
-	var code int64
 	select {
 	case res := <-wait.Result:
 		code = res.StatusCode

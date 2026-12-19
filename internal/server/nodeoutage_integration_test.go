@@ -46,6 +46,7 @@ func TestControlPlaneOutageKeepsHealthyNodesAndTheirBuilds(t *testing.T) {
 	b.createApp(b.alice, b.ws, "web")
 	n := b.deploy(b.alice, b.ws, "web", project(t, slowDockerfile("outage", 25)))
 	b.waitStatus(b.alice, b.ws, "web", n, 2*time.Minute, "building")
+	b.waitAccepted()
 
 	b.primary.stop()
 	eventually(t, time.Minute, "the node's last heartbeat to be older than the dead threshold", func() bool {
