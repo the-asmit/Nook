@@ -61,3 +61,9 @@ so one app's code cannot probe the rest of your infrastructure.
 Both. The dashboard has everything people use day to day: apps, deployments with live build logs and rollback,
 logs, environment, access, databases, members and the admin pages. The CLI covers the same and is what scripts and
 CI use, with an API token from `nook token create`.
+
+## What is Nook's license?
+
+The [PolyForm Shield License 1.0.0]({{license}}). You may use Nook for free, run it for your own organization and
+change it. If you pass it on, include the license and its `Required Notice:` line. You may not sell Nook, or use it
+to offer a product or service that competes with Nook.
