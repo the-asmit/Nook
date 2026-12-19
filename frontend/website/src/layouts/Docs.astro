@@ -1,0 +1,96 @@
+---
+import { Check, Copy, Icon, MenuIcon, X } from "@nook/ui";
+
+import DocsNav from "../components/docs/DocsNav.astro";
+import Pager from "../components/docs/Pager.astro";
+import SearchButton from "../components/docs/SearchButton.astro";
+import SearchDialog from "../components/docs/SearchDialog.astro";
+import Toc, { type Heading } from "../components/docs/Toc.astro";
+import { pages } from "../lib/docs";
+import Base from "./Base.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  /** The page's headings, for "On this page". */
+  headings?: Heading[];
+  /** A wider column for the references' tables. */
+  wide?: boolean;
+}
+
+const { title, description, headings = [], wide = false } = Astro.props;
+const current = Astro.url.pathname;
+const { sections, flat } = await pages();
+const index = flat.findIndex((p) => p.href === current);
+if (index === -1) throw new Error(`docs page ${current} is not in src/content/nav.ts`);
+const page = flat[index];
+---
+
+<Base title={title} description={description}>
+  <div class="site-framed">
+    <div
+      class:list={[
+        "site-frame site-docs",
+        headings.length > 0 ? "xl:grid-cols-[15rem_minmax(0,1fr)_13rem]" : "xl:grid-cols-[15rem_minmax(0,1fr)]",
+      ]}
+    >
+      <aside class="site-docs-side" aria-label="Docs pages">
+        <SearchButton />
+        <div class="mt-6"><DocsNav sections={sections} current={current} /></div>
+      </aside>
+
+      <div class="site-docs-bar">
+        <button type="button" popovertarget="docs-menu" class="site-docs-menu-button">
+          <Icon icon={MenuIcon} className="text-muted" />
+          <span class="truncate">{page?.section} <span class="text-muted">/</span> {page?.title}</span>
+        </button>
+        <SearchButton />
+      </div>
+      <div id="docs-menu" popover class="nook-layer nook-layer-drawer site-docs-drawer">
+        <div class="flex items-center justify-between">
+          <p class="px-3 text-sm text-muted">Docs</p>
+          <button
+            type="button"
+            popovertarget="docs-menu"
+            popovertargetaction="hide"
+            aria-label="Close the menu"
+            class="inline-flex size-9 items-center justify-center rounded-md text-secondary hover:bg-hover hover:text-fg"
+          >
+            <Icon icon={X} />
+          </button>
+        </div>
+        <div class="mt-4"><DocsNav sections={sections} current={current} /></div>
+      </div>
+
+      <article class:list={["site-docs-main", wide ? "max-w-[56rem]" : "max-w-[46rem]"]} data-docs-article>
+        <p class="text-sm text-muted">{page?.section}</p>
+        <h1 class="mt-2 text-[2.25rem] leading-[1.1] font-medium tracking-title text-balance text-fg sm:text-[2.75rem]">
+          {title}
+        </h1>
+        <p class="site-copy mt-4 text-pretty">{description}</p>
+        <div class="site-prose mt-10">
+          <slot />
+        </div>
+        <Pager previous={flat[index - 1]} next={flat[index + 1]} />
+      </article>
+
+      {
+        headings.length > 0 && (
+          <aside class="site-docs-toc" aria-label="Contents">
+            <Toc headings={headings} />
+          </aside>
+        )
+      }
+    </div>
+  </div>
+  <SearchDialog />
+  <template data-icon-copy><Icon icon={Copy} /></template>
+  <template data-icon-copied><Icon icon={Check} className="text-ok" /></template>
+  <span role="status" class="sr-only" data-copy-status></span>
+</Base>
+
+<script>
+  import { initDocs } from "../scripts/docs";
+
+  initDocs();
+</script>

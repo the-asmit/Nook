@@ -471,3 +471,190 @@
     transform: rotateX(0deg) translateY(-2rem);
   }
 }
+
+/*
+ * The docs: a sidebar, the article and its contents inside the page frame.
+ * Prose follows the dashboard's type (16px body, 14px tables and code);
+ * the accent marks only the page and the section being read.
+ */
+@layer components {
+  .site-docs {
+    @apply px-5 sm:px-8 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-x-12 lg:px-10;
+  }
+  .site-docs-side {
+    @apply sticky top-16 hidden h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-r border-line py-10 pr-6 lg:block;
+  }
+  .site-docs-bar {
+    @apply sticky top-16 z-10 -mx-5 flex items-center gap-2 border-b border-line bg-canvas/90 px-5 py-2.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:hidden;
+  }
+  .site-docs-bar .site-search-button {
+    @apply w-auto shrink-0;
+  }
+  .site-docs-bar .site-search-button > span,
+  .site-docs-bar .site-search-button > kbd {
+    @apply hidden;
+  }
+  .site-docs-menu-button {
+    @apply inline-flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-sm text-fg hover:bg-hover;
+  }
+  .site-docs-drawer {
+    @apply m-0 h-dvh max-h-none w-[min(20rem,calc(100vw-3rem))] overflow-y-auto overscroll-contain border-r border-line bg-surface p-4 text-fg shadow-float;
+  }
+  .site-docs-main {
+    @apply min-w-0 py-10 lg:py-14;
+  }
+  .site-docs-toc {
+    @apply sticky top-16 hidden h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain py-14 xl:block;
+  }
+
+  .site-docs-link {
+    @apply relative flex min-h-8 items-center rounded-md px-3 py-1 text-sm text-secondary transition-colors duration-150 hover:bg-hover hover:text-fg;
+  }
+  .site-docs-link[aria-current="page"] {
+    @apply bg-raised font-medium text-fg;
+  }
+  .site-docs-link[aria-current="page"]::before {
+    content: "";
+    @apply absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent;
+  }
+  .site-toc-link {
+    @apply -ml-px block border-l border-transparent py-1 pr-2 pl-3 text-sm text-secondary transition-colors duration-150 hover:text-fg;
+  }
+  .site-toc-link.is-current {
+    @apply border-accent text-fg;
+  }
+  .site-pager {
+    @apply block rounded-xl border border-line bg-surface px-5 py-4 shadow-card transition-[border-color,background-color] duration-150 hover:border-line-strong hover:bg-hover;
+  }
+  .site-search-button {
+    @apply inline-flex h-9 w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-muted shadow-card transition-[border-color,color] duration-150 hover:border-line-strong hover:text-secondary;
+  }
+  .site-kbd {
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-line-strong bg-surface px-1 font-mono text-xs text-secondary;
+  }
+  .site-search-result {
+    @apply block cursor-pointer rounded-md px-3 py-2.5 text-secondary;
+  }
+  .site-search-result[aria-selected="true"] {
+    @apply bg-raised text-fg;
+  }
+  .site-search-result mark {
+    @apply rounded-sm bg-accent-soft px-0.5 text-fg;
+  }
+
+  /* Prose from Markdown. */
+  .site-prose {
+    @apply text-base leading-7 text-secondary;
+  }
+  .site-prose > :first-child {
+    @apply mt-0;
+  }
+  .site-prose h2 {
+    @apply mt-14 mb-4 scroll-mt-28 text-2xl font-medium tracking-heading text-fg lg:scroll-mt-20;
+  }
+  .site-prose h3 {
+    @apply mt-10 mb-3 scroll-mt-28 text-lg font-medium tracking-heading text-fg lg:scroll-mt-20;
+  }
+  .site-prose h4 {
+    @apply mt-8 mb-2 scroll-mt-28 text-base font-medium text-fg lg:scroll-mt-20;
+  }
+  .site-prose p,
+  .site-prose ul,
+  .site-prose ol,
+  .site-prose .site-codeblock,
+  .site-prose .site-prose-table,
+  .site-prose blockquote {
+    @apply my-5;
+  }
+  .site-prose ul {
+    @apply list-disc pl-6;
+  }
+  .site-prose ol {
+    @apply list-decimal pl-6;
+  }
+  .site-prose li {
+    @apply my-1.5 pl-1 marker:text-muted;
+  }
+  .site-prose li > ul,
+  .site-prose li > ol {
+    @apply my-1.5;
+  }
+  .site-prose strong {
+    @apply font-medium text-fg;
+  }
+  .site-prose a {
+    @apply rounded-sm text-link underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-current;
+  }
+  .site-prose :not(pre) > code {
+    @apply rounded-sm border border-line bg-raised px-1 py-px font-mono text-[0.875em] break-words text-fg;
+  }
+  .site-prose blockquote {
+    @apply rounded-r-lg border-l-2 border-line-strong bg-raised px-4 py-3 text-secondary;
+  }
+  .site-prose blockquote > :first-child {
+    @apply mt-0;
+  }
+  .site-prose blockquote > :last-child {
+    @apply mb-0;
+  }
+  .site-prose hr {
+    @apply my-10 border-line;
+  }
+
+  .site-codeblock {
+    @apply overflow-hidden rounded-xl border border-line bg-log-bg;
+  }
+  .site-codeblock-bar {
+    @apply flex h-9 items-center justify-between border-b border-line pr-1.5 pl-4 text-xs text-log-muted;
+  }
+  .site-codeblock-copy {
+    @apply inline-flex size-7 items-center justify-center rounded-md text-log-muted transition-colors duration-150 hover:bg-hover hover:text-log-fg;
+  }
+  .site-codeblock pre {
+    @apply m-0 overflow-x-auto px-4 py-3.5 font-mono text-sm leading-6 text-log-fg;
+  }
+  /* Reference entries: a name to link to, its facts, what it does. */
+  .site-ref-list {
+    @apply my-5 divide-y divide-line rounded-xl border border-line bg-surface;
+  }
+  .site-ref-item {
+    @apply scroll-mt-28 px-4 py-3.5 target:bg-raised lg:scroll-mt-20;
+  }
+  .site-ref-item dt > span {
+    @apply min-w-0 [overflow-wrap:anywhere];
+  }
+  .site-ref-name {
+    @apply rounded-sm font-mono text-sm font-medium break-all text-fg hover:underline;
+  }
+  .site-prose ul.site-docs-cards {
+    @apply grid list-none gap-3 pl-0 sm:grid-cols-2;
+  }
+  .site-prose ul.site-docs-cards > li {
+    @apply m-0 p-0;
+  }
+  .site-prose a.site-pager,
+  .site-prose a.site-ref-name {
+    @apply text-fg no-underline;
+  }
+  .site-prose a.site-ref-name:hover {
+    @apply underline;
+  }
+  .site-prose :is(h2, h3, h4) > code {
+    @apply border-0 bg-transparent p-0 text-[0.95em];
+  }
+  .site-prose-table {
+    @apply overflow-x-auto rounded-xl border border-line;
+  }
+  .site-prose table {
+    @apply w-full border-collapse text-left text-sm leading-6;
+  }
+  .site-prose th {
+    @apply border-b border-line bg-raised px-4 py-2.5 font-medium whitespace-nowrap text-fg;
+  }
+  .site-prose td {
+    @apply border-b border-line px-4 py-2.5 align-top;
+  }
+  .site-prose tr:last-child td {
+    @apply border-b-0;
+  }
+}

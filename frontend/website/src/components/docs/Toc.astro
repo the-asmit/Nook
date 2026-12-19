@@ -1,0 +1,32 @@
+---
+/** A heading on the page, as Astro lists them. */
+export interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  headings: Heading[];
+}
+
+// Sections and their subsections; deeper headings stay out of the list.
+const shown = Astro.props.headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+
+{
+  shown.length > 0 && (
+    <nav aria-label="On this page" data-toc>
+      <p class="text-sm font-medium text-fg">On this page</p>
+      <ul class="mt-3 grid gap-0.5 border-l border-line">
+        {shown.map((h) => (
+          <li>
+            <a href={`#${h.slug}`} data-toc-link={h.slug} class:list={["site-toc-link", h.depth === 3 && "pl-6"]}>
+              {h.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

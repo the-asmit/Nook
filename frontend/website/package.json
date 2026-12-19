@@ -6,19 +6,21 @@
   "type": "module",
   "scripts": {
     "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
-    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && node scripts/check-links.mjs",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
     "typecheck": "ASTRO_TELEMETRY_DISABLED=1 astro check",
     "test": "vitest run",
     "test:layout": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "5.3.0",
     "@nook/ui": "0.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@astrojs/markdown-satteri": "0.4.10",
     "@astrojs/react": "7.1.9",
     "@astrojs/sitemap": "3.7.6",
     "@playwright/test": "1.65.1",

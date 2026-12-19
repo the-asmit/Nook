@@ -1,0 +1,39 @@
+---
+import { ChevronRight, Icon } from "@nook/ui";
+
+import type { Page } from "../../lib/docs";
+
+interface Props {
+  previous: Page | undefined;
+  next: Page | undefined;
+}
+
+const { previous, next } = Astro.props;
+---
+
+<nav aria-label="Previous and next" class="mt-16 grid gap-3 border-t border-line pt-8 sm:grid-cols-2">
+  {
+    previous ? (
+      <a href={previous.href} class="site-pager">
+        <span class="inline-flex items-center gap-1 text-sm text-muted">
+          <Icon icon={ChevronRight} className="rotate-180" />
+          Previous
+        </span>
+        <span class="mt-1 block font-medium text-fg">{previous.title}</span>
+      </a>
+    ) : (
+      <span />
+    )
+  }
+  {
+    next && (
+      <a href={next.href} class="site-pager sm:text-right">
+        <span class="inline-flex items-center gap-1 text-sm text-muted">
+          Next
+          <Icon icon={ChevronRight} />
+        </span>
+        <span class="mt-1 block font-medium text-fg">{next.title}</span>
+      </a>
+    )
+  }
+</nav>

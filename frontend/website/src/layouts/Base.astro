@@ -2,10 +2,14 @@
 import "../styles/site.css";
 
 import { Mark } from "@nook/ui";
+// The same file the stylesheet's @font-face names (Vite emits it once), so
+// it loads alongside the CSS instead of after it: text then paints in Geist
+// from the start rather than re-wrapping when the fallback font is swapped.
+import geistLatin from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 
 import Rule from "../components/Rule.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
-import { docs } from "../content/links";
+import { docs, install } from "../content/links";
 
 interface Props {
   /** The page's own title; the site name is added. */
@@ -25,6 +29,7 @@ const fullTitle = title === "Nook" ? title : `${title} · Nook`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preload" href={geistLatin} as="font" type="font/woff2" crossorigin />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -77,7 +82,7 @@ const fullTitle = title === "Nook" ? title : `${title} · Nook`;
         <div class="ml-auto flex items-center gap-2 md:ml-0">
           <a href={docs.home} class="rounded-md px-2 py-2 text-sm text-secondary hover:text-fg md:hidden">Docs</a>
           <ThemeToggle />
-          <a href="/#install" class="site-pill site-pill-sm site-pill-primary">Install</a>
+          <a href={install} class="site-pill site-pill-sm site-pill-primary">Install</a>
         </div>
       </div>
     </header>
@@ -90,8 +95,8 @@ const fullTitle = title === "Nook" ? title : `${title} · Nook`;
         <div>
           <span class="inline-flex items-center gap-2 font-semibold text-fg"><Mark /> Nook</span>
           <p class="mt-3 max-w-xs text-sm leading-6 text-muted">
-            A private cloud for your team's internal tools. The screenshots are of the real dashboard, on a
-            development install.
+            A private cloud for your team's internal tools. The pictures of the dashboard are drawn with its own
+            components; the apps and people in them are examples.
           </p>
         </div>
         <nav aria-label="Product">
@@ -100,7 +105,7 @@ const fullTitle = title === "Nook" ? title : `${title} · Nook`;
             <li><a class="text-fg hover:underline" href="/#how">How it works</a></li>
             <li><a class="text-fg hover:underline" href="/#sleep">Features</a></li>
             <li><a class="text-fg hover:underline" href="/#security">Security</a></li>
-            <li><a class="text-fg hover:underline" href="/#install">Install</a></li>
+            <li><a class="text-fg hover:underline" href={install}>Install</a></li>
           </ul>
         </nav>
         <nav aria-label="Docs">
