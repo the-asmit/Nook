@@ -81,7 +81,9 @@ addresses or the node. Its registry token can push only to that app's repository
 ## Records
 
 Security-relevant changes are written to an append-only audit log in the same transaction as the change. It holds
-who did what, from where and when, without secret values.
+who did what, from where and when, without secret values. Workspace admins and owners read their workspace's entries
+in the dashboard (Admin, Audit log); instance administrators read the whole installation's, with the address each
+action came from. See [the audit log](/docs/concepts/workspaces/#the-audit-log).
 
 ## Limits to know about
 
@@ -90,4 +92,3 @@ who did what, from where and when, without secret values.
 - **The agent controls Docker**, which amounts to root on its node. Run agents on servers dedicated to Nook.
 - **Public apps** (when allowed) are open to the whole internet; they get per-IP and per-app rate limits, not a web
   application firewall.
-- **The audit log has no dashboard page yet**; read it from the `audit_log` table in Nook's database.

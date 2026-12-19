@@ -70,5 +70,17 @@ no memory, so they do not count toward the memory limit. One person can own at m
 
 Every security-relevant change (deployments and rollbacks, access grants, variables and secrets, members and roles,
 sign-in settings, nodes) is written to the audit log in the same database transaction as the change itself, so one
-never happens without the other. Records cannot be changed or deleted and never contain secret values. The log is
-kept in Nook's database (the `audit_log` table); there is no page for it in the dashboard yet.
+never happens without the other. Records cannot be changed or deleted and never contain secret values.
+
+Read it in the dashboard under **Admin, Audit log**, newest first, filtered by person (email address), action, app and
+date:
+
+| Who                     | Sees                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Workspace admins/owners | Their workspace's entries, one workspace at a time                                                                       |
+| Instance administrators | Every workspace's entries and the installation's own (sign-ins, nodes, settings), with the address each action came from |
+| Members                 | Not that workspace's entries: the page and the API refuse them (their personal workspace is theirs to read)              |
+
+The same entries come from the API: `GET /api/v1/workspaces/<workspace>/audit` and, for instance administrators,
+`GET /api/v1/admin/audit`, with `actor`, `action` (one action such as `deployment.rollback`, or an area such as
+`deployment`), `app`, `since` and `until` as filters.
