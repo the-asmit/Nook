@@ -101,7 +101,9 @@ func agentConfig(t *testing.T, stateDir string) agent.Config {
 }
 
 // agentConfigWith is agentConfig with overrides. Every test agent installs
-// the egress firewall under chains of its own, removed when the test ends.
+// the egress firewall under chains of its own, removed when the test ends,
+// and its helper containers (labeled with that chain) are removed then too:
+// the chain never runs again, so no later sweep would.
 // Builds run on a filtered build network of this package (shared.buildNetwork), as in production, and
 // reach the registry by its address on the shared network (allowed).
 func agentConfigWith(t *testing.T, stateDir string, overrides map[string]string) agent.Config {
@@ -121,7 +123,32 @@ func agentConfigWith(t *testing.T, stateDir string, overrides map[string]string)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { removeAgentHelpers(t, cfg.FirewallChain) })
 	return cfg
+}
+
+// removeAgentHelpers removes the helper containers of the test agent
+// whose firewall chain is chain.
+func removeAgentHelpers(t *testing.T, chain string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	d, err := dockerclient.New(dockerclient.FromEnv)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	defer func() { _ = d.Close() }()
+	list, err := d.ContainerList(ctx, dockerclient.ContainerListOptions{All: true, Filters: dockerclient.Filters{}.Add("label", "nook.helper="+chain)})
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	for i := range list.Items {
+		if _, err := d.ContainerRemove(ctx, list.Items[i].ID, dockerclient.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil {
+			t.Errorf("remove the test agent's helper: %v", err)
+		}
+	}
 }
 
 // testChain is a unique iptables chain prefix for one test agent.

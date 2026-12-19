@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
@@ -32,6 +33,9 @@ type fakeEngine struct {
 	// containers are listed and inspected by ID.
 	containers []container.Summary
 	env        map[string][]string
+	// deleteMisses answers that many container removals with 404 before
+	// the default: a container the engine is still creating.
+	deleteMisses int
 }
 
 var apiVersion = regexp.MustCompile(`^/v[0-9.]+`)
@@ -47,6 +51,10 @@ func (f *fakeEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	code, set := f.status[r.Method+" "+path]
 	if !set && strings.HasPrefix(path, "/containers/") {
 		code, set = f.status[r.Method+" /containers/*"]
+	}
+	if !set && r.Method == http.MethodDelete && strings.HasPrefix(path, "/containers/") && f.deleteMisses > 0 {
+		f.deleteMisses--
+		code, set = http.StatusNotFound, true
 	}
 	f.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
@@ -105,7 +113,7 @@ func fakeDocker(t *testing.T, f *fakeEngine, owner string) *docker {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = c.Close() })
-	return &docker{client: c, owner: owner}
+	return &docker{client: c, owner: owner, settle: time.Minute, settlePoll: time.Millisecond, now: time.Now}
 }
 
 // TestRunOnceRemovesAHelperWhoseCreationFailed: the engine can create a
@@ -126,6 +134,48 @@ func TestRunOnceRemovesAHelperWhoseCreationFailed(t *testing.T) {
 	name := strings.TrimPrefix(calls[0], "POST /containers/create?name=")
 	if calls[1] != "DELETE /containers/"+name {
 		t.Fatalf("calls %v, want the removal of %s", calls, name)
+	}
+}
+
+// TestRunOnceFindsAHelperCreatedAfterItsRequestEnded: when the create
+// request is cut off (here: the caller's context ended), the engine may
+// create the container a moment later, so a first "no such container"
+// is not trusted: runOnce keeps looking and removes it once it appears.
+func TestRunOnceFindsAHelperCreatedAfterItsRequestEnded(t *testing.T) {
+	f := &fakeEngine{deleteMisses: 3}
+	d := fakeDocker(t, f, "NOOKTEST")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, _, err := d.runOnce(ctx, client.ContainerCreateOptions{Config: &container.Config{Image: "img"}})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("runOnce() = %v, want the cut-off create", err)
+	}
+	var deletes []string
+	for _, c := range f.recorded() {
+		if strings.HasPrefix(c, "DELETE /containers/nook-helper-nooktest-") {
+			deletes = append(deletes, c)
+		}
+	}
+	if len(deletes) != 4 || len(slices.Compact(slices.Clone(deletes))) != 1 {
+		t.Fatalf("removals %v, want the same name tried until it was there (4 times)", deletes)
+	}
+}
+
+// TestRunOnceGivesUpOnAHelperThatNeverAppears: a cut-off create that the
+// engine never carried out is looked for until the settle time passes,
+// then counts as nothing to remove.
+func TestRunOnceGivesUpOnAHelperThatNeverAppears(t *testing.T) {
+	f := &fakeEngine{status: map[string]int{"DELETE /containers/*": http.StatusNotFound}}
+	d := fakeDocker(t, f, "NOOKTEST")
+	d.settle = 20 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, _, err := d.runOnce(ctx, client.ContainerCreateOptions{Config: &container.Config{Image: "img"}})
+	if !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "and remove it") {
+		t.Fatalf("runOnce() = %v, want only the cut-off create", err)
+	}
+	if n := len(f.recorded()); n < 2 {
+		t.Fatalf("calls %v, want repeated removals", f.recorded())
 	}
 }
 
@@ -182,15 +232,18 @@ func TestHelperSpecMarksTheOwner(t *testing.T) {
 	}
 }
 
-// TestRemoveLeftoverHelpersTakesOnlyItsOwn: at startup an agent removes
-// its own helpers that are not running, and older firewall helpers of its
-// chain; another agent's, running ones and other containers stay.
+// TestRemoveLeftoverHelpersTakesOnlyItsOwn: a sweep removes the agent's
+// own helpers that are not running and not brand new, and older firewall
+// helpers of its chain; another agent's, running ones, young ones and
+// other containers stay.
 func TestRemoveLeftoverHelpersTakesOnlyItsOwn(t *testing.T) {
 	f := &fakeEngine{
 		containers: []container.Summary{
 			{ID: "mine-created", State: container.StateCreated, Labels: map[string]string{helperLabel: "NOOK", legacyFirewallLabel: "true"}},
 			{ID: "mine-exited", State: container.StateExited, Labels: map[string]string{helperLabel: "NOOK"}},
 			{ID: "mine-running", State: container.StateRunning, Labels: map[string]string{helperLabel: "NOOK"}},
+			// Created a moment ago: it may be about to start.
+			{ID: "mine-young", State: container.StateCreated, Created: time.Now().Unix(), Labels: map[string]string{helperLabel: "NOOK"}},
 			{ID: "other-agent", State: container.StateExited, Labels: map[string]string{helperLabel: "NOOKE2E"}},
 			{ID: "legacy-mine", State: container.StateCreated, Labels: map[string]string{legacyFirewallLabel: "true"}},
 			{ID: "legacy-other", State: container.StateCreated, Labels: map[string]string{legacyFirewallLabel: "true"}},

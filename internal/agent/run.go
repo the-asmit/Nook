@@ -414,6 +414,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	defer a.builder.stop()
 	renewErr := make(chan error, 1)
 	go func() { renewErr <- a.renewLoop(ctx) }()
+	go a.sweepHelpers(ctx)
 
 	attempt := 0
 	for !done(ctx) {

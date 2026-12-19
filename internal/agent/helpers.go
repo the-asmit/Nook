@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"slices"
 	"strings"
 	"time"
@@ -28,8 +29,23 @@ const (
 	legacyFirewallLabel = "nook.firewall"
 )
 
-// helperRemoveTimeout bounds the removal of one helper container.
-const helperRemoveTimeout = time.Minute
+const (
+	// helperRemoveTimeout bounds the removal of one helper container.
+	helperRemoveTimeout = time.Minute
+	// helperSettle is how long a helper whose creation was cut off is
+	// looked for: the engine may still be creating it after the request
+	// ended, so "no such container" right away proves nothing.
+	helperSettle = 5 * time.Second
+	// helperSettlePoll is how often it is looked for meanwhile.
+	helperSettlePoll = 250 * time.Millisecond
+	// helperMinAge is how old a stopped or never-started helper must be
+	// before a sweep removes it: one younger may be between its creation
+	// and its start in another goroutine or a `nook-agent firewall` run.
+	helperMinAge = time.Minute
+	// helperSweepInterval is how often the agent sweeps while it runs, so
+	// a helper whose removal was lost does not wait for the next start.
+	helperSweepInterval = 10 * time.Minute
+)
 
 // helperSpec returns spec with a name of its own and the helper labels
 // added, so the container can be found again by name or label even when
@@ -68,11 +84,60 @@ func (d *docker) removeHelper(ctx context.Context, ref string) error {
 	return err
 }
 
+// removeFailedHelper removes the helper named name after creating it
+// reported createErr. When the engine answered, it created nothing (or
+// what it created is there now) and one removal settles it. When the
+// request was cut off (canceled, timed out, connection lost), the engine
+// may still be creating the container, so it is looked for until
+// d.settle has passed.
+func (d *docker) removeFailedHelper(ctx context.Context, name string, createErr error) error {
+	deadline := time.Now().Add(d.settle)
+	for {
+		err := d.removeHelper(ctx, name)
+		if err == nil || !isNotFound(err) {
+			return err
+		}
+		if !cutOff(ctx, createErr) || !time.Now().Before(deadline) {
+			return nil
+		}
+		time.Sleep(d.settlePoll)
+	}
+}
+
+// cutOff reports whether err ended a request before the engine's answer
+// arrived, so the engine may still act on it.
+func cutOff(ctx context.Context, err error) bool {
+	var netErr net.Error
+	return ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
+		errors.As(err, &netErr)
+}
+
+// sweepHelpers removes leftover helpers every helperSweepInterval until
+// ctx ends. Failures are logged and retried at the next sweep.
+func (a *Agent) sweepHelpers(ctx context.Context) {
+	t := time.NewTicker(helperSweepInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		n, err := a.docker.removeLeftoverHelpers(ctx)
+		if err != nil {
+			a.logger.WarnContext(ctx, "could not remove leftover helper containers", "error", err.Error())
+		}
+		if n > 0 {
+			a.logger.InfoContext(ctx, "removed leftover helper containers", "removed", n)
+		}
+	}
+}
+
 // removeLeftoverHelpers removes this agent's helper containers that are
-// not running: left behind when the agent stopped between creating and
-// removing one. Running ones are left alone (a `nook-agent firewall`
-// command on the same node may be using one). It returns how many it
-// removed.
+// not running and at least helperMinAge old: left behind when the agent
+// stopped between creating and removing one, or when a removal was lost.
+// Running ones are left alone (a `nook-agent firewall` command on the
+// same node may be using one). It returns how many it removed.
 func (d *docker) removeLeftoverHelpers(ctx context.Context) (int, error) {
 	var candidates []container.Summary
 	seen := map[string]bool{}
@@ -95,6 +160,9 @@ func (d *docker) removeLeftoverHelpers(ctx context.Context) (int, error) {
 	for i := range candidates {
 		c := &candidates[i]
 		if c.State == container.StateRunning || c.State == container.StateRestarting || c.State == container.StatePaused {
+			continue
+		}
+		if d.now().Sub(time.Unix(c.Created, 0)) < helperMinAge {
 			continue
 		}
 		if !d.ownsHelper(ctx, c) {
