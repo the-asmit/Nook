@@ -34,10 +34,14 @@ type Config struct {
 	// PresignEndpoint is the base URL put into presigned URLs, for when
 	// clients and agents reach storage under another name than the control
 	// plane does. Defaults to Endpoint.
-	PresignEndpoint string        `env:"NOOK_S3_PRESIGN_ENDPOINT"`
-	Region          string        `env:"NOOK_S3_REGION" envDefault:"us-east-1"`
-	Bucket          string        `env:"NOOK_S3_BUCKET" envDefault:"nook"`
-	AccessKeyID     string        `env:"NOOK_S3_ACCESS_KEY_ID"`
+	PresignEndpoint string `env:"NOOK_S3_PRESIGN_ENDPOINT"`
+	// Region is the region in signatures ("auto" for Cloudflare R2).
+	Region string `env:"NOOK_S3_REGION" envDefault:"us-east-1"`
+	// Bucket holds source archives and build logs.
+	Bucket string `env:"NOOK_S3_BUCKET" envDefault:"nook"`
+	// AccessKeyID is the storage access key.
+	AccessKeyID string `env:"NOOK_S3_ACCESS_KEY_ID"`
+	// SecretAccessKey is the storage secret key.
 	SecretAccessKey config.Secret `env:"NOOK_S3_SECRET_ACCESS_KEY"`
 	// RequestTimeout bounds each call the control plane makes.
 	RequestTimeout time.Duration `env:"NOOK_S3_REQUEST_TIMEOUT" envDefault:"30s"`

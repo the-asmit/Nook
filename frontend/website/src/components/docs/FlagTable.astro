@@ -1,0 +1,38 @@
+---
+/** A command-line flag, as tools/docgen writes it. */
+export interface Flag {
+  name: string;
+  shorthand?: string;
+  type: string;
+  default?: string;
+  usage: string;
+}
+
+interface Props {
+  flags: Flag[];
+}
+
+const { flags } = Astro.props;
+const name = (f: Flag) => `${f.shorthand ? `-${f.shorthand}, ` : ""}--${f.name}`;
+---
+
+<div class="site-prose-table" tabindex="0">
+  <table>
+    <thead>
+      <tr><th scope="col">Flag</th><th scope="col">Default</th><th scope="col">What it does</th></tr>
+    </thead>
+    <tbody>
+      {
+        flags.map((f) => (
+          <tr>
+            <td class="whitespace-nowrap">
+              <code>{name(f)}</code>
+            </td>
+            <td>{f.default ? <code>{f.default}</code> : <span class="text-muted">none</span>}</td>
+            <td>{f.usage}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>

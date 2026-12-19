@@ -79,6 +79,9 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
 | Integration tests as CI splits them | `make test-integration-packages` / `make test-integration-server SHARD=k/n` |
 | Dashboard: build / all checks | `make frontend` / `make frontend-check` (Node.js from `frontend/.nvmrc`, via nvm) |
 | Dashboard API client after changing `api/openapi.yaml` | `make frontend-api` (CI runs `make frontend-api-check`) |
+| Website: dev server / static build | `cd frontend && npm run dev -w @nook/website` (<http://127.0.0.1:4321>) / `npm run build -w @nook/website` (into `frontend/website/dist`) |
+| Website references after changing a `Config` field or a command | `make website-ref` (CI runs `make website-ref-check`) |
+| Website layout tests (Chromium, every page at 1440/1280/1024/390, both themes) | `make website-layout` |
 | Dashboard end-to-end tests (Playwright on its own installation) | `make test-e2e-ui` (`ARGS=--update-snapshots` after a visual change; CI: nightly and on version tags) |
 | End-to-end tests that need the internet | `make test-e2e-internet` (CI: nightly and on version tags) |
 | Lint / format | `make lint` / `make fmt` |
@@ -97,7 +100,8 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
 Local addresses are fixed: the dashboard and API at
 <http://localhost:3002> (`nook-server`; rebuild with `make build`), the
 gateway at `:8090`, the Vite dev server at `:5173` (`strictPort`: it fails
-rather than moving). The Playwright suite uses 8180, 8190 and its own
+rather than moving), the website at `127.0.0.1:4321` (dev and preview,
+also strict). The Playwright suite uses 8180, 8190 and its own
 service ports, only while it runs.
 
 ## Conventions
@@ -137,7 +141,11 @@ service ports, only while it runs.
   map them to HTTP. Anything else becomes a logged 500 with no details.
 - **Audit**: every security-relevant change calls `audit.Record` inside the
   same `store.InTx` transaction. Action names are a contract: never rename.
-  Metadata never holds secrets.
+  Metadata never holds secrets. Reads go through `audit.List` (read-only, newest
+  first); a workspace's view goes through `workspace.Service.AuditLog`
+  (admins and owners) and leaves out IP addresses and other workspaces'
+  details (`instanceOnlyMetadata`). Every new action gets a label in
+  `frontend/dashboard/src/lib/audit.ts` (a test fails otherwise).
 - **Secrets we issue** (sessions, API tokens, device codes) are 256-bit
   random values, shown once, stored only as SHA-256 hashes, never logged.
 - **New API routes** must be added to `api/openapi.yaml`; a test fails
@@ -268,7 +276,9 @@ service ports, only while it runs.
   `GET /api/v1/me` (kept in memory) on every mutating request. Only UI
   preferences (theme, sidebar collapsed) live in the browser, and only
   through `src/lib/preferences.ts` (the theme also in the `nook_theme`
-  cookie that the server pages read and set, `web/theme.go`); never tokens
+  cookie, set by the server pages' theme link (`web/theme.go`) and stamped
+  by `ui.WithTheme` on those pages and the dashboard's own, so they paint
+  in it from the first frame); never tokens
   or user data, nothing in
   `sessionStorage`, nothing secret in URLs (lint rules enforce it). The CSP (`ui.CSP`) allows only this origin
   and Trusted Types: no inline scripts or styles, no `style` props or
@@ -392,6 +402,8 @@ nook/
 │   │                          #   sleeping idle apps, waking (one per app), failover of dead nodes' instances, draining (leader passes)
 │   ├── secrets/               # AES-256-GCM keyring (versioned master key), key checks, rotation
 │   ├── cli/                   # Cobra commands, API client, config file (0600) for the nook CLI
+│   ├── agentcli/              # nook-agent's Cobra commands (join, run, firewall, version), importable by docgen
+│   ├── docgen/                # the website's configuration and CLI references from Config structs, doc comments and Cobra trees
 │   ├── version/               # build info set via ldflags
 │   ├── testinfra/             # testcontainers helpers: Postgres, Redis, Dex, Mailpit, MinIO, registry, routing between test networks on native engines, plain logs (integration build tag only)
 │   ├── scheduler/             # best-fit placement on reserved memory/CPU, serialized by node row locks; LRU eviction of idle apps on one node
@@ -408,13 +420,19 @@ nook/
 │   └── gateway/               # nook-gateway: route table, reverse proxy, visitor sessions, TLS modes, rate limits, pages, drain
 ├── migrations/                # goose SQL migrations, embedded into the binary by migrations.go
 ├── tools/
-│   └── devenv/                # `make env`: creates/updates .env with generated secrets and bcrypt hashes (dev only)
+│   ├── devenv/                # `make env`: creates/updates .env with generated secrets and bcrypt hashes (dev only)
+│   └── docgen/                # `make website-ref`: writes frontend/website/src/generated (`-check` fails when stale)
 ├── proto/                     # protobuf/gRPC definitions (nook/agent/v1) + committed generated Go code
-├── frontend/                  # npm workspaces (one lockfile); scripts/ (emoji check), shared ESLint/Prettier/TS config
+├── frontend/                  # npm workspaces (one lockfile): dashboard, website, packages/ui; scripts/ (emoji check),
+│                              #   shared ESLint/Prettier/TS config
 │   ├── dashboard/             # React + TypeScript dashboard (Vite, React Router, TanStack Query, Tailwind):
 │   │                          #   src/api (generated OpenAPI client, SSE), src/components/shell (sidebar, top bar,
 │   │                          #   command palette), src/pages, src/lib; e2e/ (Playwright on its own installation,
 │   │                          #   stack.sh, visual snapshots), scripts/ (API generation)
+│   ├── website/               # Nook's public website (Astro, static output): home page, docs, install; the design
+│   │                          #   system rendered at build time, one config value for the domain (site.config.mjs);
+│   │                          #   src/content/docs (Markdown) + nav.ts, src/generated (references, from docgen),
+│   │                          #   scripts/ (link and domain checks), e2e/ (layout tests)
 │   └── packages/ui/           # @nook/ui, the design system: tokens and themes (styles.css), self-hosted fonts,
 │                              #   Lucide icons, components (buttons, fields, tables, dialogs, menus, status dots, progress bars,
 │                              #   the mark, empty-state line art, ...), motion.css (motion and signature details)

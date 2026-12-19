@@ -1,0 +1,660 @@
+/*
+ * The website on Nook's design system: the dashboard's tokens, fonts, motion
+ * and signature details (@nook/ui), laid out as a framed page. The site adds
+ * only what the dashboard has no need for: the painted sky, the page frame
+ * with its corner dots, illustrated cards and the tiles.
+ */
+@import "@nook/ui/styles.css";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@layer components {
+  /* The page frame: one column with hairlines down both sides (wide
+     screens), sections divided by rules with a dot where they meet. */
+  .site-frame {
+    @apply relative mx-auto w-[calc(100%-2rem)] max-w-[78rem];
+  }
+  .site-framed {
+    @apply relative;
+  }
+  .site-framed::before {
+    content: "";
+    @apply pointer-events-none absolute inset-y-0 left-1/2 w-[calc(100%-2rem)] max-w-[78rem] -translate-x-1/2 border-x border-line;
+  }
+  .site-rule {
+    @apply relative h-px bg-line;
+  }
+  .site-rule-dots::before,
+  .site-rule-dots::after {
+    content: "";
+    @apply absolute -top-[2.5px] size-1.5 rounded-full bg-fg;
+  }
+  .site-rule-dots::before {
+    @apply -left-[3px];
+  }
+  .site-rule-dots::after {
+    @apply -right-[3px];
+  }
+  .site-inner {
+    @apply px-5 sm:px-10 lg:px-20;
+  }
+  .site-section {
+    @apply py-20 sm:py-28;
+  }
+
+  /* Type: big sentence-case headings, a line or two of copy, a link on. */
+  .site-h1 {
+    @apply text-[2.5rem] leading-[1.05] font-medium tracking-title text-balance text-fg sm:text-[3.25rem] lg:text-[3.5rem];
+  }
+  .site-h2 {
+    @apply text-[2rem] leading-[1.1] font-medium tracking-title text-balance text-fg sm:text-[2.5rem];
+  }
+  .site-copy {
+    @apply text-lg leading-7 text-secondary;
+  }
+  .site-more {
+    @apply inline-flex items-center gap-1 rounded-sm text-base font-medium text-link underline-offset-4 hover:underline;
+  }
+
+  /* Pill buttons. */
+  .site-pill {
+    @apply inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.98];
+  }
+  .site-pill-sm {
+    @apply h-9 px-4;
+  }
+  .site-pill-primary {
+    @apply bg-primary text-primary-fg hover:bg-primary-hover;
+  }
+  .site-pill-quiet {
+    @apply border border-line-strong bg-surface text-fg shadow-card hover:bg-hover;
+  }
+
+  /* The painted sky (scripts/sky-image.mjs), fading into the page. */
+  .site-sky {
+    @apply pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover;
+    mask-image: linear-gradient(to bottom, black 55%, transparent);
+  }
+  .site-sky-panel {
+    @apply pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover;
+  }
+
+  /* The hero's live dashboard (components/hero): laid out at the
+     dashboard's own desktop width and height and zoomed to the frame
+     (scripts/hero.ts sets --hero-zoom from the frame's width; these are
+     the values before it runs). Below lg it has no sidebar, as the
+     dashboard does; on phones it keeps a legible size and is cut off at
+     the right. */
+  .site-hero-frame {
+    --hero-w: 62rem;
+    --hero-h: 53rem;
+    --hero-zoom: 0.6;
+    @apply relative overflow-hidden rounded-t-2xl border border-b-0 border-line-strong bg-canvas text-left;
+    height: calc(var(--hero-h) * var(--hero-zoom));
+    box-shadow:
+      var(--float-shadow),
+      0 40px 120px -40px var(--accent-glow);
+  }
+  @media (min-width: 768px) {
+    .site-hero-frame {
+      --hero-zoom: 0.74;
+    }
+  }
+  @media (min-width: 1024px) {
+    .site-hero-frame {
+      --hero-w: 78rem;
+      --hero-zoom: 0.79;
+    }
+  }
+  @media (min-width: 1280px) {
+    .site-hero-frame {
+      --hero-zoom: 1;
+    }
+  }
+  .site-hero-zoom {
+    @apply relative;
+    width: var(--hero-w);
+    height: var(--hero-h);
+    zoom: var(--hero-zoom);
+  }
+  .site-dash {
+    @apply flex h-full bg-canvas;
+  }
+  /* Fixed columns, so a status line coming or going never shifts them. */
+  .site-dash table {
+    table-layout: fixed;
+  }
+  .site-dash-side {
+    @apply hidden w-64 shrink-0 border-r border-line bg-sidebar lg:block;
+  }
+  .site-hero-card {
+    @apply absolute bottom-6 left-4 w-[24rem] lg:left-[18rem];
+  }
+  /* On phones the row it confirms is cut off, so the toast stays out. */
+  .site-hero-toast {
+    @apply absolute right-6 bottom-6 hidden w-80 sm:block;
+  }
+  .site-hero-menu {
+    @apply absolute z-10 min-w-40 origin-top-right rounded-lg p-1 text-fg;
+  }
+
+  /* The hero window leans back a little and stands up as the page scrolls
+     (a scroll timeline, no script); without one, or under reduced motion,
+     it keeps the slight lean. */
+  .site-hero-stage {
+    perspective: 2400px;
+  }
+  .site-hero-tilt {
+    transform: rotateX(6deg);
+    transform-origin: 50% 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      .site-hero-tilt {
+        animation: site-hero-stand linear both;
+      }
+      /* A rule of its own: minifiers fold a longhand next to the shorthand
+         into it, and browsers do not accept a timeline in the shorthand. */
+      .site-hero-stage > .site-hero-tilt {
+        animation-timeline: scroll(root);
+        animation-range: 0 60vh;
+      }
+    }
+  }
+
+  /* Illustrated cards: a raised picture with a real UI piece inset, cut off
+     by the picture's edge, then a title and a caption. */
+  /* Three across only where each has room for its piece; a row that
+     scrolls sideways before that. */
+  .site-cards {
+    @apply -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:-mx-10 sm:px-10 lg:-mx-20 lg:px-20 xl:mx-0 xl:grid xl:grid-cols-3 xl:gap-6 xl:overflow-visible xl:px-0 xl:pb-0;
+  }
+  .site-card {
+    @apply w-[min(20rem,85%)] shrink-0 snap-start xl:w-auto;
+  }
+  .site-card-art {
+    @apply relative h-80 overflow-hidden rounded-xl bg-raised;
+  }
+  /* A second window behind the piece, its top edge showing. */
+  .site-card-art::before {
+    content: "";
+    @apply absolute top-3 right-0 bottom-0 left-11 rounded-tl-xl border border-r-0 border-b-0 border-line bg-surface opacity-60;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .site-card-art {
+      transition:
+        transform var(--motion-layout) var(--ease),
+        box-shadow var(--motion-layout) var(--ease);
+    }
+    .site-card:hover .site-card-art {
+      @apply -translate-y-1 shadow-float;
+    }
+  }
+  .site-card-inset {
+    @apply @container absolute top-6 right-0 bottom-0 left-6 text-[13px];
+  }
+  .site-card-inset > :first-child {
+    @apply rounded-tr-none rounded-b-none border-r-0 border-b-0;
+  }
+
+  /* A piece of the dashboard: a panel at 13px with a quiet title bar. */
+  .site-fragment {
+    @apply relative overflow-hidden rounded-xl border border-line bg-surface text-[13px] shadow-card;
+  }
+  .site-fragment-bar {
+    @apply flex h-10 items-center border-b border-line px-4 text-muted;
+    background: var(--gloss), var(--surface);
+  }
+  .site-table {
+    @apply w-full border-collapse text-left;
+  }
+  .site-table th {
+    @apply h-9 border-b border-line px-2 font-normal whitespace-nowrap text-muted @sm:px-3 @lg:px-4;
+  }
+  .site-table td {
+    @apply h-11 border-b border-line px-2 align-middle @sm:px-3 @lg:px-4;
+  }
+  .site-table tr:last-child td {
+    @apply border-b-0;
+  }
+  .site-code {
+    @apply m-0 px-4 py-3.5 font-mono text-[13px] leading-6 whitespace-pre-wrap text-secondary;
+  }
+  /* Two files in one card: shorter bars and lines. */
+  .site-code-pair .site-fragment-bar {
+    @apply h-8;
+  }
+  .site-code-pair .site-code {
+    @apply py-1.5 leading-5;
+  }
+  .site-term {
+    @apply grid content-start gap-1.5 overflow-hidden rounded-tl-xl border border-r-0 border-b-0 border-line bg-log-bg px-4 py-3.5 font-mono text-[13px] leading-5 text-log-fg;
+  }
+  .site-fake-button {
+    @apply inline-flex h-8 shrink-0 items-center whitespace-nowrap justify-center rounded-lg border border-line-strong bg-surface px-3 font-medium text-fg shadow-card transition-[background-color,box-shadow] duration-150;
+  }
+  .site-fake-button-sm {
+    @apply h-7 px-2.5;
+  }
+  .site-fake-button.is-pressed {
+    @apply bg-hover;
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .site-fake-input {
+    @apply flex h-8 min-w-0 flex-1 items-center truncate rounded-lg border border-line-strong bg-surface px-2.5 font-mono text-fg;
+  }
+  .site-radio {
+    @apply mt-0.5 size-4 shrink-0 rounded-full border border-line-strong bg-surface;
+  }
+  .site-radio.is-checked {
+    border: 5px solid var(--fg);
+  }
+
+  /* A scene: its piece of UI, whose columns follow the scene's own width
+     (container queries), so it fits wherever it stands. States change by
+     opacity only. */
+  .site-scene {
+    @apply @container relative;
+  }
+  .site-swap {
+    transition: opacity var(--motion-layout) var(--ease);
+  }
+  .site-swap.is-hidden {
+    opacity: 0;
+  }
+  /* A line that is there only in one state (the rows keep their height). */
+  .site-collapse.is-hidden {
+    /* Wins over display utilities (flex, block) on the same element. */
+    display: none !important;
+  }
+  tr.site-swap.is-hidden {
+    display: none;
+  }
+  tr.site-swap:not(.is-hidden) {
+    animation: nook-fade-in var(--motion-layout) var(--ease);
+  }
+  .site-chip {
+    @apply ml-auto inline-flex h-6 shrink-0 items-center gap-2 rounded-full border border-line-strong bg-surface px-2.5 text-[13px] whitespace-nowrap text-fg;
+  }
+  .site-chip-dot {
+    @apply size-2 rounded-full bg-off;
+  }
+  .site-wal {
+    @apply grid grid-cols-12 gap-1;
+  }
+  .site-wal > span {
+    @apply h-2 rounded-full bg-raised;
+    transition: background-color var(--motion-layout) var(--ease);
+  }
+  .site-wal > [data-state="done"] {
+    @apply bg-secondary;
+  }
+  .site-wal > [data-state="sending"] {
+    @apply bg-accent;
+  }
+
+  /* A feature's picture in depth (Layered.astro): the dashboard's shell,
+     its sidebar collapsed to icons as the product draws it, as a window
+     behind; the scene's panel in front covers the whole page area, so
+     nothing behind is ever cut through. At an angle when it stands beside
+     its text, and the panel lifts toward the pointer. */
+  .site-layered {
+    @apply relative;
+  }
+  .site-desk {
+    @apply absolute top-0 bottom-8 left-0 hidden w-[94%] grid-cols-[3.5rem_1fr] grid-rows-[2.75rem_1fr] overflow-hidden rounded-xl border border-line bg-surface text-[13px] shadow-card sm:grid;
+  }
+  .site-desk-side {
+    @apply row-span-2 flex flex-col items-center gap-1 overflow-hidden border-r border-line bg-sidebar pt-2.5;
+    mask-image: linear-gradient(to bottom, black 70%, transparent);
+  }
+  .site-desk-item {
+    @apply inline-flex size-9 shrink-0 items-center justify-center rounded-md;
+  }
+  .site-desk-item.is-active {
+    @apply bg-accent-soft;
+  }
+  .site-desk-top {
+    @apply flex min-w-0 items-center gap-1.5 border-b border-line px-4 whitespace-nowrap;
+  }
+  .site-layered-front {
+    @apply relative sm:ml-[4.5rem] sm:pt-14;
+  }
+  .site-layered-front .site-fragment {
+    @apply shadow-float;
+  }
+  @media (min-width: 1280px) {
+    .site-depth {
+      perspective: 2200px;
+    }
+    .site-layered {
+      transform: rotateY(-6deg) rotateX(3deg);
+      transform-origin: 0 50%;
+      transform-style: preserve-3d;
+    }
+    .site-layered.is-flipped {
+      transform: rotateY(6deg) rotateX(3deg);
+      transform-origin: 100% 50%;
+    }
+    .site-layered-front {
+      transform: translateZ(28px);
+    }
+  }
+  @media (min-width: 1280px) and (prefers-reduced-motion: no-preference) {
+    .site-layered-front {
+      transition: transform var(--motion-layout) var(--ease);
+    }
+    .site-layered:hover .site-layered-front {
+      transform: translateZ(28px) translateY(-6px);
+    }
+  }
+
+  /* Works-with tiles: app icons in each project's own colors, with a
+     single-hue sheen. The one place brand colors appear (DESIGN.md); their
+     edge and shadow follow the theme. */
+  .site-tiles {
+    @apply mx-auto grid max-w-4xl grid-cols-3 gap-x-4 gap-y-8 sm:grid-cols-5 lg:grid-cols-9;
+  }
+  .site-tile-item {
+    @apply flex flex-col items-center gap-3 text-center;
+  }
+  .site-tile {
+    @apply relative inline-flex size-[4.5rem] items-center justify-center overflow-hidden rounded-[1.25rem];
+    color: var(--brand-ink, white);
+    background:
+      radial-gradient(120% 70% at 50% 0%, oklch(1 0 0 / 0.32), oklch(1 0 0 / 0) 62%),
+      linear-gradient(
+        180deg,
+        color-mix(in oklch, var(--brand), white 14%),
+        color-mix(in oklch, var(--brand), black 12%)
+      );
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.4),
+      inset 0 -1px 0 oklch(0 0 0 / 0.12),
+      inset 0 0 0 1px var(--site-tile-edge),
+      var(--site-tile-drop);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .site-tile {
+      transition: transform var(--motion-layout) var(--ease);
+    }
+    .site-tile-item:hover .site-tile {
+      @apply -translate-y-1;
+    }
+  }
+  .site-tile svg {
+    filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.18));
+  }
+  .site-tile[data-brand="docker"] {
+    --brand: #1d63ed;
+  }
+  .site-tile[data-brand="go"] {
+    --brand: #00add8;
+  }
+  .site-tile[data-brand="node"] {
+    --brand: #5fa04e;
+  }
+  .site-tile[data-brand="python"] {
+    --brand: #3776ab;
+    --brand-ink: #ffd43b;
+  }
+  .site-tile[data-brand="postgresql"] {
+    --brand: #336791;
+  }
+  .site-tile[data-brand="storage"] {
+    --brand: #5b6573;
+  }
+  .site-tile[data-brand="google"] {
+    --brand: #ffffff;
+  }
+  .site-tile[data-brand="github"] {
+    --brand: #24292f;
+  }
+  .site-tile[data-brand="openid"] {
+    --brand: #f78c40;
+  }
+  .site-tile-label {
+    @apply text-[13px] leading-4 text-muted;
+  }
+
+  /* Screenshots follow the theme on screen. */
+  .site-shot-dark {
+    display: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .site-shot-light {
+      display: none;
+    }
+    :root:not([data-theme="light"]) .site-shot-dark {
+      display: block;
+    }
+  }
+  :root[data-theme="dark"] .site-shot-light {
+    display: none;
+  }
+  :root[data-theme="dark"] .site-shot-dark {
+    display: block;
+  }
+}
+
+/* The tiles' edge and drop shadow per theme, chosen the way the tokens are. */
+:root {
+  --site-tile-edge: oklch(0 0 0 / 0.07);
+  --site-tile-drop: 0 1px 2px oklch(0 0 0 / 0.12), 0 10px 22px -10px oklch(0 0 0 / 0.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --site-tile-edge: oklch(1 0 0 / 0.12);
+    --site-tile-drop: 0 1px 2px oklch(0 0 0 / 0.5), 0 12px 26px -10px oklch(0 0 0 / 0.85);
+  }
+}
+:root[data-theme="dark"] {
+  --site-tile-edge: oklch(1 0 0 / 0.12);
+  --site-tile-drop: 0 1px 2px oklch(0 0 0 / 0.5), 0 12px 26px -10px oklch(0 0 0 / 0.85);
+}
+
+@keyframes site-hero-stand {
+  from {
+    transform: rotateX(10deg);
+  }
+  to {
+    transform: rotateX(0deg) translateY(-2rem);
+  }
+}
+
+/*
+ * The docs: a sidebar, the article and its contents inside the page frame.
+ * Prose follows the dashboard's type (16px body, 14px tables and code);
+ * the accent marks only the page and the section being read.
+ */
+@layer components {
+  .site-docs {
+    @apply px-5 sm:px-8 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-x-12 lg:px-10;
+  }
+  .site-docs-side {
+    @apply sticky top-16 hidden h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-r border-line py-10 pr-6 lg:block;
+  }
+  .site-docs-bar {
+    @apply sticky top-16 z-10 -mx-5 flex items-center gap-2 border-b border-line bg-canvas/90 px-5 py-2.5 backdrop-blur-md sm:-mx-8 sm:px-8 lg:hidden;
+  }
+  .site-docs-bar .site-search-button {
+    @apply w-auto shrink-0;
+  }
+  .site-docs-bar .site-search-button > span,
+  .site-docs-bar .site-search-button > kbd {
+    @apply hidden;
+  }
+  .site-docs-menu-button {
+    @apply inline-flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-sm text-fg hover:bg-hover;
+  }
+  .site-docs-drawer {
+    @apply m-0 h-dvh max-h-none w-[min(20rem,calc(100vw-3rem))] overflow-y-auto overscroll-contain border-r border-line bg-surface p-4 text-fg shadow-float;
+  }
+  .site-docs-main {
+    @apply min-w-0 py-10 lg:py-14;
+  }
+  .site-docs-toc {
+    @apply sticky top-16 hidden h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain py-14 xl:block;
+  }
+
+  .site-docs-link {
+    @apply relative flex min-h-8 items-center rounded-md px-3 py-1 text-sm text-secondary transition-colors duration-150 hover:bg-hover hover:text-fg;
+  }
+  .site-docs-link[aria-current="page"] {
+    @apply bg-raised font-medium text-fg;
+  }
+  .site-docs-link[aria-current="page"]::before {
+    content: "";
+    @apply absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent;
+  }
+  .site-toc-link {
+    @apply -ml-px block border-l border-transparent py-1 pr-2 pl-3 text-sm text-secondary transition-colors duration-150 hover:text-fg;
+  }
+  .site-toc-link.is-current {
+    @apply border-accent text-fg;
+  }
+  .site-pager {
+    @apply block rounded-xl border border-line bg-surface px-5 py-4 shadow-card transition-[border-color,background-color] duration-150 hover:border-line-strong hover:bg-hover;
+  }
+  .site-search-button {
+    @apply inline-flex h-9 w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-muted shadow-card transition-[border-color,color] duration-150 hover:border-line-strong hover:text-secondary;
+  }
+  .site-kbd {
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-line-strong bg-surface px-1 font-mono text-xs text-secondary;
+  }
+  .site-search-result {
+    @apply block cursor-pointer rounded-md px-3 py-2.5 text-secondary;
+  }
+  .site-search-result[aria-selected="true"] {
+    @apply bg-raised text-fg;
+  }
+  .site-search-result mark {
+    @apply rounded-sm bg-accent-soft px-0.5 text-fg;
+  }
+
+  /* Prose from Markdown. */
+  .site-prose {
+    @apply text-base leading-7 text-secondary;
+  }
+  .site-prose > :first-child {
+    @apply mt-0;
+  }
+  .site-prose h2 {
+    @apply mt-14 mb-4 scroll-mt-28 text-2xl font-medium tracking-heading text-fg lg:scroll-mt-20;
+  }
+  .site-prose h3 {
+    @apply mt-10 mb-3 scroll-mt-28 text-lg font-medium tracking-heading text-fg lg:scroll-mt-20;
+  }
+  .site-prose h4 {
+    @apply mt-8 mb-2 scroll-mt-28 text-base font-medium text-fg lg:scroll-mt-20;
+  }
+  .site-prose p,
+  .site-prose ul,
+  .site-prose ol,
+  .site-prose .site-codeblock,
+  .site-prose .site-prose-table,
+  .site-prose blockquote {
+    @apply my-5;
+  }
+  .site-prose ul {
+    @apply list-disc pl-6;
+  }
+  .site-prose ol {
+    @apply list-decimal pl-6;
+  }
+  .site-prose li {
+    @apply my-1.5 pl-1 marker:text-muted;
+  }
+  .site-prose li > ul,
+  .site-prose li > ol {
+    @apply my-1.5;
+  }
+  .site-prose strong {
+    @apply font-medium text-fg;
+  }
+  .site-prose a {
+    @apply rounded-sm text-link underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-current;
+  }
+  .site-prose :not(pre) > code {
+    @apply rounded-sm border border-line bg-raised px-1 py-px font-mono text-[0.875em] break-words text-fg;
+  }
+  .site-prose blockquote {
+    @apply rounded-r-lg border-l-2 border-line-strong bg-raised px-4 py-3 text-secondary;
+  }
+  .site-prose blockquote > :first-child {
+    @apply mt-0;
+  }
+  .site-prose blockquote > :last-child {
+    @apply mb-0;
+  }
+  .site-prose hr {
+    @apply my-10 border-line;
+  }
+
+  .site-codeblock {
+    @apply overflow-hidden rounded-xl border border-line bg-log-bg;
+  }
+  .site-codeblock-bar {
+    @apply flex h-9 items-center justify-between border-b border-line pr-1.5 pl-4 text-xs text-log-muted;
+  }
+  .site-codeblock-copy {
+    @apply inline-flex size-7 items-center justify-center rounded-md text-log-muted transition-colors duration-150 hover:bg-hover hover:text-log-fg;
+  }
+  .site-codeblock pre {
+    @apply m-0 overflow-x-auto px-4 py-3.5 font-mono text-sm leading-6 text-log-fg;
+  }
+  /* Reference entries: a name to link to, its facts, what it does. */
+  .site-ref-list {
+    @apply my-5 divide-y divide-line rounded-xl border border-line bg-surface;
+  }
+  .site-ref-item {
+    @apply scroll-mt-28 px-4 py-3.5 target:bg-raised lg:scroll-mt-20;
+  }
+  .site-ref-item dt > span {
+    @apply min-w-0 [overflow-wrap:anywhere];
+  }
+  .site-ref-name {
+    @apply rounded-sm font-mono text-sm font-medium break-all text-fg hover:underline;
+  }
+  .site-prose ul.site-docs-cards {
+    @apply grid list-none gap-3 pl-0 sm:grid-cols-2;
+  }
+  .site-prose ul.site-docs-cards > li {
+    @apply m-0 p-0;
+  }
+  .site-prose a.site-pager,
+  .site-prose a.site-ref-name {
+    @apply text-fg no-underline;
+  }
+  .site-prose a.site-ref-name:hover {
+    @apply underline;
+  }
+  .site-prose :is(h2, h3, h4) > code {
+    @apply border-0 bg-transparent p-0 text-[0.95em];
+  }
+  .site-prose-table {
+    @apply overflow-x-auto rounded-xl border border-line;
+  }
+  .site-prose table {
+    @apply w-full border-collapse text-left text-sm leading-6;
+  }
+  .site-prose th {
+    @apply border-b border-line bg-raised px-4 py-2.5 font-medium whitespace-nowrap text-fg;
+  }
+  .site-prose td {
+    @apply border-b border-line px-4 py-2.5 align-top;
+  }
+  .site-prose tr:last-child td {
+    @apply border-b-0;
+  }
+}

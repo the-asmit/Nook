@@ -1,0 +1,48 @@
+---
+/**
+ * Security: the dashboard's audit log page (Admin, Audit log), as it shows
+ * entries: when, who, the action in words with its name, and the app.
+ * Labels and names are the real ones (frontend/dashboard/src/lib/audit.ts).
+ */
+import UiPiece from "../UiPiece.astro";
+
+const entries = [
+  ["2 min ago", "Priya", "Rolled back", "deployment.rollback", "leave-tracker"],
+  ["5 min ago", "Priya", "Access granted", "access.grant", "leave-tracker"],
+  ["31 min ago", "Marco", "Variables set", "env.set", "invoices"],
+];
+---
+
+<div
+  class="site-card-inset"
+  role="img"
+  aria-label="The audit log page: who rolled back an app, granted access and set variables, in which app and when"
+>
+  <UiPiece title="Audit log" class="h-full">
+    <table class="site-table">
+      <thead>
+        <tr>
+          <th class="hidden @xs:table-cell">When</th>
+          <th>Person</th>
+          <th>Action</th>
+          <th class="hidden @md:table-cell">App</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          entries.map(([when, who, label, action, app]) => (
+            <tr>
+              <td class="hidden whitespace-nowrap text-secondary @xs:table-cell">{when}</td>
+              <td class="text-fg">{who}</td>
+              <td>
+                <div class="text-fg">{label}</div>
+                <div class="font-mono text-xs text-muted">{action}</div>
+              </td>
+              <td class="hidden font-mono text-fg @md:table-cell">{app}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </UiPiece>
+</div>

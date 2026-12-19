@@ -1,0 +1,37 @@
+---
+/**
+ * A feature section: a heading, a line or two, a link into the docs, and
+ * its illustration beside them on wide screens (on the right, or the left
+ * when flipped), under them otherwise, so the illustration keeps its room.
+ */
+import { ChevronRight, Icon } from "@nook/ui";
+
+interface Props {
+  id: string;
+  title: string;
+  copy: string;
+  href: string;
+  /** What the docs page is about, for the link's accessible name. */
+  topic: string;
+  /** Picture first on wide screens. */
+  flip?: boolean;
+}
+
+const { id, title, copy, href, topic, flip = false } = Astro.props;
+---
+
+<section id={id} class="site-section scroll-mt-20" aria-labelledby={`${id}-title`}>
+  <div class="site-frame site-inner grid items-center gap-12 xl:grid-cols-12 xl:gap-16">
+    <div class:list={["min-w-0 xl:col-span-5", flip && "xl:order-2"]}>
+      <h2 id={`${id}-title`} class="site-h2 max-w-md">{title}</h2>
+      <p class="site-copy mt-5 max-w-md">{copy}</p>
+      <a href={href} class="site-more mt-6">
+        Learn more<span class="sr-only"> about {topic}</span>
+        <Icon icon={ChevronRight} />
+      </a>
+    </div>
+    <div class:list={["min-w-0 xl:col-span-7", flip && "xl:order-1"]}>
+      <slot />
+    </div>
+  </div>
+</section>

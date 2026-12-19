@@ -3,3 +3,7 @@ test-results
 playwright-report
 package-lock.json
 .playwright
+website/dist
+website/.astro
+# Written by tools/docgen (Go's JSON encoder); make website-ref-check keeps it current.
+website/src/generated

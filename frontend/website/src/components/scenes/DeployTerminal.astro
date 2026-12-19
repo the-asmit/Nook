@@ -1,0 +1,22 @@
+---
+/**
+ * How it works, step two: what `nook deploy` prints (its real lines, from
+ * internal/cli). The scene shows them one by one; it explains that one
+ * command takes the folder all the way to live.
+ */
+---
+
+<div class="site-card-inset" data-scene="deploy">
+  <div
+    class="site-term h-full"
+    role="img"
+    aria-label="The terminal after nook deploy in expense-export: the folder is packed and uploaded, then deployment 3 is queued, built, deployed and live"
+  >
+    <p><span class="text-log-muted">$</span> nook deploy</p>
+    <p class="text-log-muted" data-part="l1">Packed 6 files into 41.3 KB (sha256 5c0a9e17d4b2).</p>
+    <p data-part="l2">Deployment #3 is queued.</p>
+    <p data-part="l3">Deployment #3 is building.</p>
+    <p data-part="l4">Deployment #3 is deploying.</p>
+    <p data-part="l5">Deployment #3 of expense-export is <span class="text-accent">live</span>.</p>
+  </div>
+</div>

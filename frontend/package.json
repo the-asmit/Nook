@@ -2,17 +2,18 @@
   "name": "nook-frontend",
   "private": true,
   "version": "0.0.0",
-  "description": "Nook's web frontends: the dashboard and the shared design layer",
+  "description": "Nook's web frontends: the dashboard, the website and the shared design layer",
   "type": "module",
   "engines": {
     "node": "26.13.1"
   },
   "workspaces": [
     "dashboard",
-    "packages/ui"
+    "packages/ui",
+    "website"
   ],
   "scripts": {
-    "lint": "eslint . --max-warnings=0 && prettier --check . && node scripts/check-text.mjs",
+    "lint": "eslint . --max-warnings=0 && prettier --check . && node scripts/check-text.mjs && node website/scripts/check-domains.mjs",
     "format": "prettier --write .",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
@@ -28,5 +29,9 @@
     "prettier": "3.10.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.73.0"
+  },
+  "overrides": {
+    "minimatch@^11.0.0": "11.0.10",
+    "css-what": "8.1.0"
   }
 }

@@ -1,0 +1,241 @@
+---
+import { getImage } from "astro:assets";
+
+import skyDark from "../assets/sky-dark.webp";
+import skyLight from "../assets/sky-light.webp";
+import Card from "../components/Card.astro";
+import CopyCommand from "../components/CopyCommand.astro";
+import Feature from "../components/Feature.astro";
+import Layered from "../components/Layered.astro";
+import Hero from "../components/hero/Hero.astro";
+import Rule from "../components/Rule.astro";
+import AccessScene from "../components/scenes/AccessScene.astro";
+import AppFiles from "../components/scenes/AppFiles.astro";
+import AuditLog from "../components/scenes/AuditLog.astro";
+import BackupScene from "../components/scenes/BackupScene.astro";
+import DeployTerminal from "../components/scenes/DeployTerminal.astro";
+import FailoverScene from "../components/scenes/FailoverScene.astro";
+import RollbackScene from "../components/scenes/RollbackScene.astro";
+import RootRefusal from "../components/scenes/RootRefusal.astro";
+import SealedEnv from "../components/scenes/SealedEnv.astro";
+import SignInCard from "../components/scenes/SignInCard.astro";
+import SleepScene from "../components/scenes/SleepScene.astro";
+import WorksWith from "../components/WorksWith.astro";
+import { docs } from "../content/links";
+import Base from "../layouts/Base.astro";
+import { installCommand } from "../../site.config.mjs";
+
+const sky = {
+  light: await getImage({ src: skyLight, width: 2400, format: "webp" }),
+  dark: await getImage({ src: skyDark, width: 2400, format: "webp" }),
+};
+---
+
+<Base
+  title="Nook"
+  description="Nook is a private cloud for your team's internal tools: deploy any app with a Dockerfile to servers you own, behind sign-in, asleep when idle and moved when a machine fails."
+>
+  <section class="relative isolate overflow-hidden" aria-labelledby="hero-title">
+    <img class="site-sky site-shot-light" src={sky.light.src} alt="" width="2400" height="1400" decoding="async" />
+    <img
+      class="site-sky site-shot-dark"
+      src={sky.dark.src}
+      alt=""
+      width="2400"
+      height="1400"
+      loading="lazy"
+      decoding="async"
+    />
+    <div class="site-frame site-inner pt-16 sm:pt-24 sm:text-center">
+      <h1 id="hero-title" class="site-h1 mx-auto max-w-3xl">A private cloud for your team's internal tools.</h1>
+      <p class="site-copy mx-auto mt-6 max-w-2xl">
+        Run the apps your team builds on servers you own. Nook gives each one a private address behind sign-in, lets it
+        sleep when nobody is using it and moves it when a machine fails.
+      </p>
+      <div class="mt-9 flex flex-wrap gap-3 sm:justify-center">
+        <a href="#install" class="site-pill site-pill-primary">Install Nook</a>
+        <a href={docs.home} class="site-pill site-pill-quiet">Read the docs</a>
+      </div>
+    </div>
+    <div class="site-frame mt-10 sm:mt-12">
+      <Hero />
+    </div>
+  </section>
+
+  <div class="site-framed">
+    <Rule />
+
+    <section id="how" class="site-section scroll-mt-20" aria-labelledby="how-title">
+      <div class="site-frame site-inner">
+        <div class="max-w-2xl sm:mx-auto sm:text-center">
+          <h2 id="how-title" class="site-h2">From a folder to a private address.</h2>
+          <p class="site-copy mt-5">
+            Nook builds your app from its Dockerfile, runs it on one of your machines and puts it behind your team's
+            sign-in. One command does all of it.
+          </p>
+        </div>
+        <ul class="site-cards mt-14" tabindex="0" aria-label="How it works, in three steps">
+          <Card
+            title="Describe your app"
+            caption="A Dockerfile and a short nook.toml: the port, a health check and the memory it may use."
+          >
+            <AppFiles />
+          </Card>
+          <Card
+            title="Run nook deploy"
+            caption="Nook uploads the folder, builds the image on a worker and releases it once its health check passes."
+          >
+            <DeployTerminal />
+          </Card>
+          <Card
+            title="Open it behind sign-in"
+            caption="Each app gets its own address. Visitors sign in with your team's accounts before they see anything."
+          >
+            <SignInCard />
+          </Card>
+        </ul>
+      </div>
+    </section>
+
+    <Rule />
+    <Feature
+      id="sleep"
+      title="Apps sleep when no one is using them."
+      copy="An app nobody has opened for a while stops and gives its memory back. The next visit wakes it: the visitor waits a moment instead of seeing an error."
+      href={docs.sleep}
+      topic="sleep and wake"
+    >
+      <Layered active="Apps" crumbs={["team", "Apps"]}>
+        <SleepScene />
+      </Layered>
+    </Feature>
+
+    <Rule />
+    <Feature
+      id="access"
+      title="Private by default."
+      copy="Every app sits behind sign-in. Choose who may open it: your workspace, only its admins, or guests you add by email. Public apps exist only where an admin allows them."
+      href={docs.access}
+      topic="access to apps"
+      flip
+    >
+      <Layered active="Apps" crumbs={["team", "Apps", "invoice-review", "Access"]} flip>
+        <AccessScene />
+      </Layered>
+    </Feature>
+
+    <Rule />
+    <Feature
+      id="failover"
+      title="A machine can fail. Your apps keep running."
+      copy="Every machine checks in every few seconds. When one goes quiet, Nook marks it suspect, then dead, and starts its apps on the machines that are left."
+      href={docs.failover}
+      topic="failover"
+    >
+      <Layered active="Nodes" crumbs={["Admin", "Nodes"]}>
+        <FailoverScene />
+      </Layered>
+    </Feature>
+
+    <Rule />
+    <Feature
+      id="databases"
+      title="A database for any app, backed up all the time."
+      copy="Ask for one and the app gets its own PostgreSQL database and a DATABASE_URL. Its changes reach your storage at least every minute, and if its machine dies, Nook restores it on another."
+      href={docs.databases}
+      topic="app databases"
+      flip
+    >
+      <Layered active="Apps" crumbs={["team", "Apps", "team-notes", "Database"]} flip>
+        <BackupScene />
+      </Layered>
+    </Feature>
+
+    <Rule />
+    <Feature
+      id="deploys"
+      title="Deploy with one command. Roll back with one click."
+      copy="Every deployment keeps its image. Rolling back releases an earlier one as a new deployment, with no rebuild, from the dashboard or the CLI."
+      href={docs.deployments}
+      topic="deployments and rollbacks"
+    >
+      <Layered active="Apps" crumbs={["team", "Apps", "standup-bot", "Deployments"]}>
+        <RollbackScene />
+      </Layered>
+    </Feature>
+
+    <Rule />
+    <section id="works-with" class="site-section scroll-mt-20" aria-labelledby="works-title">
+      <div class="site-frame site-inner">
+        <div class="max-w-2xl sm:mx-auto sm:text-center">
+          <h2 id="works-title" class="site-h2">Works with what you already run.</h2>
+          <p class="site-copy mt-5">
+            Any app with a Dockerfile, on Linux servers with Docker. People sign in with Google, GitHub or any OpenID
+            Connect provider.
+          </p>
+        </div>
+        <div class="mt-14">
+          <WorksWith />
+        </div>
+      </div>
+    </section>
+
+    <Rule />
+    <section id="security" class="site-section scroll-mt-20" aria-labelledby="security-title">
+      <div class="site-frame site-inner">
+        <div class="max-w-2xl sm:mx-auto sm:text-center">
+          <h2 id="security-title" class="site-h2">Safe to trust with internal data.</h2>
+          <p class="site-copy mt-5">
+            Nook treats the code it builds as hostile and keeps a record of every change people make.
+          </p>
+          <a href={docs.security} class="site-more mt-6">Read the security model</a>
+        </div>
+        <ul class="site-cards mt-14" tabindex="0" aria-label="Security, in three parts">
+          <Card
+            title="No root containers"
+            caption="An image that runs as root is refused before release. Containers drop every capability and get a network of their own."
+          >
+            <RootRefusal />
+          </Card>
+          <Card
+            title="Every change audited"
+            caption="Deploys, access, secrets and members are logged in the same transaction as the change. Admins filter the log by person, action, app and date."
+          >
+            <AuditLog />
+          </Card>
+          <Card
+            title="Secrets stay sealed"
+            caption="Values are encrypted with AES-256-GCM. A secret is never shown again, logged or returned by the API."
+          >
+            <SealedEnv />
+          </Card>
+        </ul>
+      </div>
+    </section>
+
+    <Rule />
+    <section id="install" class="relative isolate overflow-hidden scroll-mt-20" aria-labelledby="install-title">
+      <img class="site-sky-panel site-shot-light" src={sky.light.src} alt="" width="2400" height="1400" loading="lazy" decoding="async" />
+      <img class="site-sky-panel site-shot-dark" src={sky.dark.src} alt="" width="2400" height="1400" loading="lazy" decoding="async" />
+      <div class="site-frame site-inner py-24 text-center sm:py-32">
+        <h2 id="install-title" class="site-h2">Run Nook on your own servers.</h2>
+        <p class="site-copy mx-auto mt-5 max-w-xl">Start with one Linux server with Docker. Add machines when you need them.</p>
+        <div class="mx-auto mt-10 max-w-2xl text-left">
+          <CopyCommand command={installCommand} label="Copy the install command" />
+        </div>
+        <a href={docs.installation} class="site-more mt-8">Read the installation guide</a>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { initCopy } from "../scripts/copy";
+  import { initHero } from "../scripts/hero";
+  import { initScenes } from "../scripts/scene";
+  import { scenes } from "../scripts/scenes";
+
+  initHero();
+  initScenes(scenes);
+  initCopy();
+</script>

@@ -76,19 +76,22 @@ export function AppsUsage({
           total={Math.max(quota.max_memory_mb, 1)}
           label={`${memory(used.memory_mb)} of ${memory(quota.max_memory_mb)} reserved`}
         />
-        <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          {perApp
-            ? holding.slice(0, 3).map((a, i) => (
-                <span key={a.id} className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className={`size-2 rounded-sm ${["bg-fg", "bg-secondary", "bg-line-strong"][Math.min(i, 2)]}`}
-                  />
-                  {a.slug} {memory(a.memory_mb)}
-                </span>
-              ))
-            : null}
-          <span>Sleeping and stopped apps reserve none</span>
+        {perApp ? (
+          <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+            {holding.slice(0, 3).map((a, i) => (
+              <span key={a.id} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  className={`size-2 rounded-sm ${["bg-fg", "bg-secondary", "bg-line-strong"][Math.min(i, 2)]}`}
+                />
+                {a.slug} {memory(a.memory_mb)}
+              </span>
+            ))}
+          </p>
+        ) : null}
+        {/* Its own line, so it never wraps in between the legend's entries. */}
+        <p className={`${perApp ? "mt-1.5" : "mt-2.5"} text-xs text-muted`}>
+          Sleeping and stopped apps reserve none
         </p>
       </div>
       <div className="animate-row-in rounded-lg border border-line bg-surface px-5 py-4 shadow-card">

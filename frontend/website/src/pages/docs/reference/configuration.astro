@@ -1,0 +1,82 @@
+---
+import { docs } from "../../../content/links";
+import config from "../../../generated/config.json";
+import Docs from "../../../layouts/Docs.astro";
+import { variableId } from "../../../lib/reference";
+
+// Written from the Go code by tools/docgen (make website-ref); CI fails when
+// it is out of date, so this page always matches the code it documents.
+const groupId = (binary: string, group: string) =>
+  `${binary}-${group}`.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+const headings = config.binaries.flatMap((b) => [
+  { depth: 2, slug: b.name, text: b.name },
+  ...b.groups.map((g) => ({ depth: 3, slug: groupId(b.name, g.name), text: g.name })),
+]);
+const total = config.binaries.reduce((n, b) => n + b.groups.reduce((m, g) => m + g.variables.length, 0), 0);
+---
+
+<Docs
+  title="Configuration"
+  description="Every environment variable of nook-server, nook-gateway and nook-agent, with its type, default and purpose."
+  headings={headings}
+  wide
+>
+  <p>
+    Nook is configured only through environment variables, {total} in all. Each binary reads its own and refuses to
+    start when one is invalid, naming the variable. This page is written from the code itself, so it lists exactly
+    what this version reads.
+  </p>
+  <ul>
+    <li>
+      <strong>Files instead of values.</strong> Any variable can be given as a file: <code>NOOK_X_FILE=/run/secrets/x</code>{" "}
+      reads <code>NOOK_X</code> from that file. Use it for every secret.
+    </li>
+    <li>
+      <strong>Formats.</strong> Durations are written like <code>30s</code>, <code>15m</code> or <code>24h</code>; lists
+      are comma-separated; booleans are <code>true</code> or <code>false</code>.
+    </li>
+    <li>
+      <strong>Outside development</strong> (<code>NOOK_ENV=staging</code> or <code>production</code>) every connection
+      must use TLS; the <a href={docs.security}>security model</a> explains why.
+    </li>
+  </ul>
+  {
+    config.binaries.map((binary) => (
+      <>
+        <h2 id={binary.name}>{binary.name}</h2>
+        <p>{binary.summary}</p>
+        {binary.groups.map((group) => (
+          <>
+            <h3 id={groupId(binary.name, group.name)}>{group.name}</h3>
+            {"description" in group && group.description && <p>{group.description}</p>}
+            <dl class="site-ref-list">
+              {group.variables.map((v) => {
+                const id = variableId(binary.name, v.name);
+                const facts = [
+                  v.type,
+                  "default" in v && v.default !== undefined && v.default !== "" ? `default ${v.default}` : undefined,
+                ].filter(Boolean);
+                return (
+                  <div id={id} class="site-ref-item">
+                    <dt class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <a href={`#${id}`} class="site-ref-name">
+                        {v.name}
+                      </a>
+                      <span class="text-sm text-muted">
+                        {facts.join(" · ")}
+                        {"required" in v && v.required && <span class="text-fg"> · required</span>}
+                        {"secret" in v && v.secret && <span class="text-fg"> · secret</span>}
+                      </span>
+                    </dt>
+                    <dd class="mt-1.5 text-sm leading-6 break-words">{v.description}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </>
+        ))}
+      </>
+    ))
+  }
+</Docs>

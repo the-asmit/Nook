@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 	"net/netip"
+	"time"
 
 	"uuid"
 )
@@ -38,4 +39,98 @@ func (q *Queries) InsertAuditEntry(ctx context.Context, arg InsertAuditEntryPara
 		arg.Ip,
 	)
 	return err
+}
+
+const listAuditEntries = `-- name: ListAuditEntries :many
+SELECT a.id, a.workspace_id, w.slug AS workspace_slug, a.actor_user_id,
+       u.email AS actor_email, u.name AS actor_name,
+       a.action, a.target_type, a.target_id, a.metadata, a.ip, a.created_at
+FROM audit_log a
+LEFT JOIN users u ON u.id = a.actor_user_id
+LEFT JOIN workspaces w ON w.id = a.workspace_id
+WHERE ($1::uuid IS NULL OR a.workspace_id = $1::uuid)
+  AND ($2::citext = '' OR u.email = $2::citext)
+  AND ($3::text = '' OR a.action = $3::text)
+  AND ($4::text = '' OR split_part(a.action, '.', 1) = $4::text)
+  AND ($5::text = '' OR a.metadata->>'app' = $5::text
+       OR (a.target_type = 'app' AND a.metadata->>'slug' = $5::text))
+  AND ($6::timestamptz IS NULL OR a.created_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR a.created_at < $7::timestamptz)
+  AND ($8::uuid IS NULL OR a.id < $8::uuid)
+ORDER BY a.id DESC
+LIMIT $9
+`
+
+type ListAuditEntriesParams struct {
+	WorkspaceID *uuid.UUID
+	ActorEmail  string
+	Action      string
+	Area        string
+	App         string
+	Since       *time.Time
+	Until       *time.Time
+	BeforeID    *uuid.UUID
+	RowLimit    int32
+}
+
+type ListAuditEntriesRow struct {
+	ID            uuid.UUID
+	WorkspaceID   *uuid.UUID
+	WorkspaceSlug *string
+	ActorUserID   *uuid.UUID
+	ActorEmail    *string
+	ActorName     *string
+	Action        string
+	TargetType    string
+	TargetID      string
+	Metadata      []byte
+	Ip            *netip.Addr
+	CreatedAt     time.Time
+}
+
+// Newest first (ids are UUIDv7, so time-ordered), one page after
+// before_id. Empty filters match everything. An app is matched by slug:
+// entries about the app itself carry it as "slug", the rest as "app", so a
+// deleted app's history stays findable.
+func (q *Queries) ListAuditEntries(ctx context.Context, arg ListAuditEntriesParams) ([]ListAuditEntriesRow, error) {
+	rows, err := q.db.Query(ctx, listAuditEntries,
+		arg.WorkspaceID,
+		arg.ActorEmail,
+		arg.Action,
+		arg.Area,
+		arg.App,
+		arg.Since,
+		arg.Until,
+		arg.BeforeID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAuditEntriesRow{}
+	for rows.Next() {
+		var i ListAuditEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.WorkspaceSlug,
+			&i.ActorUserID,
+			&i.ActorEmail,
+			&i.ActorName,
+			&i.Action,
+			&i.TargetType,
+			&i.TargetID,
+			&i.Metadata,
+			&i.Ip,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

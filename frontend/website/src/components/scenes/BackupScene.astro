@@ -1,0 +1,51 @@
+---
+/**
+ * App databases: the database's changes (its WAL) go to storage
+ * continuously, a segment at least every minute, on top of a daily full
+ * backup. The scene shows segments being archived one after another; it
+ * explains continuous backup. Facts from docs/architecture (WAL-G,
+ * archive_timeout 60 s, daily base backups, 7 days, encrypted).
+ */
+import UiPiece from "../UiPiece.astro";
+
+// The strip of archived segments: the still picture has ten of twelve.
+const slots = 12;
+const archived = 10;
+---
+
+<div class="site-scene" data-scene="backups">
+  <div
+    role="img"
+    aria-label="An app's database: PostgreSQL, connected through DATABASE_URL. Its changes are archived continuously; the last one just now. A full backup runs daily and backups are kept 7 days, encrypted"
+  >
+    <UiPiece title="team-notes · Database">
+      <div class="px-5 py-4">
+        <dl class="grid grid-cols-2 gap-x-6">
+          <div class="min-w-0">
+            <dt class="text-muted">Engine</dt>
+            <dd class="mt-0.5 text-fg">PostgreSQL 18</dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-muted">Connection</dt>
+            <dd class="mt-0.5 font-mono text-fg">DATABASE_URL</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="border-t border-line px-5 py-4">
+        <div class="flex items-baseline justify-between gap-4">
+          <p class="font-medium text-fg">Backups</p>
+          <p class="text-muted">
+            Last WAL archived <span class="text-fg tabular-nums" data-part="age">just now</span>
+          </p>
+        </div>
+        <div class="site-wal mt-3" data-part="strip">
+          {Array.from({ length: slots }, (_, i) => <span data-state={i < archived ? "done" : "empty"} />)}
+        </div>
+        <div class="mt-4 grid gap-1.5 text-secondary">
+          <p>Full backup every day, the latest today at 03:00</p>
+          <p>Kept for 7 days, encrypted</p>
+        </div>
+      </div>
+    </UiPiece>
+  </div>
+</div>

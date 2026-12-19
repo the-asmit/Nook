@@ -1,0 +1,841 @@
+{
+  "programs": [
+    {
+      "name": "nook",
+      "summary": "Deploy and share internal tools on your Nook server",
+      "global_flags": [
+        {
+          "name": "output",
+          "shorthand": "o",
+          "type": "string",
+          "default": "text",
+          "usage": "output format: text or json"
+        },
+        {
+          "name": "server",
+          "type": "string",
+          "usage": "Nook server URL (overrides NOOK_SERVER and the saved login)"
+        },
+        {
+          "name": "workspace",
+          "shorthand": "w",
+          "type": "string",
+          "usage": "workspace slug (overrides NOOK_WORKSPACE, nook.toml and 'nook workspace use')"
+        }
+      ],
+      "commands": [
+        {
+          "path": "nook",
+          "usage": "nook",
+          "summary": "Deploy and share internal tools on your Nook server",
+          "subcommands": [
+            "nook access",
+            "nook admin",
+            "nook apps",
+            "nook build-logs",
+            "nook db",
+            "nook deploy",
+            "nook deployments",
+            "nook env",
+            "nook init",
+            "nook login",
+            "nook logout",
+            "nook logs",
+            "nook node",
+            "nook open",
+            "nook rollback",
+            "nook token",
+            "nook version",
+            "nook whoami",
+            "nook workspace"
+          ]
+        },
+        {
+          "path": "nook access",
+          "usage": "nook access",
+          "summary": "Show and manage who may open an app (admins and owners manage, members view)",
+          "subcommands": [
+            "nook access grant",
+            "nook access revoke",
+            "nook access set",
+            "nook access show"
+          ]
+        },
+        {
+          "path": "nook access grant",
+          "usage": "nook access grant \u003capp\u003e \u003cemail\u003e...",
+          "summary": "Give people access by email (members or not)"
+        },
+        {
+          "path": "nook access revoke",
+          "usage": "nook access revoke \u003capp\u003e \u003cemail\u003e",
+          "summary": "Remove a grant (takes effect within the gateway's access cache, 30 s by default)"
+        },
+        {
+          "path": "nook access set",
+          "usage": "nook access set \u003capp\u003e --mode workspace|restricted|public",
+          "summary": "Set the access mode",
+          "flags": [
+            {
+              "name": "mode",
+              "type": "string",
+              "usage": "workspace (members), restricted (admins, owners and grants) or public (anyone)"
+            }
+          ]
+        },
+        {
+          "path": "nook access show",
+          "usage": "nook access show \u003capp\u003e",
+          "summary": "Show the app's access mode and grants"
+        },
+        {
+          "path": "nook admin",
+          "usage": "nook admin",
+          "summary": "Instance administration",
+          "subcommands": [
+            "nook admin db",
+            "nook admin quota",
+            "nook admin users"
+          ]
+        },
+        {
+          "path": "nook admin db",
+          "usage": "nook admin db",
+          "summary": "The app database server: status, planned failover, removing replaced servers",
+          "subcommands": [
+            "nook admin db failover",
+            "nook admin db remove",
+            "nook admin db status"
+          ]
+        },
+        {
+          "path": "nook admin db failover",
+          "usage": "nook admin db failover --to \u003cnode\u003e",
+          "summary": "Move the server to another node (clean stop, final archive, restore: no data lost)",
+          "flags": [
+            {
+              "name": "no-wait",
+              "type": "bool",
+              "usage": "return once the move has started"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "30m0s",
+              "usage": "how long to wait for the server to run on the node"
+            },
+            {
+              "name": "to",
+              "type": "string",
+              "usage": "the node to move the server to"
+            }
+          ]
+        },
+        {
+          "path": "nook admin db remove",
+          "usage": "nook admin db remove \u003cserver-id\u003e",
+          "summary": "Delete a replaced server's container and volume on its node"
+        },
+        {
+          "path": "nook admin db status",
+          "usage": "nook admin db status",
+          "summary": "Show the server, its archiving and backups, and its generations"
+        },
+        {
+          "path": "nook admin quota",
+          "usage": "nook admin quota",
+          "summary": "Show and set a workspace's quota",
+          "subcommands": [
+            "nook admin quota get",
+            "nook admin quota set"
+          ]
+        },
+        {
+          "path": "nook admin quota get",
+          "usage": "nook admin quota get \u003cworkspace\u003e",
+          "summary": "Show a workspace's quota"
+        },
+        {
+          "path": "nook admin quota set",
+          "usage": "nook admin quota set \u003cworkspace\u003e --max-apps N --max-builds N [--max-memory MB] [--max-databases N]",
+          "summary": "Override a workspace's quota",
+          "flags": [
+            {
+              "name": "max-apps",
+              "type": "int32",
+              "default": "-1",
+              "usage": "maximum number of apps"
+            },
+            {
+              "name": "max-builds",
+              "type": "int32",
+              "default": "-1",
+              "usage": "maximum concurrent builds"
+            },
+            {
+              "name": "max-databases",
+              "type": "int32",
+              "default": "-1",
+              "usage": "app databases the workspace may have (default: keep)"
+            },
+            {
+              "name": "max-memory",
+              "type": "int32",
+              "default": "-1",
+              "usage": "memory (MB) the workspace's running apps may reserve (default: keep)"
+            }
+          ]
+        },
+        {
+          "path": "nook admin users",
+          "usage": "nook admin users",
+          "summary": "List, disable and enable users",
+          "subcommands": [
+            "nook admin users disable",
+            "nook admin users enable",
+            "nook admin users list"
+          ]
+        },
+        {
+          "path": "nook admin users disable",
+          "usage": "nook admin users disable \u003cemail\u003e",
+          "summary": "Disable a user and revoke all their sessions and API tokens"
+        },
+        {
+          "path": "nook admin users enable",
+          "usage": "nook admin users enable \u003cemail\u003e",
+          "summary": "Re-enable a disabled user"
+        },
+        {
+          "path": "nook admin users list",
+          "usage": "nook admin users list",
+          "summary": "List users",
+          "flags": [
+            {
+              "name": "email",
+              "type": "string",
+              "usage": "show only this email address"
+            }
+          ]
+        },
+        {
+          "path": "nook apps",
+          "usage": "nook apps",
+          "summary": "Create, list, inspect, stop, start and delete apps",
+          "subcommands": [
+            "nook apps create",
+            "nook apps delete",
+            "nook apps info",
+            "nook apps list",
+            "nook apps start",
+            "nook apps stop",
+            "nook apps wake"
+          ]
+        },
+        {
+          "path": "nook apps create",
+          "usage": "nook apps create [slug]",
+          "summary": "Create an app (settings from nook.toml when present)"
+        },
+        {
+          "path": "nook apps delete",
+          "usage": "nook apps delete \u003cslug\u003e",
+          "summary": "Delete an app with its images and history (workspace admins)",
+          "flags": [
+            {
+              "name": "yes",
+              "type": "bool",
+              "usage": "confirm the deletion"
+            }
+          ]
+        },
+        {
+          "path": "nook apps info",
+          "usage": "nook apps info \u003cslug\u003e",
+          "summary": "Show an app: desired state, live deployment, instance, node, restarts, last error"
+        },
+        {
+          "path": "nook apps list",
+          "usage": "nook apps list",
+          "summary": "List the workspace's apps"
+        },
+        {
+          "path": "nook apps start",
+          "usage": "nook apps start \u003cslug\u003e",
+          "summary": "Start a stopped or crashed app"
+        },
+        {
+          "path": "nook apps stop",
+          "usage": "nook apps stop \u003cslug\u003e",
+          "summary": "Stop an app (it stays stopped until started)"
+        },
+        {
+          "path": "nook apps wake",
+          "usage": "nook apps wake \u003cslug\u003e",
+          "summary": "Wake a sleeping app and wait until it runs",
+          "flags": [
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "2m0s",
+              "usage": "how long to wait for the app to run"
+            }
+          ]
+        },
+        {
+          "path": "nook build-logs",
+          "usage": "nook build-logs \u003capp\u003e [number]",
+          "summary": "Show a deployment's build log (default: the latest)",
+          "flags": [
+            {
+              "name": "follow",
+              "shorthand": "f",
+              "type": "bool",
+              "usage": "follow the log until the build ends"
+            }
+          ]
+        },
+        {
+          "path": "nook db",
+          "usage": "nook db",
+          "summary": "Give an app a PostgreSQL database; inspect, rotate, dump or delete it",
+          "subcommands": [
+            "nook db create",
+            "nook db delete",
+            "nook db dump",
+            "nook db info",
+            "nook db rotate-password"
+          ]
+        },
+        {
+          "path": "nook db create",
+          "usage": "nook db create \u003capp\u003e",
+          "summary": "Create a database for the app (it gets DATABASE_URL and is redeployed)",
+          "flags": [
+            {
+              "name": "no-wait",
+              "type": "bool",
+              "usage": "return at once instead of waiting until the database is ready"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "5m0s",
+              "usage": "how long to wait (the first database also starts the server)"
+            }
+          ]
+        },
+        {
+          "path": "nook db delete",
+          "usage": "nook db delete \u003capp\u003e --yes",
+          "summary": "Drop the app's database and role (backups age out)",
+          "flags": [
+            {
+              "name": "yes",
+              "type": "bool",
+              "usage": "confirm that the data is to be destroyed"
+            }
+          ]
+        },
+        {
+          "path": "nook db dump",
+          "usage": "nook db dump \u003capp\u003e",
+          "summary": "Export the app's database as SQL (to standard output or --file)",
+          "flags": [
+            {
+              "name": "file",
+              "shorthand": "f",
+              "type": "string",
+              "usage": "write the dump to this file (mode 0600) instead of standard output"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "1h0m0s",
+              "usage": "how long to wait for the dump"
+            }
+          ]
+        },
+        {
+          "path": "nook db info",
+          "usage": "nook db info \u003capp\u003e",
+          "summary": "Show the app's database: size, connections, server, archiving and backups"
+        },
+        {
+          "path": "nook db rotate-password",
+          "usage": "nook db rotate-password \u003capp\u003e",
+          "summary": "Give the app's database role a new password (the app is redeployed)"
+        },
+        {
+          "path": "nook deploy",
+          "usage": "nook deploy",
+          "summary": "Package the project, build its image and release it",
+          "description": "Packages the folder (honoring .dockerignore and .nookignore), uploads it straight to storage, queues a build, then follows the build and the rollout until the new version is live (it passes its health check and replaces the previous one). Exits non-zero if the build or the release fails; a failed release leaves the previous version serving.",
+          "flags": [
+            {
+              "name": "app",
+              "type": "string",
+              "usage": "app slug (default: app in nook.toml)"
+            },
+            {
+              "name": "dir",
+              "type": "string",
+              "default": ".",
+              "usage": "project folder"
+            },
+            {
+              "name": "max-size",
+              "type": "int64",
+              "default": "209715200",
+              "usage": "largest source archive to upload, in bytes"
+            },
+            {
+              "name": "no-follow",
+              "type": "bool",
+              "usage": "return once the build is queued"
+            }
+          ]
+        },
+        {
+          "path": "nook deployments",
+          "usage": "nook deployments",
+          "summary": "List and cancel an app's deployments",
+          "subcommands": [
+            "nook deployments cancel",
+            "nook deployments list"
+          ]
+        },
+        {
+          "path": "nook deployments cancel",
+          "usage": "nook deployments cancel \u003capp\u003e \u003cnumber\u003e",
+          "summary": "Cancel a queued or running deployment"
+        },
+        {
+          "path": "nook deployments list",
+          "usage": "nook deployments list \u003capp\u003e",
+          "summary": "List an app's deployments, newest first"
+        },
+        {
+          "path": "nook env",
+          "usage": "nook env",
+          "summary": "Manage an app's environment variables and secrets",
+          "subcommands": [
+            "nook env list",
+            "nook env set",
+            "nook env unset"
+          ]
+        },
+        {
+          "path": "nook env list",
+          "usage": "nook env list \u003capp\u003e",
+          "summary": "List variables (secret values are never shown)"
+        },
+        {
+          "path": "nook env set",
+          "usage": "nook env set \u003capp\u003e KEY=VALUE [KEY=VALUE...]",
+          "summary": "Set variables and release them (no rebuild); --secret needs a workspace admin",
+          "description": "Sets variables and, if the app is live, rolls out a new deployment of the same image with the new environment. Use --secret for credentials: secret values are encrypted and never shown again. Give a value as KEY=- to read it from standard input (keeps it out of shell history).",
+          "flags": [
+            {
+              "name": "no-follow",
+              "type": "bool",
+              "usage": "return without waiting for the new deployment"
+            },
+            {
+              "name": "secret",
+              "type": "bool",
+              "usage": "store the values as secrets (workspace admins and owners)"
+            }
+          ]
+        },
+        {
+          "path": "nook env unset",
+          "usage": "nook env unset \u003capp\u003e KEY",
+          "summary": "Remove a variable and release the change",
+          "flags": [
+            {
+              "name": "no-follow",
+              "type": "bool",
+              "usage": "return without waiting for the new deployment"
+            }
+          ]
+        },
+        {
+          "path": "nook init",
+          "usage": "nook init",
+          "summary": "Write nook.toml for the project in the current folder",
+          "flags": [
+            {
+              "name": "app",
+              "type": "string",
+              "usage": "app slug (default: derived from the folder name)"
+            },
+            {
+              "name": "cpu",
+              "type": "int32",
+              "default": "500",
+              "usage": "CPU limit in millicores (1000 = one CPU)"
+            },
+            {
+              "name": "force",
+              "type": "bool",
+              "usage": "overwrite an existing nook.toml"
+            },
+            {
+              "name": "health-check-path",
+              "type": "string",
+              "default": "/",
+              "usage": "path that answers 2xx when the app is healthy"
+            },
+            {
+              "name": "memory",
+              "type": "int32",
+              "default": "256",
+              "usage": "memory limit in MB"
+            },
+            {
+              "name": "port",
+              "type": "int32",
+              "default": "8080",
+              "usage": "port the app listens on"
+            }
+          ]
+        },
+        {
+          "path": "nook login",
+          "usage": "nook login [server-url]",
+          "summary": "Sign in to a Nook server from this device",
+          "description": "Starts a device login: the CLI shows a code, you approve it in your browser (signing in there if needed), and the CLI receives an API token it saves locally.",
+          "flags": [
+            {
+              "name": "no-browser",
+              "type": "bool",
+              "usage": "do not try to open a browser"
+            }
+          ]
+        },
+        {
+          "path": "nook logout",
+          "usage": "nook logout",
+          "summary": "Revoke this device's API token and forget it"
+        },
+        {
+          "path": "nook logs",
+          "usage": "nook logs \u003capp\u003e",
+          "summary": "Show the app's runtime output",
+          "flags": [
+            {
+              "name": "follow",
+              "shorthand": "f",
+              "type": "bool",
+              "usage": "keep streaming new output"
+            },
+            {
+              "name": "since",
+              "type": "string",
+              "usage": "only output newer than this (10m, 1h, or an RFC 3339 time)"
+            },
+            {
+              "name": "tail",
+              "type": "int",
+              "default": "200",
+              "usage": "lines from the end to start with (0: all retained output)"
+            }
+          ]
+        },
+        {
+          "path": "nook node",
+          "usage": "nook node",
+          "summary": "Manage worker nodes (instance admins)",
+          "subcommands": [
+            "nook node drain",
+            "nook node inspect",
+            "nook node join-token",
+            "nook node label",
+            "nook node list",
+            "nook node remove",
+            "nook node undrain"
+          ]
+        },
+        {
+          "path": "nook node drain",
+          "usage": "nook node drain \u003cname|id\u003e",
+          "summary": "Move every app off a node (zero downtime) and place nothing new on it",
+          "flags": [
+            {
+              "name": "no-wait",
+              "type": "bool",
+              "usage": "return once the node is draining instead of waiting for its apps to move"
+            },
+            {
+              "name": "timeout",
+              "type": "duration",
+              "default": "10m0s",
+              "usage": "how long to wait for the apps to move"
+            }
+          ]
+        },
+        {
+          "path": "nook node inspect",
+          "usage": "nook node inspect \u003cname|id\u003e",
+          "summary": "Show live Docker information from a node's agent"
+        },
+        {
+          "path": "nook node join-token",
+          "usage": "nook node join-token",
+          "summary": "Create, list and revoke node join tokens",
+          "subcommands": [
+            "nook node join-token create",
+            "nook node join-token list",
+            "nook node join-token revoke"
+          ]
+        },
+        {
+          "path": "nook node join-token create",
+          "usage": "nook node join-token create",
+          "summary": "Create a join token and print the command to run on the new node",
+          "flags": [
+            {
+              "name": "expires",
+              "type": "duration",
+              "default": "0s",
+              "usage": "token lifetime, e.g. 1h or 30m (default: the server's NOOK_JOIN_TOKEN_TTL)"
+            },
+            {
+              "name": "max-uses",
+              "type": "int32",
+              "default": "1",
+              "usage": "how many nodes may join with this token"
+            }
+          ]
+        },
+        {
+          "path": "nook node join-token list",
+          "usage": "nook node join-token list",
+          "summary": "List recent join tokens (never the secrets)"
+        },
+        {
+          "path": "nook node join-token revoke",
+          "usage": "nook node join-token revoke \u003ctoken-id\u003e",
+          "summary": "Revoke a join token"
+        },
+        {
+          "path": "nook node label",
+          "usage": "nook node label \u003cname|id\u003e key=value... | key-...",
+          "summary": "Set or remove node labels (nook.database=true prefers the node for the app database server)"
+        },
+        {
+          "path": "nook node list",
+          "usage": "nook node list",
+          "summary": "List worker nodes"
+        },
+        {
+          "path": "nook node remove",
+          "usage": "nook node remove \u003cname|id\u003e",
+          "summary": "Remove a node: revoke its certificates and disconnect its agent"
+        },
+        {
+          "path": "nook node undrain",
+          "usage": "nook node undrain \u003cname|id\u003e",
+          "summary": "Make a drained node available again"
+        },
+        {
+          "path": "nook open",
+          "usage": "nook open \u003capp\u003e",
+          "summary": "Open the app's URL in the browser"
+        },
+        {
+          "path": "nook rollback",
+          "usage": "nook rollback \u003capp\u003e",
+          "summary": "Release an earlier deployment again, with the environment it had",
+          "description": "Rolls back to the previous live deployment, or to --to \u003cnumber\u003e. The image and the environment snapshot of that deployment are released as a new deployment, with the usual health check.",
+          "flags": [
+            {
+              "name": "no-follow",
+              "type": "bool",
+              "usage": "return without waiting for the rollout"
+            },
+            {
+              "name": "to",
+              "type": "int32",
+              "default": "0",
+              "usage": "deployment number to release again (default: the previous live one)"
+            }
+          ]
+        },
+        {
+          "path": "nook token",
+          "usage": "nook token",
+          "summary": "Manage API tokens for scripts and CI",
+          "subcommands": [
+            "nook token create",
+            "nook token list",
+            "nook token revoke"
+          ]
+        },
+        {
+          "path": "nook token create",
+          "usage": "nook token create",
+          "summary": "Create an API token (shown once)",
+          "flags": [
+            {
+              "name": "expires-in-days",
+              "type": "int",
+              "default": "0",
+              "usage": "expire after this many days (1-366; default: never)"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "usage": "token name, e.g. \"github-actions\" (required)"
+            }
+          ]
+        },
+        {
+          "path": "nook token list",
+          "usage": "nook token list",
+          "summary": "List your API tokens (never shows the secrets)"
+        },
+        {
+          "path": "nook token revoke",
+          "usage": "nook token revoke \u003ctoken-id\u003e",
+          "summary": "Revoke one of your API tokens"
+        },
+        {
+          "path": "nook version",
+          "usage": "nook version",
+          "summary": "Print the CLI version"
+        },
+        {
+          "path": "nook whoami",
+          "usage": "nook whoami",
+          "summary": "Show the signed-in user"
+        },
+        {
+          "path": "nook workspace",
+          "usage": "nook workspace",
+          "summary": "List, create and select workspaces",
+          "subcommands": [
+            "nook workspace create",
+            "nook workspace list",
+            "nook workspace use"
+          ]
+        },
+        {
+          "path": "nook workspace create",
+          "usage": "nook workspace create \u003cslug\u003e",
+          "summary": "Create a workspace you own",
+          "flags": [
+            {
+              "name": "name",
+              "type": "string",
+              "usage": "display name (default: the slug)"
+            }
+          ]
+        },
+        {
+          "path": "nook workspace list",
+          "usage": "nook workspace list",
+          "summary": "List your workspaces"
+        },
+        {
+          "path": "nook workspace use",
+          "usage": "nook workspace use \u003cslug\u003e",
+          "summary": "Make a workspace the default for later commands"
+        }
+      ]
+    },
+    {
+      "name": "nook-agent",
+      "summary": "Nook worker node agent",
+      "commands": [
+        {
+          "path": "nook-agent",
+          "usage": "nook-agent",
+          "summary": "Nook worker node agent",
+          "subcommands": [
+            "nook-agent firewall",
+            "nook-agent join",
+            "nook-agent run",
+            "nook-agent version"
+          ],
+          "flags": [
+            {
+              "name": "version",
+              "type": "bool",
+              "usage": "print version information and exit"
+            }
+          ]
+        },
+        {
+          "path": "nook-agent firewall",
+          "usage": "nook-agent firewall",
+          "summary": "Show or remove the egress firewall for app and build containers",
+          "subcommands": [
+            "nook-agent firewall remove",
+            "nook-agent firewall rules"
+          ]
+        },
+        {
+          "path": "nook-agent firewall remove",
+          "usage": "nook-agent firewall remove",
+          "summary": "Remove the egress rules from this node (when it leaves Nook)"
+        },
+        {
+          "path": "nook-agent firewall rules",
+          "usage": "nook-agent firewall rules",
+          "summary": "Print the iptables rules the agent installs"
+        },
+        {
+          "path": "nook-agent join",
+          "usage": "nook-agent join --server \u003chost:port\u003e --token \u003ctoken\u003e --ca-hash sha256:\u003chex\u003e",
+          "summary": "Join this machine to a Nook installation",
+          "description": "Enrolls this machine as a worker node. Get the exact command from `nook node join-token create`. The token may also be given in NOOK_JOIN_TOKEN to keep it out of the process list.",
+          "flags": [
+            {
+              "name": "ca-hash",
+              "type": "string",
+              "usage": "expected CA fingerprint, sha256:\u003chex\u003e"
+            },
+            {
+              "name": "labels",
+              "type": "string",
+              "usage": "node labels, k=v,k2=v2"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "usage": "node name (default: derived from the hostname)"
+            },
+            {
+              "name": "server",
+              "type": "string",
+              "usage": "control-plane gRPC address, host:port"
+            },
+            {
+              "name": "state-dir",
+              "type": "string",
+              "default": "/var/lib/nook-agent",
+              "usage": "directory for the node identity"
+            },
+            {
+              "name": "token",
+              "type": "string",
+              "usage": "join token (nook_join_...)"
+            }
+          ]
+        },
+        {
+          "path": "nook-agent run",
+          "usage": "nook-agent run",
+          "summary": "Run the agent (keeps the node connected to the control plane)"
+        },
+        {
+          "path": "nook-agent version",
+          "usage": "nook-agent version",
+          "summary": "Print version information"
+        }
+      ]
+    }
+  ]
+}

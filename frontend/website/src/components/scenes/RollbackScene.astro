@@ -1,0 +1,58 @@
+---
+/**
+ * Rollback, on the deployments list: rolling back to #8 creates
+ * deployment #10 from #8's image (no build) and it goes live. The scene
+ * explains what a rollback is. Labels from pages/app/Deployments.tsx.
+ */
+import UiPiece from "../UiPiece.astro";
+import Status from "../Status.astro";
+
+const rows = [
+  { n: 9, kind: "Build", image: "4c1e83a0", part: "d9" },
+  { n: 8, kind: "Build", image: "9b1e04c7", part: "d8", target: true },
+  { n: 7, kind: "Build", image: "2d07f1b5" },
+];
+---
+
+<div class="site-scene" data-scene="rollback">
+  <div
+    role="img"
+    aria-label="The deployments list: deployment 10, a rollback to 8 that reuses 8's image, is live; 9 is superseded"
+  >
+    <UiPiece title="standup-bot · Deployments">
+      <table class="site-table">
+        <thead>
+          <tr><th>Deployment</th><th>Kind</th><th class="hidden @md:table-cell">Status</th><th class="hidden @2xl:table-cell">Image</th><th class="text-right"><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          <tr class="site-swap" data-part="d10">
+            <td class="font-medium whitespace-nowrap text-fg">#10</td>
+            <td class="whitespace-nowrap text-secondary">Rollback to #8</td>
+            <td class="hidden @md:table-cell"><Status tone="live" label="Live" part="d10-status" /></td>
+            <td class="hidden font-mono text-secondary @2xl:table-cell">sha256:9b1e04c7</td>
+            <td></td>
+          </tr>
+          {
+            rows.map((r) => (
+              <tr>
+                <td class="font-medium whitespace-nowrap text-fg">#{r.n}</td>
+                <td class="whitespace-nowrap text-secondary">{r.kind}</td>
+                <td class="hidden @md:table-cell">
+                  <Status tone="off" label="Superseded" part={r.part ? `${r.part}-status` : undefined} />
+                </td>
+                <td class="hidden font-mono text-secondary @2xl:table-cell">sha256:{r.image}</td>
+                <td class="text-right">
+                  {r.target ? (
+                    <span class="site-fake-button site-fake-button-sm" data-part="rollback">
+                      Roll back
+                    </span>
+                  ) : null}
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </UiPiece>
+  </div>
+</div>

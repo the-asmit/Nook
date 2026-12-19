@@ -1,0 +1,13 @@
+---
+import { Icon, Search } from "@nook/ui";
+---
+
+<!--
+  Opens the docs search. Hidden until the docs script runs, because
+  searching needs it; the sidebar still lists every page.
+-->
+<button type="button" data-search-open hidden aria-label="Search the docs" class="site-search-button">
+  <Icon icon={Search} className="text-muted" />
+  <span class="flex-1 truncate text-left">Search</span>
+  <kbd class="site-kbd" data-search-key>Ctrl K</kbd>
+</button>

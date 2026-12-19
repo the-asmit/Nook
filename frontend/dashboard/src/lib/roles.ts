@@ -30,6 +30,7 @@ export const rules = {
   renameWorkspace: { role: "admin", reason: "Only workspace admins and owners can rename the workspace." },
   deleteWorkspace: { role: "owner", reason: "Only owners can delete the workspace." },
   grantOwner: { role: "owner", reason: "Only owners can grant or remove the owner role." },
+  viewAuditLog: { role: "admin", reason: "Only workspace admins and owners can see the audit log." },
 } as const satisfies Record<string, { role: Role; reason: string }>;
 
 export type Rule = keyof typeof rules;

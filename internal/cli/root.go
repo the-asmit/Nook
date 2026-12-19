@@ -197,3 +197,9 @@ func dash(s string) string {
 	}
 	return s
 }
+
+// Command returns the nook command tree for app, without running it; the
+// website's CLI reference is generated from it.
+func Command(app *App) *cobra.Command {
+	return (&runner{app: app}).rootCommand()
+}

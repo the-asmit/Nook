@@ -50,6 +50,8 @@ tags:
     description: Personal API tokens for the CLI, scripts and CI.
   - name: admin
     description: Installation-wide user management (instance administrators only).
+  - name: audit
+    description: The read-only audit log (workspace admins and owners, instance administrators).
   - name: nodes
     description: Worker nodes and join tokens (instance administrators only).
   - name: apps
@@ -1172,6 +1174,41 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/workspaces/{slug}/audit:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    get:
+      tags: [audit]
+      operationId: listWorkspaceAuditLog
+      summary: The workspace's audit log, newest first (admins and owners)
+      description: |
+        Read-only. Every security-relevant change to the workspace and its
+        apps, written in the same transaction as the change. A non-member
+        gets 404; a member who is not an admin or owner gets 403. Entries
+        carry no IP address, and details about other workspaces are left out.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/AuditActor"
+        - $ref: "#/components/parameters/AuditAction"
+        - $ref: "#/components/parameters/AuditApp"
+        - $ref: "#/components/parameters/AuditSince"
+        - $ref: "#/components/parameters/AuditUntil"
+      responses:
+        "200":
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/v1/workspaces/{slug}/usage:
     parameters:
       - $ref: "#/components/parameters/Slug"
@@ -1948,6 +1985,40 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /api/v1/admin/audit:
+    get:
+      tags: [admin, audit]
+      operationId: listAuditLog
+      summary: The installation's audit log, newest first (instance admins)
+      description: |
+        Read-only. Every workspace's entries and the installation-wide ones
+        (sign-ins, nodes, settings), with the address each action came from.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: workspace
+          in: query
+          description: Only this workspace's entries (none if no workspace has this slug).
+          schema: { $ref: "#/components/schemas/Slug" }
+        - $ref: "#/components/parameters/AuditActor"
+        - $ref: "#/components/parameters/AuditAction"
+        - $ref: "#/components/parameters/AuditApp"
+        - $ref: "#/components/parameters/AuditSince"
+        - $ref: "#/components/parameters/AuditUntil"
+      responses:
+        "200":
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /api/v1/admin/workspaces:
     get:
       tags: [admin]
@@ -2342,6 +2413,31 @@ components:
       in: path
       required: true
       schema: { type: integer, minimum: 1 }
+    AuditActor:
+      name: actor
+      in: query
+      description: Only the actions of the person with this email address.
+      schema: { type: string, maxLength: 254 }
+    AuditAction:
+      name: action
+      in: query
+      description: 'One action ("deployment.rollback") or an area, the part before the dot ("deployment").'
+      schema: { type: string, pattern: '^[a-z_]{1,32}(\.[a-z_]{1,32})?$' }
+    AuditApp:
+      name: app
+      in: query
+      description: Only entries about the app with this slug, including a deleted app of that name.
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$" }
+    AuditSince:
+      name: since
+      in: query
+      description: Only entries at or after this time.
+      schema: { type: string, format: date-time }
+    AuditUntil:
+      name: until
+      in: query
+      description: Only entries before this time.
+      schema: { type: string, format: date-time }
     Cursor:
       name: cursor
       in: query
@@ -2571,6 +2667,35 @@ components:
             avatar_url: { type: string }
         role: { $ref: "#/components/schemas/Role" }
         joined_at: { type: string, format: date-time }
+    AuditEntry:
+      type: object
+      required: [id, created_at, workspace, actor, action, target_type, target_id, metadata, ip]
+      properties:
+        id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        workspace:
+          type: [string, "null"]
+          description: The workspace's slug; null for installation-wide actions and deleted workspaces.
+        actor:
+          description: Who acted; null when Nook acted itself (an eviction, a cleanup).
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, email, name]
+              properties:
+                id: { type: string, format: uuid }
+                email: { type: string }
+                name: { type: string }
+        action: { type: string, description: 'The action, e.g. "deployment.rollback". Names never change.' }
+        target_type: { type: string }
+        target_id: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+          description: The action's details. Never holds a secret.
+        ip:
+          type: [string, "null"]
+          description: The address the action came from; instance administrators only.
     Invitation:
       type: object
       required: [id, email, role, invited_by, created_at, expires_at]

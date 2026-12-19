@@ -1,0 +1,41 @@
+---
+/**
+ * What floats over the hero's apps list, each a real dashboard piece:
+ * leave-tracker's newest deployment as its page shows it (a Panel with the
+ * deploy timeline, PhaseBar), the row menu that copies an address
+ * (AppRowActions' items, in the Menu's glossy layer) and the toast that
+ * confirms it (ToastProvider's look). The markup shows the still picture:
+ * deployment 8, live.
+ */
+import { DeployPanel } from "./parts";
+
+const menu = ["Open app", "Stop", "Copy address", "Settings"];
+---
+
+<div class="site-hero-card">
+  <DeployPanel />
+</div>
+<div class="site-hero-menu nook-gloss site-collapse is-hidden" data-part="menu">
+  {
+    menu.map((m) => (
+      <span
+        class:list={[
+          "flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm transition-colors duration-150",
+          m === "Stop" ? "text-bad" : "text-secondary",
+        ]}
+        data-part={m === "Copy address" ? "menu-copy" : undefined}
+      >
+        {m}
+      </span>
+    ))
+  }
+</div>
+<div class="site-hero-toast">
+  <div
+    class="nook-gloss site-collapse is-hidden flex items-start gap-2.5 rounded-lg px-4 py-3 text-sm text-fg"
+    data-part="toast"
+  >
+    <span aria-hidden="true" class="mt-1.5 size-2 shrink-0 rounded-full bg-ok"></span>
+    <span>Address copied</span>
+  </div>
+</div>

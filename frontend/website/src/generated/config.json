@@ -1,0 +1,1406 @@
+{
+  "binaries": [
+    {
+      "name": "nook-server",
+      "summary": "The control plane: API, dashboard, scheduler and failover.",
+      "groups": [
+        {
+          "name": "General",
+          "variables": [
+            {
+              "name": "NOOK_ENV",
+              "type": "string",
+              "required": true,
+              "description": "Development, staging or production. Outside development every connection must use TLS (HTTPS, Postgres, Redis and the identity providers)."
+            },
+            {
+              "name": "NOOK_PUBLIC_URL",
+              "type": "string",
+              "required": true,
+              "description": "The address people use in their browsers, e.g. https://nook.example.com. Cookies, CSRF checks, the OIDC redirect URL and the device-flow verification URL all derive from it."
+            },
+            {
+              "name": "NOOK_APPS_BASE_URL",
+              "type": "string",
+              "required": true,
+              "description": "The apps domain with scheme and port, e.g. https://apps.example.com; app URLs are \u003capp\u003e--\u003cworkspace\u003e.\u003cdomain\u003e."
+            },
+            {
+              "name": "NOOK_GATEWAY_SECRET",
+              "type": "secret",
+              "required": true,
+              "secret": true,
+              "description": "Authenticates the gateways on the internal API."
+            },
+            {
+              "name": "NOOK_LEADER_RETRY_INTERVAL",
+              "type": "duration",
+              "default": "2s",
+              "description": "How often a follower tries to become the leader that runs the failure detector, and how often the leader verifies its lock; it bounds how long a failover takes."
+            },
+            {
+              "name": "NOOK_INVITATION_TTL",
+              "type": "duration",
+              "default": "168h",
+              "description": "How long a workspace invitation stays open."
+            },
+            {
+              "name": "NOOK_QUOTA_MAX_OWNED_WORKSPACES",
+              "type": "integer",
+              "default": "10",
+              "description": "Caps the team workspaces one user can own. Quotas are per workspace, so this bounds what one user can claim."
+            },
+            {
+              "name": "NOOK_API_WRITES_PER_MINUTE",
+              "type": "integer",
+              "default": "600",
+              "description": "Limits each user's state-changing API requests; generous, so only a runaway script meets it (429 with Retry-After)."
+            },
+            {
+              "name": "NOOK_ALLOW_PLAINTEXT_INTERNAL",
+              "type": "boolean",
+              "default": "false",
+              "description": "Permits non-TLS Postgres and Redis connections outside development when they target internal hosts."
+            },
+            {
+              "name": "NOOK_READINESS_TIMEOUT",
+              "type": "duration",
+              "default": "2s",
+              "description": "Bounds each dependency probe made by /readyz."
+            },
+            {
+              "name": "NOOK_STARTUP_TIMEOUT",
+              "type": "duration",
+              "default": "30s",
+              "description": "Bounds waiting for Postgres, Redis and the identity provider at startup."
+            },
+            {
+              "name": "NOOK_MIGRATION_TIMEOUT",
+              "type": "duration",
+              "default": "2m",
+              "description": "Bounds waiting for the migration lock plus applying migrations."
+            }
+          ]
+        },
+        {
+          "name": "Logging",
+          "variables": [
+            {
+              "name": "NOOK_LOG_LEVEL",
+              "type": "string",
+              "default": "info",
+              "description": "The minimum level written: debug, info, warn or error."
+            }
+          ]
+        },
+        {
+          "name": "HTTP",
+          "variables": [
+            {
+              "name": "NOOK_HTTP_ADDR",
+              "type": "string",
+              "default": ":3002",
+              "description": "The listen address, e.g. \":3002\" or \"127.0.0.1:3002\"."
+            },
+            {
+              "name": "NOOK_HTTP_READ_HEADER_TIMEOUT",
+              "type": "duration",
+              "default": "5s",
+              "description": "Bounds reading request headers; it is the main defense against slow-loris clients holding connections open."
+            },
+            {
+              "name": "NOOK_HTTP_READ_TIMEOUT",
+              "type": "duration",
+              "default": "15s",
+              "description": "Bounds reading the whole request, body included."
+            },
+            {
+              "name": "NOOK_HTTP_WRITE_TIMEOUT",
+              "type": "duration",
+              "default": "30s",
+              "description": "Bounds writing the response; the connection is cut after it."
+            },
+            {
+              "name": "NOOK_HTTP_IDLE_TIMEOUT",
+              "type": "duration",
+              "default": "60s",
+              "description": "Closes keep-alive connections idle this long."
+            },
+            {
+              "name": "NOOK_HTTP_REQUEST_TIMEOUT",
+              "type": "duration",
+              "default": "20s",
+              "description": "The deadline placed on each request's context. It must be shorter than NOOK_HTTP_WRITE_TIMEOUT so handlers can still answer with an error before the server drops the connection."
+            },
+            {
+              "name": "NOOK_HTTP_SHUTDOWN_TIMEOUT",
+              "type": "duration",
+              "default": "20s",
+              "description": "How long in-flight requests get to finish after SIGTERM before connections are closed forcibly."
+            },
+            {
+              "name": "NOOK_HTTP_MAX_BODY_BYTES",
+              "type": "integer",
+              "default": "1048576",
+              "description": "Caps request body size."
+            },
+            {
+              "name": "NOOK_HTTP_TRUSTED_PROXIES",
+              "type": "list",
+              "description": "Lists the IPs or CIDRs allowed to set X-Forwarded-For. Empty means the client IP is always the TCP peer address, which prevents clients from spoofing their address in logs."
+            },
+            {
+              "name": "NOOK_HTTP_TLS_CERT_PATH",
+              "type": "string",
+              "description": "The PEM certificate chain to serve HTTPS with; HTTPS is on when it and NOOK_HTTP_TLS_KEY_PATH are both set."
+            },
+            {
+              "name": "NOOK_HTTP_TLS_KEY_PATH",
+              "type": "string",
+              "description": "The PEM private key matching NOOK_HTTP_TLS_CERT_PATH."
+            }
+          ]
+        },
+        {
+          "name": "Postgres",
+          "variables": [
+            {
+              "name": "NOOK_POSTGRES_URL",
+              "type": "secret",
+              "required": true,
+              "secret": true,
+              "description": "A libpq connection string, e.g. postgres://user:pass@host:5432/db?sslmode=verify-full."
+            },
+            {
+              "name": "NOOK_POSTGRES_MAX_CONNS",
+              "type": "integer",
+              "default": "10",
+              "description": "Caps open connections. Postgres pays a process per connection, so this is deliberately small."
+            },
+            {
+              "name": "NOOK_POSTGRES_MIN_CONNS",
+              "type": "integer",
+              "default": "1",
+              "description": "Keeps warm connections so the first requests after idle periods do not pay the connection handshake."
+            },
+            {
+              "name": "NOOK_POSTGRES_MAX_CONN_LIFETIME",
+              "type": "duration",
+              "default": "30m",
+              "description": "Recycles connections so server-side memory bloat and DNS/failover changes are picked up."
+            },
+            {
+              "name": "NOOK_POSTGRES_MAX_CONN_IDLE_TIME",
+              "type": "duration",
+              "default": "5m",
+              "description": "Closes connections that have been idle this long."
+            },
+            {
+              "name": "NOOK_POSTGRES_HEALTH_CHECK_PERIOD",
+              "type": "duration",
+              "default": "30s",
+              "description": "How often idle connections are checked."
+            },
+            {
+              "name": "NOOK_POSTGRES_CONNECT_TIMEOUT",
+              "type": "duration",
+              "default": "5s",
+              "description": "Bounds establishing a single connection."
+            }
+          ]
+        },
+        {
+          "name": "Redis",
+          "variables": [
+            {
+              "name": "NOOK_REDIS_URL",
+              "type": "secret",
+              "required": true,
+              "secret": true,
+              "description": "The Redis address, redis://[:password@]host:port/db, or rediss:// for TLS."
+            },
+            {
+              "name": "NOOK_REDIS_DIAL_TIMEOUT",
+              "type": "duration",
+              "default": "5s",
+              "description": "Bounds establishing a connection."
+            },
+            {
+              "name": "NOOK_REDIS_READ_TIMEOUT",
+              "type": "duration",
+              "default": "3s",
+              "description": "Bounds waiting for a reply."
+            },
+            {
+              "name": "NOOK_REDIS_WRITE_TIMEOUT",
+              "type": "duration",
+              "default": "3s",
+              "description": "Bounds sending a command."
+            },
+            {
+              "name": "NOOK_REDIS_POOL_SIZE",
+              "type": "integer",
+              "default": "10",
+              "description": "Caps open connections."
+            }
+          ]
+        },
+        {
+          "name": "Sessions",
+          "variables": [
+            {
+              "name": "NOOK_SESSION_IDLE_TIMEOUT",
+              "type": "duration",
+              "default": "24h",
+              "description": "Ends a session after this long without requests."
+            },
+            {
+              "name": "NOOK_SESSION_ABSOLUTE_TIMEOUT",
+              "type": "duration",
+              "default": "168h",
+              "description": "Ends a session this long after sign-in, however active it is, so a stolen cookie cannot be used forever."
+            }
+          ]
+        },
+        {
+          "name": "Sign-in",
+          "variables": [
+            {
+              "name": "NOOK_AUTH_METHODS",
+              "type": "list",
+              "default": "oidc",
+              "description": "The enabled sign-in methods."
+            },
+            {
+              "name": "NOOK_OIDC_ISSUER_URL",
+              "type": "string",
+              "description": "The provider's issuer."
+            },
+            {
+              "name": "NOOK_OIDC_CLIENT_ID",
+              "type": "string",
+              "description": "The OAuth client ID Nook is registered under at the provider."
+            },
+            {
+              "name": "NOOK_OIDC_CLIENT_SECRET",
+              "type": "secret",
+              "secret": true,
+              "description": "That client's secret."
+            },
+            {
+              "name": "NOOK_OIDC_REDIRECT_URL",
+              "type": "string",
+              "description": "Must be registered with the provider. Default: NOOK_PUBLIC_URL + /auth/callback."
+            },
+            {
+              "name": "NOOK_OIDC_SCOPES",
+              "type": "list",
+              "default": "openid,email,profile",
+              "description": "The scopes requested; openid and email are mandatory."
+            },
+            {
+              "name": "NOOK_OIDC_PROVIDER_NAME",
+              "type": "string",
+              "default": "single sign-on",
+              "description": "Shown on the sign-in button (\"Continue with Acme SSO\")."
+            },
+            {
+              "name": "NOOK_GOOGLE_CLIENT_ID",
+              "type": "string",
+              "description": "The client ID of a \"Web application\" OAuth client in the Google Cloud console. Its redirect URIs are NOOK_PUBLIC_URL/auth/callback/google and, for app visitors, https://auth.\u003capps domain\u003e/callback/google."
+            },
+            {
+              "name": "NOOK_GOOGLE_CLIENT_SECRET",
+              "type": "secret",
+              "secret": true,
+              "description": "That client's secret."
+            },
+            {
+              "name": "NOOK_GOOGLE_ISSUER_URL",
+              "type": "string",
+              "default": "https://accounts.google.com",
+              "description": "Google's OpenID Connect issuer; leave it unchanged."
+            },
+            {
+              "name": "NOOK_GITHUB_CLIENT_ID",
+              "type": "string",
+              "description": "The GitHub App's client ID. Its callback URLs are NOOK_PUBLIC_URL/auth/callback/github and, for app visitors, https://auth.\u003capps domain\u003e/callback/github."
+            },
+            {
+              "name": "NOOK_GITHUB_CLIENT_SECRET",
+              "type": "secret",
+              "secret": true,
+              "description": "The GitHub App's client secret."
+            },
+            {
+              "name": "NOOK_GITHUB_URL",
+              "type": "string",
+              "default": "https://github.com",
+              "description": "Serves GitHub's authorization pages; change it, with NOOK_GITHUB_API_URL, for GitHub Enterprise Server."
+            },
+            {
+              "name": "NOOK_GITHUB_API_URL",
+              "type": "string",
+              "default": "https://api.github.com",
+              "description": "GitHub's REST API."
+            },
+            {
+              "name": "NOOK_OIDC_HTTP_TIMEOUT",
+              "type": "duration",
+              "default": "10s",
+              "description": "Bounds every request to an identity provider."
+            },
+            {
+              "name": "NOOK_ALLOWED_EMAIL_DOMAINS",
+              "type": "list",
+              "description": "The email domains (exact match) whose people may create accounts without an invitation."
+            },
+            {
+              "name": "NOOK_BOOTSTRAP_ADMIN_EMAILS",
+              "type": "list",
+              "description": "Addresses that may always sign in and become instance admins."
+            }
+          ]
+        },
+        {
+          "name": "Mail",
+          "description": "The SMTP server for verification and reset emails.",
+          "variables": [
+            {
+              "name": "NOOK_SMTP_HOST",
+              "type": "string",
+              "description": "The SMTP server; empty means mail is not configured."
+            },
+            {
+              "name": "NOOK_SMTP_PORT",
+              "type": "integer",
+              "default": "587",
+              "description": "The SMTP server's port."
+            },
+            {
+              "name": "NOOK_SMTP_USERNAME",
+              "type": "string",
+              "description": "The SMTP user name (PLAIN authentication, sent only over TLS or to localhost); leave it and the password empty to send without authentication."
+            },
+            {
+              "name": "NOOK_SMTP_PASSWORD",
+              "type": "secret",
+              "secret": true,
+              "description": "The SMTP password for Username."
+            },
+            {
+              "name": "NOOK_SMTP_FROM",
+              "type": "string",
+              "description": "The sender, \"Nook \u003cnook@example.com\u003e\"."
+            },
+            {
+              "name": "NOOK_SMTP_TLS",
+              "type": "string",
+              "default": "starttls",
+              "description": "How the connection is secured: starttls (port 587), tls (implicit TLS, port 465) or none (development only)."
+            },
+            {
+              "name": "NOOK_SMTP_TIMEOUT",
+              "type": "duration",
+              "default": "30s",
+              "description": "Bounds one delivery attempt."
+            }
+          ]
+        },
+        {
+          "name": "CLI sign-in",
+          "variables": [
+            {
+              "name": "NOOK_DEVICE_CODE_TTL",
+              "type": "duration",
+              "default": "10m",
+              "description": "How long a device code stays usable."
+            },
+            {
+              "name": "NOOK_DEVICE_POLL_INTERVAL",
+              "type": "duration",
+              "default": "5s",
+              "description": "The minimum time between polls the CLI is told to keep."
+            },
+            {
+              "name": "NOOK_CLI_TOKEN_TTL",
+              "type": "duration",
+              "default": "2160h",
+              "description": "The lifetime of API tokens issued to the CLI."
+            }
+          ]
+        },
+        {
+          "name": "Agent connections",
+          "description": "The agent-facing gRPC endpoint and its CA.",
+          "variables": [
+            {
+              "name": "NOOK_GRPC_ADDR",
+              "type": "string",
+              "default": ":9443",
+              "description": "The gRPC listen address, separate from the REST API."
+            },
+            {
+              "name": "NOOK_GRPC_PUBLIC_ADDR",
+              "type": "string",
+              "description": "The host:port agents dial; it is printed in join commands and is always covered by the server certificate. Default: the NOOK_PUBLIC_URL host with the NOOK_GRPC_ADDR port."
+            },
+            {
+              "name": "NOOK_GRPC_SERVER_NAMES",
+              "type": "list",
+              "description": "More host names or IPs for the server certificate, e.g. every control-plane instance's own address."
+            },
+            {
+              "name": "NOOK_PKI_CA_PATH",
+              "type": "string",
+              "default": "/var/lib/nook-server/pki/ca.pem",
+              "description": "The CA bundle (certificate + key, mode 0600). It is created on first start; every control-plane instance must use the same one."
+            }
+          ]
+        },
+        {
+          "name": "Nodes",
+          "variables": [
+            {
+              "name": "NOOK_HEARTBEAT_INTERVAL",
+              "type": "duration",
+              "default": "5s",
+              "description": "How often agents send heartbeats."
+            },
+            {
+              "name": "NOOK_NODE_DEAD_AFTER",
+              "type": "duration",
+              "default": "30s",
+              "description": "How long without heartbeats before a node is dead."
+            },
+            {
+              "name": "NOOK_HEARTBEAT_PERSIST_INTERVAL",
+              "type": "duration",
+              "default": "30s",
+              "description": "Throttles writing heartbeats to Postgres; the latest one always lives in Redis."
+            },
+            {
+              "name": "NOOK_FAILURE_DETECTOR_INTERVAL",
+              "type": "duration",
+              "default": "1s",
+              "description": "How often the leader evaluates node health."
+            },
+            {
+              "name": "NOOK_NODE_CERT_TTL",
+              "type": "duration",
+              "default": "168h",
+              "description": "The lifetime of node client certificates."
+            },
+            {
+              "name": "NOOK_JOIN_TOKEN_TTL",
+              "type": "duration",
+              "default": "1h",
+              "description": "The default lifetime of new join tokens."
+            },
+            {
+              "name": "NOOK_NODE_COMMAND_TIMEOUT",
+              "type": "duration",
+              "default": "15s",
+              "description": "The default time an agent gets to answer a command."
+            }
+          ]
+        },
+        {
+          "name": "Object storage",
+          "description": "The S3-compatible object storage for sources and logs.",
+          "variables": [
+            {
+              "name": "NOOK_S3_ENDPOINT",
+              "type": "string",
+              "description": "The S3 API base URL, e.g. https://\u003caccount\u003e.r2.cloudflarestorage.com."
+            },
+            {
+              "name": "NOOK_S3_PRESIGN_ENDPOINT",
+              "type": "string",
+              "description": "The base URL put into presigned URLs, for when clients and agents reach storage under another name than the control plane does. Defaults to Endpoint."
+            },
+            {
+              "name": "NOOK_S3_REGION",
+              "type": "string",
+              "default": "us-east-1",
+              "description": "The region in signatures (\"auto\" for Cloudflare R2)."
+            },
+            {
+              "name": "NOOK_S3_BUCKET",
+              "type": "string",
+              "default": "nook",
+              "description": "Holds source archives and build logs."
+            },
+            {
+              "name": "NOOK_S3_ACCESS_KEY_ID",
+              "type": "string",
+              "description": "The storage access key."
+            },
+            {
+              "name": "NOOK_S3_SECRET_ACCESS_KEY",
+              "type": "secret",
+              "secret": true,
+              "description": "The storage secret key."
+            },
+            {
+              "name": "NOOK_S3_REQUEST_TIMEOUT",
+              "type": "duration",
+              "default": "30s",
+              "description": "Bounds each call the control plane makes."
+            }
+          ]
+        },
+        {
+          "name": "Registry",
+          "description": "Nook's private image registry.",
+          "variables": [
+            {
+              "name": "NOOK_REGISTRY_ADDR",
+              "type": "string",
+              "description": "The registry's host:port as worker nodes reach it; images are referenced as Addr/\u003crepository\u003e@\u003cdigest\u003e."
+            },
+            {
+              "name": "NOOK_REGISTRY_URL",
+              "type": "string",
+              "description": "How the control plane reaches the registry API (default: https:// and NOOK_REGISTRY_ADDR)."
+            },
+            {
+              "name": "NOOK_REGISTRY_SERVICE",
+              "type": "string",
+              "default": "nook-registry",
+              "description": "Must match auth.token.service in the registry configuration."
+            },
+            {
+              "name": "NOOK_REGISTRY_TOKEN_ISSUER",
+              "type": "string",
+              "default": "nook",
+              "description": "Must match auth.token.issuer in the registry configuration."
+            },
+            {
+              "name": "NOOK_REGISTRY_GC_SECRET",
+              "type": "secret",
+              "secret": true,
+              "description": "Authenticates the registry's garbage-collection job when it asks for a maintenance window."
+            },
+            {
+              "name": "NOOK_REGISTRY_REQUEST_TIMEOUT",
+              "type": "duration",
+              "default": "30s",
+              "description": "Bounds each registry API call."
+            }
+          ]
+        },
+        {
+          "name": "Apps",
+          "variables": [
+            {
+              "name": "NOOK_SOURCE_MAX_BYTES",
+              "type": "integer",
+              "default": "209715200",
+              "description": "Limits an uploaded source archive."
+            },
+            {
+              "name": "NOOK_UPLOAD_URL_TTL",
+              "type": "duration",
+              "default": "15m",
+              "description": "How long a presigned upload URL stays valid."
+            },
+            {
+              "name": "NOOK_QUOTA_MAX_APPS",
+              "type": "integer",
+              "default": "20",
+              "description": "Caps a workspace's apps, unless an instance admin set another quota for it."
+            },
+            {
+              "name": "NOOK_QUOTA_MAX_CONCURRENT_BUILDS",
+              "type": "integer",
+              "default": "2",
+              "description": "Caps the builds a workspace runs at once."
+            },
+            {
+              "name": "NOOK_QUOTA_MAX_MEMORY_MB",
+              "type": "integer",
+              "default": "8192",
+              "description": "Caps the memory a workspace's running apps reserve."
+            },
+            {
+              "name": "NOOK_QUOTA_MAX_DATABASES",
+              "type": "integer",
+              "default": "5",
+              "description": "Caps a workspace's app databases."
+            },
+            {
+              "name": "NOOK_APP_MAX_STARTUP_TIMEOUT",
+              "type": "duration",
+              "default": "10m",
+              "description": "The longest startup timeout an app may ask for in nook.toml."
+            },
+            {
+              "name": "NOOK_APP_MAX_MEMORY_MB",
+              "type": "integer",
+              "default": "4096",
+              "description": "The most memory (MB) one app may ask for."
+            },
+            {
+              "name": "NOOK_APP_MAX_CPU_MILLICORES",
+              "type": "integer",
+              "default": "4000",
+              "description": "The most CPU (millicores) one app may ask for."
+            },
+            {
+              "name": "NOOK_ALLOW_PUBLIC_APPS",
+              "type": "boolean",
+              "default": "false",
+              "description": "Lets admins open apps to anyone without sign-in."
+            },
+            {
+              "name": "NOOK_APP_DEFAULT_SLEEP_AFTER",
+              "type": "duration",
+              "default": "15m",
+              "description": "How long an app goes without requests before it is put to sleep, when its nook.toml does not say."
+            },
+            {
+              "name": "NOOK_APP_MIN_SLEEP_AFTER",
+              "type": "duration",
+              "default": "1m",
+              "description": "The shortest sleep_after an app may choose (\"never\" is always allowed)."
+            },
+            {
+              "name": "NOOK_APP_MAX_SLEEP_AFTER",
+              "type": "duration",
+              "default": "24h",
+              "description": "The longest sleep_after an app may choose."
+            }
+          ]
+        },
+        {
+          "name": "Builds",
+          "variables": [
+            {
+              "name": "NOOK_BUILD_TIMEOUT",
+              "type": "duration",
+              "default": "15m",
+              "description": "The longest a build may run; the agent kills it after."
+            },
+            {
+              "name": "NOOK_BUILD_MEMORY_MB",
+              "type": "integer",
+              "default": "2048",
+              "description": "Limits each build container's memory, in MB."
+            },
+            {
+              "name": "NOOK_BUILD_CPU_MILLICORES",
+              "type": "integer",
+              "default": "2000",
+              "description": "Limits each build container's CPU (1000 = one CPU)."
+            },
+            {
+              "name": "NOOK_BUILD_MAX_LOG_BYTES",
+              "type": "integer",
+              "default": "5242880",
+              "description": "Caps a build's log; output beyond it is dropped."
+            },
+            {
+              "name": "NOOK_BUILD_QUEUE_TIMEOUT",
+              "type": "duration",
+              "default": "30m",
+              "description": "Fails a deployment that found no build capacity in time."
+            },
+            {
+              "name": "NOOK_BUILD_MAX_ATTEMPTS",
+              "type": "integer",
+              "default": "3",
+              "description": "Bounds retries after infrastructure failures."
+            },
+            {
+              "name": "NOOK_BUILD_CLAIM_TIMEOUT",
+              "type": "duration",
+              "default": "60s",
+              "description": "How long a job may sit unacknowledged by a silent (crashed) instance before another instance reclaims it."
+            },
+            {
+              "name": "NOOK_BUILD_ACCEPT_TIMEOUT",
+              "type": "duration",
+              "default": "30s",
+              "description": "Marks a build lost if its agent never acknowledged it."
+            },
+            {
+              "name": "NOOK_BUILD_TICK_INTERVAL",
+              "type": "duration",
+              "default": "2s",
+              "description": "How often a deployment's owner re-checks it (it is also woken immediately by results and cancellations)."
+            },
+            {
+              "name": "NOOK_IMAGE_RETENTION_COUNT",
+              "type": "integer",
+              "default": "10",
+              "description": "How many built images are kept per app."
+            },
+            {
+              "name": "NOOK_BUILD_ARTIFACT_RETENTION",
+              "type": "duration",
+              "default": "720h",
+              "description": "How long source archives and build logs are kept."
+            },
+            {
+              "name": "NOOK_BUILD_JANITOR_INTERVAL",
+              "type": "duration",
+              "default": "5m",
+              "description": "How often the leader enforces retention."
+            }
+          ]
+        },
+        {
+          "name": "Secrets",
+          "description": "The master key that encrypts app environment variables.",
+          "variables": [
+            {
+              "name": "NOOK_SECRETS_KEY",
+              "type": "secret",
+              "secret": true,
+              "description": "The keyring text; supply it as a file with NOOK_SECRETS_KEY_FILE."
+            }
+          ]
+        },
+        {
+          "name": "Scheduler",
+          "variables": [
+            {
+              "name": "NOOK_SCHEDULER_NODE_RESERVED_MEMORY_MB",
+              "type": "integer",
+              "default": "512",
+              "description": "Memory per node not given to apps (the agent, the Docker engine, builds' headroom)."
+            },
+            {
+              "name": "NOOK_SCHEDULER_NODE_RESERVED_MILLICORES",
+              "type": "integer",
+              "default": "250",
+              "description": "CPU per node not given to apps."
+            },
+            {
+              "name": "NOOK_SCHEDULER_EVICT_MIN_IDLE",
+              "type": "duration",
+              "default": "1m",
+              "description": "How long an app must have gone without requests before it may be put to sleep to make room for another."
+            }
+          ]
+        },
+        {
+          "name": "Rollout",
+          "variables": [
+            {
+              "name": "NOOK_ROLLOUT_DRAIN",
+              "type": "duration",
+              "default": "10s",
+              "description": "How long the previous instance keeps serving after the new one is live, so requests in flight finish."
+            },
+            {
+              "name": "NOOK_ROLLOUT_PULL_TIMEOUT",
+              "type": "duration",
+              "default": "10m",
+              "description": "How long a node may take to pull an image, before the app's startup timeout starts counting."
+            },
+            {
+              "name": "NOOK_APP_LOGS_MAX_BYTES",
+              "type": "integer",
+              "default": "10485760",
+              "description": "Caps the output one `nook logs` request receives."
+            },
+            {
+              "name": "NOOK_APP_LOGS_MAX_DURATION",
+              "type": "duration",
+              "default": "1h",
+              "description": "Caps how long `nook logs --follow` streams."
+            },
+            {
+              "name": "NOOK_ROLLOUT_RELOCATE_INTERVAL",
+              "type": "duration",
+              "default": "2s",
+              "description": "How often the leader moves instances off dead and draining nodes (part of the failover time)."
+            },
+            {
+              "name": "NOOK_ROLLOUT_IDLE_INTERVAL",
+              "type": "duration",
+              "default": "10s",
+              "description": "How often the leader puts idle apps to sleep (apps sleep at most this long after their sleep_after)."
+            }
+          ]
+        },
+        {
+          "name": "App databases",
+          "description": "The app database server (storage defaults to Storage's).",
+          "variables": [
+            {
+              "name": "NOOK_APPDB_IMAGE",
+              "type": "string",
+              "description": "The nook-postgres image (pinned by digest outside development). Empty disables app databases."
+            },
+            {
+              "name": "NOOK_APPDB_BACKUP_BUCKET",
+              "type": "string",
+              "description": "The bucket backups go to, under NOOK_APPDB_BACKUP_PREFIX."
+            },
+            {
+              "name": "NOOK_APPDB_BACKUP_PREFIX",
+              "type": "string",
+              "default": "appdb",
+              "description": "The key prefix of backups in NOOK_APPDB_BACKUP_BUCKET."
+            },
+            {
+              "name": "NOOK_APPDB_S3_ENDPOINT",
+              "type": "string",
+              "description": "The storage service as the server's container reaches it; region and credentials default to Nook's. Prefer credentials limited to the backup bucket: the server's node holds them."
+            },
+            {
+              "name": "NOOK_APPDB_S3_REGION",
+              "type": "string",
+              "description": "The backup storage's region (default: Nook's storage region)."
+            },
+            {
+              "name": "NOOK_APPDB_S3_ACCESS_KEY_ID",
+              "type": "string",
+              "description": "The backup storage's access key (default: Nook's)."
+            },
+            {
+              "name": "NOOK_APPDB_S3_SECRET_ACCESS_KEY",
+              "type": "secret",
+              "secret": true,
+              "description": "The backup storage's secret key (default: Nook's)."
+            },
+            {
+              "name": "NOOK_APPDB_ARCHIVE_TIMEOUT",
+              "type": "duration",
+              "default": "60s",
+              "description": "PostgreSQL's archive_timeout: the most recent writes not yet archived when the server's node dies are lost, so it is the recovery point objective of a failover."
+            },
+            {
+              "name": "NOOK_APPDB_BACKUP_INTERVAL",
+              "type": "duration",
+              "default": "24h",
+              "description": "How often a base backup is taken."
+            },
+            {
+              "name": "NOOK_APPDB_RETENTION",
+              "type": "duration",
+              "default": "168h",
+              "description": "Keeps backups (and the WAL they need) this long."
+            },
+            {
+              "name": "NOOK_APPDB_VOLUME_RETENTION",
+              "type": "duration",
+              "default": "168h",
+              "description": "Keeps the volume of a replaced server that ran this long after it was replaced (for recovering writes it never archived), and only until a newer server has a base backup."
+            },
+            {
+              "name": "NOOK_APPDB_MEMORY_MB",
+              "type": "integer",
+              "default": "512",
+              "description": "The memory the server reserves on its node, in MB."
+            },
+            {
+              "name": "NOOK_APPDB_CPU_MILLICORES",
+              "type": "integer",
+              "default": "1000",
+              "description": "The CPU the server reserves on its node (1000 = one CPU)."
+            },
+            {
+              "name": "NOOK_APPDB_MAX_CONNECTIONS",
+              "type": "integer",
+              "default": "200",
+              "description": "The server's max_connections."
+            },
+            {
+              "name": "NOOK_APPDB_CONNECTION_LIMIT",
+              "type": "integer",
+              "default": "20",
+              "description": "How many connections each app's role may open."
+            },
+            {
+              "name": "NOOK_APPDB_MIN_FREE_DISK_PERCENT",
+              "type": "integer",
+              "default": "10",
+              "description": "New databases are refused while the server's node has less free disk than this, and a server is only placed on a node with more."
+            },
+            {
+              "name": "NOOK_APPDB_NODE_LABEL",
+              "type": "string",
+              "default": "nook.database",
+              "description": "Nodes labeled NOOK_APPDB_NODE_LABEL=true are preferred for the server."
+            },
+            {
+              "name": "NOOK_APPDB_ADMIN_HOST",
+              "type": "string",
+              "description": "Overrides the host the control plane connects to (the server's port stays), for a control plane that cannot reach the server's node at its advertise address, such as a single machine whose apps are published on 127.0.0.1."
+            },
+            {
+              "name": "NOOK_APPDB_INTERVAL",
+              "type": "duration",
+              "default": "5s",
+              "description": "Paces the leader's pass over the database server."
+            },
+            {
+              "name": "NOOK_APPDB_MONITOR_INTERVAL",
+              "type": "duration",
+              "default": "30s",
+              "description": "How often the server's size, connections and backups are measured."
+            },
+            {
+              "name": "NOOK_APPDB_DUMP_MAX_BYTES",
+              "type": "integer",
+              "default": "5368709120",
+              "description": "The largest dump (one storage object), in bytes."
+            },
+            {
+              "name": "NOOK_APPDB_DUMP_TTL",
+              "type": "duration",
+              "default": "1h",
+              "description": "How long a finished dump can be downloaded."
+            }
+          ]
+        },
+        {
+          "name": "Visitor sessions",
+          "variables": [
+            {
+              "name": "NOOK_VISITOR_SESSION_IDLE_TIMEOUT",
+              "type": "duration",
+              "default": "12h",
+              "description": "Ends a session unused for this long."
+            },
+            {
+              "name": "NOOK_VISITOR_SESSION_ABSOLUTE_TIMEOUT",
+              "type": "duration",
+              "default": "168h",
+              "description": "Ends every session after this long."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nook-gateway",
+      "summary": "The public entry point: TLS, visitor sign-in and the proxy to apps.",
+      "groups": [
+        {
+          "name": "General",
+          "variables": [
+            {
+              "name": "NOOK_ENV",
+              "type": "string",
+              "required": true,
+              "description": "Development, staging or production; outside development the control plane must be reached over HTTPS."
+            },
+            {
+              "name": "NOOK_APPS_BASE_URL",
+              "type": "string",
+              "required": true,
+              "description": "The apps domain with scheme and port, the same value the control plane uses."
+            },
+            {
+              "name": "NOOK_GATEWAY_CONTROL_PLANE_URL",
+              "type": "string",
+              "required": true,
+              "description": "The control plane's internal address."
+            },
+            {
+              "name": "NOOK_GATEWAY_SECRET",
+              "type": "secret",
+              "required": true,
+              "secret": true,
+              "description": "Authenticates the gateway on the control plane."
+            },
+            {
+              "name": "NOOK_ALLOW_PLAINTEXT_INTERNAL",
+              "type": "boolean",
+              "default": "false",
+              "description": "Permits an http:// control plane on an internal host outside development."
+            },
+            {
+              "name": "NOOK_GATEWAY_TLS_MODE",
+              "type": "string",
+              "default": "acme",
+              "description": "How the gateway gets certificates: acme (on demand, for known hosts only), files, proxy (behind a trusted TLS proxy) or off (development only)."
+            },
+            {
+              "name": "NOOK_GATEWAY_HTTP_ADDR",
+              "type": "string",
+              "default": ":80",
+              "description": "Serves HTTP: ACME HTTP-01 and redirects to HTTPS, or the whole gateway in proxy and off modes."
+            },
+            {
+              "name": "NOOK_GATEWAY_HTTPS_ADDR",
+              "type": "string",
+              "default": ":443",
+              "description": "Serves HTTPS (acme and files modes)."
+            },
+            {
+              "name": "NOOK_GATEWAY_TLS_CERT_PATH",
+              "type": "string",
+              "description": "The certificate chain (PEM) served in files mode; it must cover the apps domain and its auth host."
+            },
+            {
+              "name": "NOOK_GATEWAY_TLS_KEY_PATH",
+              "type": "string",
+              "description": "That certificate's private key (PEM), files mode."
+            },
+            {
+              "name": "NOOK_GATEWAY_ACME_EMAIL",
+              "type": "string",
+              "description": "The contact for the CA account."
+            },
+            {
+              "name": "NOOK_GATEWAY_ACME_DIRECTORY_URL",
+              "type": "string",
+              "default": "https://acme-v02.api.letsencrypt.org/directory",
+              "description": "The ACME CA's directory (default: Let's Encrypt production)."
+            },
+            {
+              "name": "NOOK_GATEWAY_TRUSTED_PROXIES",
+              "type": "list",
+              "description": "The TLS-terminating proxies (proxy mode) whose X-Forwarded-For the gateway believes."
+            },
+            {
+              "name": "NOOK_GATEWAY_OPS_ADDR",
+              "type": "string",
+              "default": "127.0.0.1:9102",
+              "description": "Serves /healthz, /readyz and /metrics; keep it internal."
+            },
+            {
+              "name": "NOOK_GATEWAY_RESYNC_INTERVAL",
+              "type": "duration",
+              "default": "30s",
+              "description": "Bounds how long a missed route event goes unnoticed."
+            },
+            {
+              "name": "NOOK_GATEWAY_ACCESS_CACHE_TTL",
+              "type": "duration",
+              "default": "30s",
+              "description": "How long an access decision is reused; revoking access takes effect within it."
+            },
+            {
+              "name": "NOOK_GATEWAY_MAX_BODY_BYTES",
+              "type": "integer",
+              "default": "104857600",
+              "description": "Limits a request body."
+            },
+            {
+              "name": "NOOK_GATEWAY_UPSTREAM_HEADER_TIMEOUT",
+              "type": "duration",
+              "default": "60s",
+              "description": "Bounds waiting for an app's response headers."
+            },
+            {
+              "name": "NOOK_GATEWAY_RATE_PER_IP",
+              "type": "number",
+              "default": "50",
+              "description": "The requests per second one client IP may make, per gateway instance."
+            },
+            {
+              "name": "NOOK_GATEWAY_BURST_PER_IP",
+              "type": "integer",
+              "default": "100",
+              "description": "How many requests one client IP may make at once above NOOK_GATEWAY_RATE_PER_IP."
+            },
+            {
+              "name": "NOOK_GATEWAY_RATE_PER_APP",
+              "type": "number",
+              "default": "500",
+              "description": "The requests per second one app may receive, per gateway instance."
+            },
+            {
+              "name": "NOOK_GATEWAY_BURST_PER_APP",
+              "type": "integer",
+              "default": "1000",
+              "description": "How many requests one app may receive at once above NOOK_GATEWAY_RATE_PER_APP."
+            },
+            {
+              "name": "NOOK_GATEWAY_DRAIN_TIMEOUT",
+              "type": "duration",
+              "default": "30s",
+              "description": "How long a stopping gateway waits for open requests and WebSockets to finish."
+            },
+            {
+              "name": "NOOK_GATEWAY_WAKE_TIMEOUT",
+              "type": "duration",
+              "default": "30s",
+              "description": "How long a request for a sleeping app waits for it to wake before 503 with Retry-After."
+            },
+            {
+              "name": "NOOK_GATEWAY_WAKE_MAX_HELD",
+              "type": "integer",
+              "default": "200",
+              "description": "Bounds the requests per app waiting on this gateway for it to wake; more get 503 with Retry-After."
+            },
+            {
+              "name": "NOOK_GATEWAY_ACTIVITY_FLUSH",
+              "type": "duration",
+              "default": "5s",
+              "description": "How often request activity (for sleeping idle apps) is written to Redis: one write per active app per interval."
+            }
+          ]
+        },
+        {
+          "name": "Logging",
+          "variables": [
+            {
+              "name": "NOOK_LOG_LEVEL",
+              "type": "string",
+              "default": "info",
+              "description": "The minimum level written: debug, info, warn or error."
+            }
+          ]
+        },
+        {
+          "name": "Redis",
+          "variables": [
+            {
+              "name": "NOOK_REDIS_URL",
+              "type": "secret",
+              "required": true,
+              "secret": true,
+              "description": "The Redis address, redis://[:password@]host:port/db, or rediss:// for TLS."
+            },
+            {
+              "name": "NOOK_REDIS_DIAL_TIMEOUT",
+              "type": "duration",
+              "default": "5s",
+              "description": "Bounds establishing a connection."
+            },
+            {
+              "name": "NOOK_REDIS_READ_TIMEOUT",
+              "type": "duration",
+              "default": "3s",
+              "description": "Bounds waiting for a reply."
+            },
+            {
+              "name": "NOOK_REDIS_WRITE_TIMEOUT",
+              "type": "duration",
+              "default": "3s",
+              "description": "Bounds sending a command."
+            },
+            {
+              "name": "NOOK_REDIS_POOL_SIZE",
+              "type": "integer",
+              "default": "10",
+              "description": "Caps open connections."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nook-agent",
+      "summary": "The worker agent on every node: builds and runs app containers.",
+      "groups": [
+        {
+          "name": "General",
+          "variables": [
+            {
+              "name": "NOOK_AGENT_STATE_DIR",
+              "type": "string",
+              "default": "/var/lib/nook-agent",
+              "description": "Holds the node identity written by `nook-agent join`."
+            },
+            {
+              "name": "NOOK_AGENT_HEALTH_ADDR",
+              "type": "string",
+              "default": "127.0.0.1:9101",
+              "description": "Serves /healthz, /readyz and /metrics; keep it on loopback."
+            },
+            {
+              "name": "NOOK_AGENT_RECONNECT_MIN",
+              "type": "duration",
+              "default": "1s",
+              "description": "The first delay before reconnecting to the control plane; it doubles, with jitter, up to NOOK_AGENT_RECONNECT_MAX."
+            },
+            {
+              "name": "NOOK_AGENT_RECONNECT_MAX",
+              "type": "duration",
+              "default": "60s",
+              "description": "The longest delay between reconnection attempts."
+            },
+            {
+              "name": "NOOK_AGENT_RENEW_CHECK_INTERVAL",
+              "type": "duration",
+              "default": "10m",
+              "description": "How often certificate expiry is checked."
+            },
+            {
+              "name": "NOOK_AGENT_BUILD_SLOTS",
+              "type": "integer",
+              "default": "2",
+              "description": "How many builds run at once (0: the node does not build)."
+            },
+            {
+              "name": "NOOK_AGENT_BUILDKIT_IMAGE",
+              "type": "string",
+              "default": "moby/buildkit:v0.34.2-rootless@sha256:c8252268760e1baba80780d63d738ef9f260fb7c7c0973c78494cb9ddd99eda1",
+              "description": "The rootless BuildKit image builds run in, pinned by digest."
+            },
+            {
+              "name": "NOOK_AGENT_BUILD_NETWORK",
+              "type": "string",
+              "default": "nook-builds",
+              "description": "The network build containers join. The agent creates it and the egress firewall always filters it (whatever its name)."
+            },
+            {
+              "name": "NOOK_AGENT_BUILD_HOSTS",
+              "type": "list",
+              "description": "Maps host names to addresses for build containers (\"registry=10.0.0.5\"), for a registry that is not in the node's DNS."
+            },
+            {
+              "name": "NOOK_AGENT_BUILD_PROXY",
+              "type": "boolean",
+              "default": "false",
+              "description": "Passes the Docker engine's HTTP proxy settings to builds, for nodes that reach the internet only through a proxy (which must then be in NOOK_AGENT_BUILD_EGRESS_ALLOW, and must refuse internal destinations)."
+            },
+            {
+              "name": "NOOK_AGENT_BUILD_MAX_CONTEXT_BYTES",
+              "type": "integer",
+              "default": "2147483648",
+              "description": "Limits the extracted size of a build context."
+            },
+            {
+              "name": "NOOK_AGENT_ADVERTISE_ADDR",
+              "type": "string",
+              "description": "The node's private IP address that app ports are published on (never a wildcard address). The gateway reaches apps there over plain HTTP, so it must be a loopback or private address unless NOOK_AGENT_ALLOW_PUBLIC_ADVERTISE_ADDR is set."
+            },
+            {
+              "name": "NOOK_AGENT_SERVER_ADDR",
+              "type": "string",
+              "description": "The control plane's host:port, overriding the address saved at join (the control plane moved, or the agent now runs in a container that reaches it by another name). The CA pinned at join still authenticates the server, so the name must be in its certificate (NOOK_GRPC_SERVER_NAMES)."
+            },
+            {
+              "name": "NOOK_AGENT_PUBLISH_ADDR",
+              "type": "string",
+              "description": "The address app ports are bound to, when it differs from the address they are reached at (default: NOOK_AGENT_ADVERTISE_ADDR). Docker Desktop is such a case: it publishes ports on the host side, so a containerized agent binds 127.0.0.1 and advertises host.docker.internal's address."
+            },
+            {
+              "name": "NOOK_AGENT_ALLOW_PUBLIC_ADVERTISE_ADDR",
+              "type": "boolean",
+              "default": "false",
+              "description": "Accepts a public advertise address, for nodes whose app traffic is protected some other way. Logged as a warning."
+            },
+            {
+              "name": "NOOK_AGENT_REGISTRY_PULL_ADDR",
+              "type": "string",
+              "description": "The registry's host:port as the agent itself reaches it, when that differs from the address the control plane names (build containers and the agent on different networks)."
+            },
+            {
+              "name": "NOOK_AGENT_CRASH_LIMIT",
+              "type": "integer",
+              "default": "5",
+              "description": "Crashes within NOOK_AGENT_CRASH_WINDOW make an instance crashed (no more restarts)."
+            },
+            {
+              "name": "NOOK_AGENT_CRASH_WINDOW",
+              "type": "duration",
+              "default": "10m",
+              "description": "The period in which NOOK_AGENT_CRASH_LIMIT crashes make an instance crashed."
+            },
+            {
+              "name": "NOOK_AGENT_RESTART_BACKOFF_MIN",
+              "type": "duration",
+              "default": "1s",
+              "description": "The delay before a crashed container is started again the first time; it doubles per crash up to NOOK_AGENT_RESTART_BACKOFF_MAX."
+            },
+            {
+              "name": "NOOK_AGENT_RESTART_BACKOFF_MAX",
+              "type": "duration",
+              "default": "5m",
+              "description": "The longest delay before a crashed container is started again."
+            },
+            {
+              "name": "NOOK_AGENT_EGRESS_FILTER",
+              "type": "boolean",
+              "default": "true",
+              "description": "Installs the egress firewall for app and build containers. Turning it off leaves cloud metadata and private networks reachable from apps."
+            },
+            {
+              "name": "NOOK_AGENT_FIREWALL_IMAGE",
+              "type": "string",
+              "default": "registry.k8s.io/build-image/distroless-iptables:v0.9.6@sha256:33f27a340efd1f0a0341bd85755f1752af00b27debaf2f2876a3ef5dcc07f84a",
+              "description": "Ships iptables; it runs briefly to install the rules."
+            },
+            {
+              "name": "NOOK_AGENT_FIREWALL_CHAIN",
+              "type": "string",
+              "default": "NOOK",
+              "description": "Prefixes the agent's iptables chains."
+            },
+            {
+              "name": "NOOK_AGENT_APP_BRIDGE_PREFIX",
+              "type": "string",
+              "default": "nka",
+              "description": "Starts the names of app networks' bridges, which the egress firewall matches by this prefix. Agents sharing one Docker engine need different prefixes so each filters only its own apps."
+            },
+            {
+              "name": "NOOK_AGENT_BUILD_EGRESS_ALLOW",
+              "type": "list",
+              "description": "Lists addresses (IPs or CIDRs) build containers may reach although private: the registry."
+            },
+            {
+              "name": "NOOK_AGENT_GATEWAY_ADDRS",
+              "type": "list",
+              "description": "The gateways' addresses (IPs or CIDRs); only they may connect to app ports. Empty means no restriction (the agent warns)."
+            },
+            {
+              "name": "NOOK_AGENT_EGRESS_BLOCK",
+              "type": "list",
+              "description": "Lists more blocked destinations (IPs or CIDRs), such as other nodes' public addresses."
+            }
+          ]
+        },
+        {
+          "name": "Logging",
+          "variables": [
+            {
+              "name": "NOOK_LOG_LEVEL",
+              "type": "string",
+              "default": "info",
+              "description": "The minimum level written: debug, info, warn or error."
+            }
+          ]
+        },
+        {
+          "name": "App database server",
+          "description": "Configures hosting the app database server on this node.",
+          "variables": [
+            {
+              "name": "NOOK_AGENT_DB_ADDR",
+              "type": "string",
+              "description": "Where app containers (on every node) reach the server: default NOOK_AGENT_ADVERTISE_ADDR. \"host-gateway\" uses Docker's host gateway, for a single machine whose advertise address is loopback."
+            },
+            {
+              "name": "NOOK_AGENT_DB_PUBLISH_ADDR",
+              "type": "string",
+              "description": "Where the server's port is bound: default the address app ports are bound to (NOOK_AGENT_PUBLISH_ADDR or the advertise address)."
+            },
+            {
+              "name": "NOOK_AGENT_DB_PORT",
+              "type": "integer",
+              "default": "5433",
+              "description": "The published port."
+            },
+            {
+              "name": "NOOK_AGENT_DB_NETWORK",
+              "type": "string",
+              "default": "nook-db",
+              "description": "The Docker network of the server container; the egress firewall filters it."
+            },
+            {
+              "name": "NOOK_AGENT_DB_CLIENT_ADDRS",
+              "type": "list",
+              "description": "The only remote addresses (IPs or CIDRs: the other nodes and the control plane) that may connect to the server. Empty means no restriction (the agent warns)."
+            },
+            {
+              "name": "NOOK_AGENT_DB_EGRESS_ALLOW",
+              "type": "list",
+              "description": "Private addresses the server may reach: the object store its backups go to, when that is on a private network."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
-// The instance admin pages, one chunk loaded on first use (App.tsx).
+// The admin pages, one chunk loaded on first use (App.tsx).
+export { AuditLog } from "./AuditLog";
 export { AdminDatabase } from "./Database";
 export { JoinTokens } from "./JoinTokens";
 export { Nodes } from "./Nodes";
