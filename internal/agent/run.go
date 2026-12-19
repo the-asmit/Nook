@@ -39,8 +39,10 @@ type Config struct {
 	// HealthAddr serves /healthz, /readyz and /metrics; keep it on loopback.
 	HealthAddr string `env:"NOOK_AGENT_HEALTH_ADDR" envDefault:"127.0.0.1:9101"`
 	Log        logging.Config
-	// ReconnectMin and ReconnectMax bound the reconnect backoff.
+	// ReconnectMin is the first delay before reconnecting to the control
+	// plane; it doubles, with jitter, up to ReconnectMax.
 	ReconnectMin time.Duration `env:"NOOK_AGENT_RECONNECT_MIN" envDefault:"1s"`
+	// ReconnectMax is the longest delay between reconnection attempts.
 	ReconnectMax time.Duration `env:"NOOK_AGENT_RECONNECT_MAX" envDefault:"60s"`
 	// RenewCheckInterval is how often certificate expiry is checked.
 	RenewCheckInterval time.Duration `env:"NOOK_AGENT_RENEW_CHECK_INTERVAL" envDefault:"10m"`
@@ -86,11 +88,15 @@ type Config struct {
 	RegistryPullAddr string `env:"NOOK_AGENT_REGISTRY_PULL_ADDR"`
 	// CrashLimit crashes within CrashWindow make an instance crashed (no
 	// more restarts).
-	CrashLimit  int           `env:"NOOK_AGENT_CRASH_LIMIT" envDefault:"5"`
+	CrashLimit int `env:"NOOK_AGENT_CRASH_LIMIT" envDefault:"5"`
+	// CrashWindow is the period in which CrashLimit crashes make an
+	// instance crashed.
 	CrashWindow time.Duration `env:"NOOK_AGENT_CRASH_WINDOW" envDefault:"10m"`
-	// RestartBackoffMin and RestartBackoffMax bound the delay before a
-	// crashed container is started again (doubling per crash).
+	// RestartBackoffMin is the delay before a crashed container is started
+	// again the first time; it doubles per crash up to RestartBackoffMax.
 	RestartBackoffMin time.Duration `env:"NOOK_AGENT_RESTART_BACKOFF_MIN" envDefault:"1s"`
+	// RestartBackoffMax is the longest delay before a crashed container is
+	// started again.
 	RestartBackoffMax time.Duration `env:"NOOK_AGENT_RESTART_BACKOFF_MAX" envDefault:"5m"`
 	// EgressFilter installs the egress firewall for app and build
 	// containers. Turning it off leaves cloud metadata and private
@@ -101,9 +107,8 @@ type Config struct {
 	// FirewallChain prefixes the agent's iptables chains.
 	FirewallChain string `env:"NOOK_AGENT_FIREWALL_CHAIN" envDefault:"NOOK"`
 	// AppBridgePrefix starts the names of app networks' bridges, which the
-	// egress firewall matches by this prefix. Agents sharing one engine
-	// (a development machine running test agents) need different prefixes
-	// so each filters only its own apps.
+	// egress firewall matches by this prefix. Agents sharing one Docker
+	// engine need different prefixes so each filters only its own apps.
 	AppBridgePrefix string `env:"NOOK_AGENT_APP_BRIDGE_PREFIX" envDefault:"nka"`
 	// BuildEgressAllow lists addresses (IPs or CIDRs) build containers may
 	// reach although private: the registry.
@@ -114,7 +119,7 @@ type Config struct {
 	// EgressBlock lists more blocked destinations (IPs or CIDRs), such as
 	// other nodes' public addresses.
 	EgressBlock []string `env:"NOOK_AGENT_EGRESS_BLOCK" envSeparator:","`
-	// Database configures hosting the app database server (dbconfig.go).
+	// Database configures hosting the app database server on this node.
 	Database DatabaseConfig
 }
 

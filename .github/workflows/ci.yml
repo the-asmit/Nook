@@ -65,6 +65,38 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: make frontend-check
 
+  # The public website: its generated references must match the code, it
+  # must build, and in Chromium no text or button in its panels may spill,
+  # wrap or be cut at any of the checked widths, in both themes.
+  website:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Generated references match the code
+        run: make website-ref-check
+      # npm ci first, so npx runs the pinned Playwright.
+      - name: Install the dependencies, Chromium and its system libraries
+        run: make frontend-deps && cd frontend && npx playwright install --with-deps chromium
+      - run: make website-layout
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-layout-report
+          path: frontend/website/test-results/
+          retention-days: 7
+
   proto:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

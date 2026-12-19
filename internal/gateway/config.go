@@ -51,14 +51,20 @@ type Config struct {
 	// internal host outside development.
 	AllowPlaintextInternal bool `env:"NOOK_ALLOW_PLAINTEXT_INTERNAL" envDefault:"false"`
 
+	// TLSMode is how the gateway gets certificates: acme (on demand, for
+	// known hosts only), files, proxy (behind a trusted TLS proxy) or off
+	// (development only).
 	TLSMode string `env:"NOOK_GATEWAY_TLS_MODE" envDefault:"acme"`
 	// HTTPAddr serves HTTP: ACME HTTP-01 and redirects to HTTPS, or the
 	// whole gateway in proxy and off modes.
 	HTTPAddr string `env:"NOOK_GATEWAY_HTTP_ADDR" envDefault:":80"`
 	// HTTPSAddr serves HTTPS (acme and files modes).
-	HTTPSAddr   string `env:"NOOK_GATEWAY_HTTPS_ADDR" envDefault:":443"`
+	HTTPSAddr string `env:"NOOK_GATEWAY_HTTPS_ADDR" envDefault:":443"`
+	// TLSCertPath is the certificate chain (PEM) served in files mode; it
+	// must cover the apps domain and its auth host.
 	TLSCertPath string `env:"NOOK_GATEWAY_TLS_CERT_PATH"`
-	TLSKeyPath  string `env:"NOOK_GATEWAY_TLS_KEY_PATH"`
+	// TLSKeyPath is that certificate's private key (PEM), files mode.
+	TLSKeyPath string `env:"NOOK_GATEWAY_TLS_KEY_PATH"`
 	// ACMEEmail is the contact for the CA account.
 	ACMEEmail string `env:"NOOK_GATEWAY_ACME_EMAIL"`
 	// ACMEDirectoryURL defaults to Let's Encrypt production.
@@ -78,11 +84,20 @@ type Config struct {
 	MaxBodyBytes int64 `env:"NOOK_GATEWAY_MAX_BODY_BYTES" envDefault:"104857600"`
 	// UpstreamHeaderTimeout bounds waiting for an app's response headers.
 	UpstreamHeaderTimeout time.Duration `env:"NOOK_GATEWAY_UPSTREAM_HEADER_TIMEOUT" envDefault:"60s"`
-	// Rate limits (requests per second and burst), per gateway instance.
-	RatePerIP    float64       `env:"NOOK_GATEWAY_RATE_PER_IP" envDefault:"50"`
-	BurstPerIP   int           `env:"NOOK_GATEWAY_BURST_PER_IP" envDefault:"100"`
-	RatePerApp   float64       `env:"NOOK_GATEWAY_RATE_PER_APP" envDefault:"500"`
-	BurstPerApp  int           `env:"NOOK_GATEWAY_BURST_PER_APP" envDefault:"1000"`
+	// RatePerIP is the requests per second one client IP may make, per
+	// gateway instance.
+	RatePerIP float64 `env:"NOOK_GATEWAY_RATE_PER_IP" envDefault:"50"`
+	// BurstPerIP is how many requests one client IP may make at once above
+	// RatePerIP.
+	BurstPerIP int `env:"NOOK_GATEWAY_BURST_PER_IP" envDefault:"100"`
+	// RatePerApp is the requests per second one app may receive, per
+	// gateway instance.
+	RatePerApp float64 `env:"NOOK_GATEWAY_RATE_PER_APP" envDefault:"500"`
+	// BurstPerApp is how many requests one app may receive at once above
+	// RatePerApp.
+	BurstPerApp int `env:"NOOK_GATEWAY_BURST_PER_APP" envDefault:"1000"`
+	// DrainTimeout is how long a stopping gateway waits for open requests
+	// and WebSockets to finish.
 	DrainTimeout time.Duration `env:"NOOK_GATEWAY_DRAIN_TIMEOUT" envDefault:"30s"`
 	// WakeTimeout is how long a request for a sleeping app waits for it to
 	// wake before 503 with Retry-After.
