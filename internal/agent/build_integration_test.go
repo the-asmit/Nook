@@ -79,7 +79,7 @@ func newBuildFixture(t *testing.T) *buildFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := newDocker()
+	d, err := newDocker(testOwner(t))
 	if err != nil {
 		t.Fatal(err)
 	}

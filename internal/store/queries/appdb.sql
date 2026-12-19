@@ -109,6 +109,17 @@ WHERE s.state IN ('failed', 'fenced') AND s.running_at IS NOT NULL AND s.stopped
 ORDER BY s.generation
 LIMIT @row_limit;
 
+-- name: GetExpiredDBServerOnRemovedNode :one
+-- A replaced or failed server that ran, on a node that was removed (so
+-- no pass will ever reach it there), replaced before @replaced_before,
+-- once a newer generation has a completed base backup: the retention rule
+-- of ListExpiredDBServerVolumes for a volume another node reports.
+SELECT s.* FROM app_db_servers s
+WHERE s.id = @id AND s.state IN ('failed', 'fenced') AND s.running_at IS NOT NULL
+  AND (s.node_id IS NULL OR EXISTS (SELECT 1 FROM nodes n WHERE n.id = s.node_id AND n.status = 'removed'))
+  AND (SELECT min(r.cause_at) FROM app_db_servers r WHERE r.generation > s.generation) < @replaced_before
+  AND EXISTS (SELECT 1 FROM app_db_servers b WHERE b.generation > s.generation AND b.last_backup_at IS NOT NULL);
+
 -- name: ListUnstoppedOldDBServers :many
 -- Replaced or failed servers whose container may still run, on nodes
 -- whose agents can be told to stop it (fencing).

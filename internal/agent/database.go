@@ -34,6 +34,9 @@ const (
 	dbContainerPort = 5432
 	// dbStopGrace is how long PostgreSQL gets for a clean (fast) shutdown.
 	dbStopGrace = 120
+	// dbRemoveTimeout bounds a synchronous removal, inside the control
+	// plane's command timeout (15 s).
+	dbRemoveTimeout = 12 * time.Second
 	// How long the server may take to accept connections: a restore
 	// downloads a base backup and replays WAL.
 	dbStartTimeout   = 10 * time.Minute
@@ -264,11 +267,14 @@ func (d *databases) create(ctx context.Context, cmd *agentv1.StartDatabaseComman
 			},
 		},
 	})
+	// A container that was never started is never used: the next start
+	// creates a new one. Remove it (by name: the engine may have created it
+	// after the call gave up); the volume stays for the volume rules.
 	if err != nil {
-		return "", fmt.Errorf("create the database container: %w", err)
+		return "", d.removeUnstarted(ctx, id, fmt.Errorf("create the database container: %w", err))
 	}
 	if _, err := d.docker.client.ContainerStart(dctx, created.ID, client.ContainerStartOptions{}); err != nil {
-		return "", fmt.Errorf("start the database container: %w", err)
+		return "", d.removeUnstarted(ctx, id, fmt.Errorf("start the database container: %w", err))
 	}
 	return created.ID, nil
 }
@@ -352,6 +358,21 @@ func (d *databases) stop(cmd *agentv1.StopDatabaseCommand) error {
 	if !ok {
 		return errDatabaseBusy
 	}
+	if cmd.GetRemove() && !cmd.GetFinalArchive() {
+		// Removing a replaced server's data: no clean shutdown is owed, and
+		// the control plane records the removal only when this returns
+		// without an error (and retries otherwise).
+		defer d.release(id)
+		rctx, cancel := context.WithTimeout(ctx, dbRemoveTimeout)
+		defer cancel()
+		if err := d.removeServer(rctx, id); err != nil {
+			d.logger.Error("could not remove the app database server", "server", id, "error", err.Error())
+			return err
+		}
+		d.logger.Info("app database server removed", "server", id)
+		d.report(&agentv1.DatabaseStatus{ServerId: id, State: agentv1.DatabaseState_DATABASE_STATE_STOPPED})
+		return nil
+	}
 	go func() {
 		defer d.release(id)
 		finalWAL, err := d.stopServer(ctx, id, cmd.GetFinalArchive(), cmd.GetRemove())
@@ -370,7 +391,7 @@ func (d *databases) stopServer(ctx context.Context, id string, finalArchive, rem
 	info, err := d.docker.client.ContainerInspect(ctx, dbName(id), client.ContainerInspectOptions{})
 	if err != nil {
 		if remove {
-			d.removeVolume(ctx, id)
+			return "", d.removeServer(ctx, id)
 		}
 		return "", nil // no container: already stopped
 	}
@@ -388,20 +409,48 @@ func (d *databases) stopServer(ctx context.Context, id string, finalArchive, rem
 		}
 	}
 	if remove {
-		rctx, cancel := context.WithTimeout(ctx, dockerTimeout)
-		_, _ = d.docker.client.ContainerRemove(rctx, info.Container.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
-		cancel()
-		d.removeVolume(ctx, id)
+		if err := d.removeServer(ctx, id); err != nil {
+			return "", err
+		}
 	}
 	return finalWAL, nil
 }
 
-func (d *databases) removeVolume(ctx context.Context, id string) {
+// removeServer deletes the server's container (stopping it if it still
+// runs) and then its volume. Both must go: an error leaves the removal to
+// be retried rather than recorded.
+func (d *databases) removeServer(ctx context.Context, id string) error {
+	rctx, cancel := context.WithTimeout(ctx, dockerTimeout)
+	_, err := d.docker.client.ContainerRemove(rctx, dbName(id), client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
+	cancel()
+	if err != nil && !isNotFound(err) {
+		return fmt.Errorf("remove the database container: %w", err)
+	}
+	return d.removeVolume(ctx, id)
+}
+
+// removeUnstarted removes the server's container after creating or
+// starting it failed with cause, keeping its named volume. It returns
+// cause, with the removal's error if that failed too.
+func (d *databases) removeUnstarted(ctx context.Context, id string, cause error) error {
+	rmCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), dockerTimeout)
+	defer cancel()
+	// RemoveVolumes removes anonymous volumes only.
+	if _, err := d.docker.client.ContainerRemove(rmCtx, dbName(id), client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil && !isNotFound(err) {
+		return fmt.Errorf("%w (and remove the container: %w)", cause, err)
+	}
+	return cause
+}
+
+// removeVolume removes the server's volume; one that is gone already
+// counts as removed.
+func (d *databases) removeVolume(ctx context.Context, id string) error {
 	ctx, cancel := context.WithTimeout(ctx, dockerTimeout)
 	defer cancel()
-	if _, err := d.docker.client.VolumeRemove(ctx, dbName(id), client.VolumeRemoveOptions{Force: true}); err != nil {
-		d.logger.Warn("could not remove the database volume", "server", id, "error", err.Error())
+	if _, err := d.docker.client.VolumeRemove(ctx, dbName(id), client.VolumeRemoveOptions{Force: true}); err != nil && !isNotFound(err) {
+		return fmt.Errorf("remove the database volume: %w", err)
 	}
+	return nil
 }
 
 // finalArchive runs `nook-db final-archive` in a one-off container on the

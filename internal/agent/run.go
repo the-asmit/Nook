@@ -296,7 +296,7 @@ func New(cfg *Config, logger *slog.Logger) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := newDocker()
+	d, err := newDocker(cfg.FirewallChain)
 	if err != nil {
 		return nil, err
 	}

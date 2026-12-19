@@ -199,7 +199,10 @@ service ports, only while it runs.
   Docker socket, own network, port published only on the advertise
   address. Container egress is filtered by the agent's firewall (DNS only
   to the resolvers it reads from the node, port 53 only); any new
-  container kind joins a filtered bridge.
+  container kind joins a filtered bridge. One-shot helper containers run
+  only through `docker.runOnce` (named, labeled `nook.helper=<firewall
+  chain>`, removed even when creating them reported an error); each
+  agent removes its own stopped helpers at startup, never another's.
 - **The gateway** holds no database credentials or OIDC secret: it uses
   the control plane's `/internal/v1` API (shared `NOOK_GATEWAY_SECRET`,
   404 otherwise). Anything that can change a route (instance health,
@@ -268,9 +271,12 @@ service ports, only while it runs.
   (`backup_key_version`); keep that version in the keyring. Every server
   state change is a compare-and-set; apps may reach only the current
   endpoint (agent firewall), and a replaced server is stopped, never
-  reused; its volume stays until an admin removes it or, for a server
-  that ran, until `NOOK_APPDB_VOLUME_RETENTION` after it was replaced once
-  a newer server has a base backup (the leader removes it, audited).
+  reused; its container and volume stay until an admin removes them or,
+  for a server that ran, until `NOOK_APPDB_VOLUME_RETENTION` after it was
+  replaced once a newer server has a base backup (the leader removes
+  them, audited; on a removed node, when the node now holding the volume
+  reports it). A removal is recorded only after the agent confirms both
+  are gone.
 - **Dashboard** (`frontend/dashboard`, served by `internal/server/ui`):
   same origin as the API, the session cookie and the CSRF token from
   `GET /api/v1/me` (kept in memory) on every mutating request. Only UI
