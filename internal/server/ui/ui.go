@@ -164,7 +164,10 @@ func (h *Handler) serve(c *gin.Context, status int) {
 	c.Header("Content-Security-Policy", CSP)
 	// Always revalidated, so a new release's hashed files load at once.
 	c.Header("Cache-Control", "no-cache")
-	c.Data(status, "text/html; charset=utf-8", h.index)
+	// The page carries the remembered theme, so it paints in it before the
+	// scripts run.
+	c.Header("Vary", "Cookie")
+	c.Data(status, "text/html; charset=utf-8", WithTheme(c.Request, h.index))
 }
 
 // Static serves the dashboard's hashed files (the auth host mounts it for
