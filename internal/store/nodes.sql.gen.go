@@ -543,6 +543,39 @@ func (q *Queries) LockLiveNode(ctx context.Context, id uuid.UUID) (Node, error) 
 	return i, err
 }
 
+const nodeCertificateExpiries = `-- name: NodeCertificateExpiries :many
+SELECT node_id, max(not_after)::timestamptz AS not_after
+FROM node_certificates
+WHERE node_id = ANY($1::uuid[]) AND revoked_at IS NULL
+GROUP BY node_id
+`
+
+type NodeCertificateExpiriesRow struct {
+	NodeID   uuid.UUID
+	NotAfter time.Time
+}
+
+// When each node's current certificate (its newest one not revoked) expires.
+func (q *Queries) NodeCertificateExpiries(ctx context.Context, ids []uuid.UUID) ([]NodeCertificateExpiriesRow, error) {
+	rows, err := q.db.Query(ctx, nodeCertificateExpiries, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NodeCertificateExpiriesRow{}
+	for rows.Next() {
+		var i NodeCertificateExpiriesRow
+		if err := rows.Scan(&i.NodeID, &i.NotAfter); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const persistHeartbeat = `-- name: PersistHeartbeat :exec
 UPDATE nodes
 SET last_heartbeat_at = $1,

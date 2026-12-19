@@ -14,34 +14,54 @@ import (
 // renewTimeout bounds one renewal exchange.
 const renewTimeout = 30 * time.Second
 
-// renewDue reports whether a certificate should be renewed: once two thirds
-// of its lifetime has passed, which for 7-day certificates leaves more than
-// two days to retry if the control plane is unreachable.
+// ErrCertificateExpired means the node's certificate has expired: the
+// control plane refuses it, and only joining again (as the same node)
+// gives the node a new one.
+var ErrCertificateExpired = errors.New("node certificate expired")
+
+// renewDue reports whether a certificate should be renewed: once half of
+// its lifetime has passed, which for 7-day certificates leaves three and a
+// half days in which any session renews it.
 func renewDue(c *x509.Certificate, now time.Time) bool {
 	lifetime := c.NotAfter.Sub(c.NotBefore)
-	return now.After(c.NotBefore.Add(lifetime * 2 / 3))
+	return now.After(c.NotBefore.Add(lifetime / 2))
 }
 
-// renewLoop checks the certificate periodically and renews it when due.
-// It returns only on a permanent rejection (or when ctx ends).
+// certificateExpired returns ErrCertificateExpired with the exact command
+// that joins this node again, or nil while the certificate is valid.
+func (a *Agent) certificateExpired(now time.Time) error {
+	id := a.id.Load()
+	if now.Before(id.cert.NotAfter) {
+		return nil
+	}
+	return fmt.Errorf("%w on %s; re-join with: nook-agent join --server %s --token <join token> --ca-hash %s --state-dir %s "+
+		"(an admin creates the token with `nook node join-token create` or on the dashboard's Join tokens page), then start the agent again; "+
+		"the node keeps its identity, apps and database server",
+		ErrCertificateExpired, id.cert.NotAfter.UTC().Format("2006-01-02 15:04 MST"), a.serverAddr(), pki.Fingerprint(id.ca.Raw), a.cfg.StateDir)
+}
+
+// renewLoop renews the certificate when due. It checks at once, whenever
+// a session starts and every RenewCheckInterval, so even short sessions
+// renew. It returns only on a permanent rejection (or when ctx ends).
 func (a *Agent) renewLoop(ctx context.Context) error {
 	ticker := time.NewTicker(a.cfg.RenewCheckInterval)
 	defer ticker.Stop()
 	for {
+		// An expired certificate cannot be renewed; Run reports it.
+		if cert := a.id.Load().cert; renewDue(cert, time.Now()) && a.certificateExpired(time.Now()) == nil {
+			if err := a.Renew(ctx); err != nil {
+				if permanent(err) {
+					return fmt.Errorf("certificate renewal rejected: %w", describeRPCError(err))
+				}
+				a.logger.WarnContext(ctx, "certificate renewal failed; will retry", "error", err.Error(),
+					"expires", a.id.Load().cert.NotAfter.Format(time.RFC3339))
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
-		}
-		if !renewDue(a.id.Load().cert, time.Now()) {
-			continue
-		}
-		if err := a.Renew(ctx); err != nil {
-			if permanent(err) {
-				return fmt.Errorf("certificate renewal rejected: %w", describeRPCError(err))
-			}
-			a.logger.WarnContext(ctx, "certificate renewal failed; will retry", "error", err.Error(),
-				"expires", a.id.Load().cert.NotAfter.Format(time.RFC3339))
+		case <-a.renewCheck:
 		}
 	}
 }

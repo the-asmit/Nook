@@ -72,6 +72,20 @@ message JoinRequest {
   string name = 3;
   map<string, string> labels = 4;
   NodeInfo info = 5;
+  // Set when a node whose certificate expired joins again as itself; the
+  // node keeps its ID, name and labels (name and labels are ignored).
+  Rejoin rejoin = 6;
+}
+
+// Rejoin proves that the joining machine is the node it was: it holds the
+// private key of the node's last certificate.
+message Rejoin {
+  // The node's last certificate (DER), expired.
+  bytes certificate_der = 1;
+  // ASN.1 ECDSA signature by that certificate's key over
+  // SHA-256("nook-rejoin-v1" || 0x00 || join_token || 0x00 || csr_der),
+  // binding the proof to this join token and this new key.
+  bytes signature = 2;
 }
 
 message JoinResponse {

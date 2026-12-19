@@ -489,7 +489,7 @@
               "name": "NOOK_NODE_CERT_TTL",
               "type": "duration",
               "default": "168h",
-              "description": "The lifetime of node client certificates."
+              "description": "The lifetime of node client certificates, from 1h to 90 days. Agents renew theirs once half of it has passed; a node that is off for longer than its certificate lasts must join again (as itself, with a new join token)."
             },
             {
               "name": "NOOK_JOIN_TOKEN_TTL",

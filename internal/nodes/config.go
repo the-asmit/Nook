@@ -26,7 +26,10 @@ type Config struct {
 	PersistInterval time.Duration `env:"NOOK_HEARTBEAT_PERSIST_INTERVAL" envDefault:"30s"`
 	// DetectorInterval is how often the leader evaluates node health.
 	DetectorInterval time.Duration `env:"NOOK_FAILURE_DETECTOR_INTERVAL" envDefault:"1s"`
-	// CertTTL is the lifetime of node client certificates.
+	// CertTTL is the lifetime of node client certificates, from 1h to 90
+	// days. Agents renew theirs once half of it has passed; a node that is
+	// off for longer than its certificate lasts must join again (as itself,
+	// with a new join token).
 	CertTTL time.Duration `env:"NOOK_NODE_CERT_TTL" envDefault:"168h"`
 	// JoinTokenTTL is the default lifetime of new join tokens.
 	JoinTokenTTL time.Duration `env:"NOOK_JOIN_TOKEN_TTL" envDefault:"1h"`

@@ -128,6 +128,7 @@ export const auditAreas = [
     label: "Nodes",
     actions: {
       "node.join": "Node joined",
+      "node.rejoin": "Node joined again",
       "node.drain": "Node drained",
       "node.undrain": "Node back in service",
       "node.remove": "Node removed",

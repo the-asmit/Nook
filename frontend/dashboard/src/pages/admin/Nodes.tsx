@@ -1,4 +1,5 @@
 import {
+  Button,
   Table,
   Presence,
   buttonClass,
@@ -28,8 +29,24 @@ import { Link } from "react-router";
 
 import { client, type Schemas, unwrap } from "../../api/client";
 import { keys, poll, usePaged } from "../../lib/queries";
-import { nodeStatus } from "../../lib/status";
+import { nodeStatus, type Status } from "../../lib/status";
 import { LabelsDialog } from "./NodeLabels";
+import { RejoinDialog } from "./NodeRejoin";
+
+/**
+ * The node's status badge; an expired certificate overrides it, since the
+ * node cannot connect until it joins again.
+ */
+function nodeBadge(n: Schemas["Node"]): Status {
+  if (n.certificate_expired) {
+    return {
+      label: "Certificate expired",
+      tone: "bad",
+      detail: "The control plane refuses it until it joins again.",
+    };
+  }
+  return n.draining && n.status === "ready" ? nodeStatus("draining") : nodeStatus(n.status);
+}
 
 /** Used against total, as "3.1 GB free of 7.6 GB". */
 function Capacity({ free, total, what }: { free: number | undefined; total: number; what: string }) {
@@ -48,6 +65,7 @@ export function Nodes() {
   const [labeling, setLabeling] = useState<Schemas["Node"] | null>(null);
   const [removing, setRemoving] = useState<Schemas["Node"] | null>(null);
   const [draining, setDraining] = useState<Schemas["Node"] | null>(null);
+  const [rejoining, setRejoining] = useState<Schemas["Node"] | null>(null);
   const nodes = usePaged<Schemas["Node"]>(
     keys.nodes,
     (cursor) => unwrap(client.GET("/api/v1/nodes", { params: { query: { limit: 100, cursor } } })),
@@ -127,11 +145,21 @@ export function Nodes() {
                     </div>
                   </Td>
                   <Td className="whitespace-nowrap">
-                    <StatusLabel
-                      status={
-                        n.draining && n.status === "ready" ? nodeStatus("draining") : nodeStatus(n.status)
-                      }
-                    />
+                    <StatusLabel status={nodeBadge(n)} />
+                    {n.certificate_expired ? (
+                      <div className="mt-1.5">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={`How to join ${n.name} again`}
+                          onClick={() => {
+                            setRejoining(n);
+                          }}
+                        >
+                          Join again
+                        </Button>
+                      </div>
+                    ) : null}
                   </Td>
                   <Td className="py-3 whitespace-nowrap">
                     <div>
@@ -231,6 +259,16 @@ export function Nodes() {
         }
       />
       {content}
+      <Presence>
+        {rejoining ? (
+          <RejoinDialog
+            node={rejoining}
+            onClose={() => {
+              setRejoining(null);
+            }}
+          />
+        ) : null}
+      </Presence>
       <Presence>
         {labeling ? (
           <LabelsDialog

@@ -21,6 +21,20 @@ func (r *Registry) List(ctx context.Context, afterName string, limit int32) ([]s
 	return nodes, nil
 }
 
+// CertificateExpiries returns when each of the nodes' current certificates
+// expires (nodes without one are left out).
+func (r *Registry) CertificateExpiries(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]time.Time, error) {
+	rows, err := r.store.NodeCertificateExpiries(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read node certificate expiries: %w", err)
+	}
+	out := make(map[uuid.UUID]time.Time, len(rows))
+	for _, row := range rows {
+		out[row.NodeID] = row.NotAfter
+	}
+	return out, nil
+}
+
 // Resolve finds a live node by ID or name.
 func (r *Registry) Resolve(ctx context.Context, ref string) (store.Node, error) {
 	var n store.Node

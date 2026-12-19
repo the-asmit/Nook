@@ -790,7 +790,7 @@
           "path": "nook-agent join",
           "usage": "nook-agent join --server \u003chost:port\u003e --token \u003ctoken\u003e --ca-hash sha256:\u003chex\u003e",
           "summary": "Join this machine to a Nook installation",
-          "description": "Enrolls this machine as a worker node. Get the exact command from `nook node join-token create`. The token may also be given in NOOK_JOIN_TOKEN to keep it out of the process list.",
+          "description": "Enrolls this machine as a worker node. Get the exact command from `nook node join-token create`. The token may also be given in NOOK_JOIN_TOKEN to keep it out of the process list. When the state directory holds a node whose certificate expired, the node joins again as itself (same ID, name, apps and database server); with a valid certificate, start the agent instead and it renews it.",
           "flags": [
             {
               "name": "ca-hash",

@@ -39,14 +39,37 @@ func TestBackoffStaysWithinBounds(t *testing.T) {
 	}
 }
 
-func TestRenewDueAfterTwoThirds(t *testing.T) {
+func TestRenewDueAfterHalfItsLifetime(t *testing.T) {
 	start := time.Now()
-	c := &x509.Certificate{NotBefore: start, NotAfter: start.Add(9 * time.Hour)}
-	if renewDue(c, start.Add(5*time.Hour)) {
+	c := &x509.Certificate{NotBefore: start, NotAfter: start.Add(8 * time.Hour)}
+	if renewDue(c, start.Add(4*time.Hour-time.Second)) {
 		t.Fatal("renewed too early")
 	}
-	if !renewDue(c, start.Add(6*time.Hour+time.Second)) {
-		t.Fatal("not renewed after two thirds")
+	if !renewDue(c, start.Add(4*time.Hour+time.Second)) {
+		t.Fatal("not renewed after half its lifetime")
+	}
+}
+
+// TestExpiredCertificateSaysHowToJoinAgain: with an expired certificate
+// the agent does not retry a connection the control plane refuses; Run
+// stops at once with the date and the exact command that joins the node
+// again (only the token is left to fill in).
+func TestExpiredCertificateSaysHowToJoinAgain(t *testing.T) {
+	expiry := time.Date(2026, 12, 18, 7, 38, 43, 0, time.UTC)
+	ca := &x509.Certificate{Raw: []byte("the CA")}
+	a := &Agent{cfg: Config{StateDir: "/var/lib/nook-agent"}}
+	a.id.Store(&identity{Server: "cp.example:9443", cert: &x509.Certificate{NotAfter: expiry}, ca: ca})
+	if err := a.certificateExpired(expiry.Add(-time.Second)); err != nil {
+		t.Fatalf("valid certificate: %v", err)
+	}
+	err := a.certificateExpired(expiry)
+	want := "node certificate expired on 2026-12-18 07:38 UTC; re-join with: nook-agent join --server cp.example:9443 " +
+		"--token <join token> --ca-hash " + pki.Fingerprint(ca.Raw) + " --state-dir /var/lib/nook-agent "
+	if !errors.Is(err, ErrCertificateExpired) || !strings.HasPrefix(err.Error(), want) {
+		t.Fatalf("certificateExpired() = %v\nwant it to start with %q", err, want)
+	}
+	if runErr := a.Run(context.Background()); !errors.Is(runErr, ErrCertificateExpired) {
+		t.Fatalf("Run() = %v, want the expired certificate", runErr)
 	}
 }
 

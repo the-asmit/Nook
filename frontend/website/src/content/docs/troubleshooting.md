@@ -114,8 +114,20 @@ Someone who cannot sign in to the dashboard at all, and sees "not invited", is o
 ## A node stays suspect or dead
 
 The control plane has not had a heartbeat from the agent. On the node, check that `nook-agent run` is running and
-its log: it must reach the control plane's gRPC port (`:9443` by default) and its certificate must still be valid. A
-node whose certificate expired while it was off, or that was removed, has to join again with a new token.
+its log: it must reach the control plane's gRPC port (`:9443` by default). A node that was removed has to join again
+as a new node, with a new token and an empty state directory.
+
+## Certificate expired
+
+```text
+node certificate expired on 2026-12-18 07:38 UTC; re-join with: nook-agent join --server ... --token <join token> --ca-hash ... --state-dir ...
+```
+
+The node was off for longer than its certificate's lifetime (seven days by default), so the control plane refuses
+it, and the dashboard's Nodes page shows it as **Certificate expired**. Create a join token, run the join command it
+prints on the node with the agent's state directory, then start the agent again; the node joins again as itself and
+keeps its apps and database server. See
+[when a node's certificate expires](/docs/concepts/failover/#when-a-nodes-certificate-expires).
 
 ## The control plane is not ready
 

@@ -60,6 +60,9 @@ type JoinRequest struct {
 	Labels map[string]string
 	Info   Info
 	IP     *netip.Addr
+	// RejoinCert and RejoinSignature are set when a node whose
+	// certificate expired joins again as itself (see Rejoin).
+	RejoinCert, RejoinSignature []byte
 }
 
 // Joined is a successful join.
@@ -80,6 +83,9 @@ func errBadJoinToken() error {
 func (r *Registry) Join(ctx context.Context, req *JoinRequest) (Joined, error) {
 	if !LooksLikeJoinToken(req.Token) {
 		return Joined{}, errBadJoinToken()
+	}
+	if len(req.RejoinCert) > 0 {
+		return r.rejoin(ctx, req)
 	}
 	name, err := normalizeNodeName(req.Name, req.Info.Hostname)
 	if err != nil {

@@ -134,5 +134,7 @@ func (h *V1) setNodeLabels(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
-	c.JSON(http.StatusOK, nodeView(&n, nil))
+	if v, ok := h.oneNodeView(c, &n); ok {
+		c.JSON(http.StatusOK, v)
+	}
 }

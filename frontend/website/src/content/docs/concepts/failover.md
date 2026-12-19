@@ -48,9 +48,34 @@ its certificates and disconnects its agent.
 
 A node joins with a single-use token that expires after an hour, and checks the control plane's certificate against
 the CA hash in the join command before sending the token. It then gets a client certificate from Nook's internal CA,
-valid for seven days and renewed automatically with a new key; every connection is checked against the database, so
-a removed node is cut off at once. Agents only ever connect out to the control plane (gRPC with TLS 1.3 and mutual
-TLS), so nodes need no inbound ports for it.
+valid for seven days by default (`NOOK_NODE_CERT_TTL`, from one hour to 90 days, in the
+[configuration reference](/docs/reference/configuration/)). The agent renews it with a new key once half its lifetime
+has passed, checking when it starts, whenever it connects and every ten minutes, so any session in that time renews
+it. Every connection is checked against the database, so a removed node is cut off at once. Agents only ever connect
+out to the control plane (gRPC with TLS 1.3 and mutual TLS), so nodes need no inbound ports for it.
+
+## When a node's certificate expires
+
+A node that stays off past its certificate's lifetime cannot connect again: the control plane refuses expired
+certificates. It goes dead, its apps move to other nodes, and an app database server on it is replaced by a restore
+on another node. When the agent starts again it stops at once with one line in its log:
+
+```text
+node certificate expired on 2026-12-18 07:38 UTC; re-join with: nook-agent join --server cp.example.com:9443 --token <join token> --ca-hash sha256:... --state-dir /var/lib/nook-agent ...
+```
+
+The dashboard's **Nodes** page shows the node as **Certificate expired**, with the same steps under **Join again**:
+
+1. An admin creates a join token (`nook node join-token create`, or **Join tokens** in the dashboard).
+2. On the node, run the join command it prints, as the user and with the environment that runs `nook-agent`, so it
+   uses the agent's state directory (`NOOK_AGENT_STATE_DIR`, by default `/var/lib/nook-agent`; otherwise add
+   `--state-dir`).
+3. Start the agent again: `nook-agent run`, or restart its service.
+
+The node joins again as itself: it keeps its ID, name and labels, and what is still on it (stopped apps, a database
+server's volume) stays under its care. The agent proves that it holds the key of the node's last certificate, and the
+join token is still needed, so an expired certificate on its own lets nobody in. A node that was removed cannot
+join again as itself; move its state directory away and join the machine as a new node.
 
 ## More than one control plane
 
