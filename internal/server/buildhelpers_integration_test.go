@@ -72,6 +72,18 @@ func (b *buildEnv) joinBuilder(name, grpcAddr string) *runningAgent {
 	return a
 }
 
+// waitAccepted waits until the node has accepted the first build attempt.
+// "building" is set when the build is placed, before the command reaches
+// the node: an instance stopped in between loses the command, and the
+// attempt is retried after the accept timeout (correct, but a test of an
+// outage during a build must stop it during the build).
+func (b *buildEnv) waitAccepted() {
+	b.t.Helper()
+	eventually(b.t, time.Minute, "the node to accept the first attempt", func() bool {
+		return b.count("SELECT count(*) FROM builds WHERE attempt = 1 AND started_at IS NOT NULL") == 1
+	})
+}
+
 // project writes files into a new folder.
 func project(t *testing.T, files map[string]string) string {
 	t.Helper()

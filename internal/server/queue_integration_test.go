@@ -163,6 +163,7 @@ func TestRedeliveryAfterOwnerDiesBuildsOnce(t *testing.T) {
 	b.createApp(b.alice, b.ws, "web")
 	n := b.deploy(b.alice, b.ws, "web", project(t, slowDockerfile("redelivered", 15)))
 	b.waitStatus(b.alice, b.ws, "web", n, 2*time.Minute, "building")
+	b.waitAccepted()
 
 	rdb := redisClient(t)
 	depID := ""
