@@ -2013,6 +2013,13 @@ export interface components {
       /** Format: date-time */
       last_heartbeat_at: string | null;
       heartbeat: components["schemas"]["Heartbeat"] | null;
+      /**
+       * Format: date-time
+       * @description When the node's current certificate expires; agents renew it once half its lifetime has passed.
+       */
+      certificate_expires_at: string | null;
+      /** @description The certificate has expired (by the control plane's clock): the node cannot connect until it joins again as itself (`nook-agent join` with a new join token and its state directory). */
+      certificate_expired: boolean;
     };
     NodeDetail: components["schemas"]["Node"] & {
       /** @description App instances still running or stopping on the node (zero once a drain is complete). */

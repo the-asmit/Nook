@@ -32,6 +32,11 @@ type docker struct {
 	// owner marks the helper containers this agent creates (its firewall
 	// chain), see helpers.go.
 	owner string
+	// settle and settlePoll time the search for a helper whose creation
+	// was cut off (helperSettle, helperSettlePoll; shorter in tests).
+	settle, settlePoll time.Duration
+	// now is the clock helper ages are measured with.
+	now func() time.Time
 }
 
 // newDocker connects using the standard DOCKER_HOST/DOCKER_* environment
@@ -43,7 +48,7 @@ func newDocker(owner string) (*docker, error) {
 	if err != nil {
 		return nil, fmt.Errorf("configure docker client: %w", err)
 	}
-	return &docker{client: c, owner: owner}, nil
+	return &docker{client: c, owner: owner, settle: helperSettle, settlePoll: helperSettlePoll, now: time.Now}, nil
 }
 
 func (d *docker) close() error { return d.client.Close() }
@@ -165,7 +170,7 @@ func (d *docker) runOnce(ctx context.Context, spec client.ContainerCreateOptions
 	}
 	created, err := d.client.ContainerCreate(ctx, spec)
 	if err != nil {
-		if rmErr := d.removeHelper(ctx, spec.Name); rmErr != nil && !isNotFound(rmErr) {
+		if rmErr := d.removeFailedHelper(ctx, spec.Name, err); rmErr != nil {
 			return 0, "", fmt.Errorf("create helper container: %w (and remove it: %w)", err, rmErr)
 		}
 		return 0, "", fmt.Errorf("create helper container: %w", err)

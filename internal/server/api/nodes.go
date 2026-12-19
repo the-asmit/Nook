@@ -68,6 +68,11 @@ type NodeView struct {
 	JoinedAt                  time.Time      `json:"joined_at"`
 	LastHeartbeatAt           *time.Time     `json:"last_heartbeat_at"`
 	Heartbeat                 *HeartbeatView `json:"heartbeat"`
+	// CertificateExpiresAt is when the node's current certificate expires;
+	// CertificateExpired says (by the control plane's clock) that it has,
+	// so the node cannot connect until it joins again.
+	CertificateExpiresAt *time.Time `json:"certificate_expires_at"`
+	CertificateExpired   bool       `json:"certificate_expired"`
 }
 
 // NodeEventView is one state transition.
@@ -87,7 +92,7 @@ type NodeDetailView struct {
 	Events          []NodeEventView `json:"events"`
 }
 
-func nodeView(n *store.Node, hb *nodes.Sample) NodeView {
+func nodeView(n *store.Node, hb *nodes.Sample, certExpiry map[uuid.UUID]time.Time, now time.Time) NodeView {
 	labels := map[string]string{}
 	_ = json.Unmarshal(n.Labels, &labels) // Stored by us; always a JSON object.
 	v := NodeView{
@@ -97,6 +102,10 @@ func nodeView(n *store.Node, hb *nodes.Sample) NodeView {
 		OS: n.Os, Arch: n.Arch, JoinedAt: n.JoinedAt, LastHeartbeatAt: n.LastHeartbeatAt,
 		AdvertiseAddress: n.AdvertiseAddress, BuildSlots: n.BuildSlots, BuildsUnavailableReason: n.BuildsUnavailableReason,
 		DatabaseAddress: n.DbAddress, DatabasePort: n.DbPort, DatabaseUnavailableReason: n.DbUnavailableReason,
+	}
+	if exp, ok := certExpiry[n.ID]; ok {
+		v.CertificateExpiresAt = &exp
+		v.CertificateExpired = !now.Before(exp)
 	}
 	if hb != nil {
 		v.Heartbeat = &HeartbeatView{
@@ -129,6 +138,16 @@ func (h *V1) listNodes(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
+	ids := make([]uuid.UUID, 0, len(ns))
+	for i := range ns {
+		ids = append(ids, ns[i].ID)
+	}
+	expiries, err := h.Nodes.CertificateExpiries(c.Request.Context(), ids)
+	if err != nil {
+		writeError(c, h.Logger, err)
+		return
+	}
+	now := time.Now()
 	views := make([]NodeView, 0, len(ns))
 	for i := range ns {
 		hb, err := h.Nodes.LatestHeartbeat(c.Request.Context(), ns[i].ID)
@@ -136,7 +155,7 @@ func (h *V1) listNodes(c *gin.Context) {
 			writeError(c, h.Logger, err)
 			return
 		}
-		views = append(views, nodeView(&ns[i], hb))
+		views = append(views, nodeView(&ns[i], hb, expiries, now))
 	}
 	c.JSON(http.StatusOK, page(views, limit, func(v *NodeView) NodeView { return *v }, func(v *NodeView) any { return nameCursor{Name: v.Name} }))
 }
@@ -163,7 +182,12 @@ func (h *V1) getNode(c *gin.Context) {
 		writeError(c, h.Logger, fmt.Errorf("count instances: %w", err))
 		return
 	}
-	out := NodeDetailView{NodeView: nodeView(&n, hb), ActiveInstances: active, Events: make([]NodeEventView, 0, len(evs))}
+	expiries, err := h.Nodes.CertificateExpiries(ctx, []uuid.UUID{n.ID})
+	if err != nil {
+		writeError(c, h.Logger, err)
+		return
+	}
+	out := NodeDetailView{NodeView: nodeView(&n, hb, expiries, time.Now()), ActiveInstances: active, Events: make([]NodeEventView, 0, len(evs))}
 	for _, e := range evs {
 		ev := NodeEventView{To: string(e.ToStatus), Reason: e.Reason, At: e.CreatedAt}
 		if e.FromStatus != nil {
@@ -182,8 +206,21 @@ func (h *V1) setDraining(draining bool) gin.HandlerFunc {
 			writeError(c, h.Logger, err)
 			return
 		}
-		c.JSON(http.StatusOK, nodeView(&n, nil))
+		if v, ok := h.oneNodeView(c, &n); ok {
+			c.JSON(http.StatusOK, v)
+		}
 	}
+}
+
+// oneNodeView is n's view (without its heartbeat) with its certificate's
+// expiry; on failure it writes the error and returns false.
+func (h *V1) oneNodeView(c *gin.Context, n *store.Node) (NodeView, bool) {
+	expiries, err := h.Nodes.CertificateExpiries(c.Request.Context(), []uuid.UUID{n.ID})
+	if err != nil {
+		writeError(c, h.Logger, err)
+		return NodeView{}, false
+	}
+	return nodeView(n, nil, expiries, time.Now()), true
 }
 
 func (h *V1) removeNode(c *gin.Context) {

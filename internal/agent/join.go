@@ -48,8 +48,23 @@ type JoinResult struct {
 // by an impostor server.
 func Join(ctx context.Context, opts *JoinOptions, logger *slog.Logger) (JoinResult, error) {
 	dir := stateDir(opts.StateDir)
+	// A node whose certificate expired joins again as itself.
+	var previous *identity
 	if dir.joined() {
-		return JoinResult{}, fmt.Errorf("%s already holds a node identity; remove it first to join again", opts.StateDir)
+		id, err := dir.load()
+		if err != nil {
+			return JoinResult{}, fmt.Errorf("%s holds a node identity that cannot be read: %w", opts.StateDir, err)
+		}
+		if time.Now().Before(id.cert.NotAfter) {
+			return JoinResult{}, fmt.Errorf("%s already holds node %q, whose certificate is valid until %s: start the agent and it renews "+
+				"the certificate (to join this machine as a new node instead, move the directory away first)",
+				opts.StateDir, id.Name, id.cert.NotAfter.UTC().Format(time.RFC3339))
+		}
+		if pki.Fingerprint(id.ca.Raw) != opts.CAHash {
+			return JoinResult{}, fmt.Errorf("%s holds node %q of another installation (its CA is %s); move the directory away to join this one",
+				opts.StateDir, id.Name, pki.Fingerprint(id.ca.Raw))
+		}
+		previous = id
 	}
 	if err := dir.ensure(); err != nil {
 		return JoinResult{}, err
@@ -84,9 +99,17 @@ func Join(ctx context.Context, opts *JoinOptions, logger *slog.Logger) (JoinResu
 		d = nil
 	}
 	info := newCollector(d).nodeInfo(ctx)
-	resp, err := agentv1.NewNodeServiceClient(conn).Join(ctx, &agentv1.JoinRequest{
-		JoinToken: opts.Token, CsrDer: csr, Name: opts.Name, Labels: opts.Labels, Info: info,
-	}, grpc.WaitForReady(false))
+	req := &agentv1.JoinRequest{JoinToken: opts.Token, CsrDer: csr, Name: opts.Name, Labels: opts.Labels, Info: info}
+	if previous != nil {
+		sig, signErr := pki.SignRejoin(previous.key, opts.Token, csr)
+		if signErr != nil {
+			return JoinResult{}, signErr
+		}
+		req.Rejoin = &agentv1.Rejoin{CertificateDer: previous.cert.Raw, Signature: sig}
+		logger.InfoContext(ctx, "the node's certificate expired; joining again as the same node", "node", previous.Name,
+			"node_id", previous.NodeID, "expired", previous.cert.NotAfter.Format(time.RFC3339))
+	}
+	resp, err := agentv1.NewNodeServiceClient(conn).Join(ctx, req, grpc.WaitForReady(false))
 	if err != nil {
 		if isCAMismatch(err) {
 			return JoinResult{}, fmt.Errorf("refusing to join %s: its certificate authority does not match --ca-hash; the token was not sent", opts.Server)
@@ -101,6 +124,9 @@ func Join(ctx context.Context, opts *JoinOptions, logger *slog.Logger) (JoinResu
 	cert, err := x509.ParseCertificate(resp.GetCertificateDer())
 	if err != nil {
 		return JoinResult{}, fmt.Errorf("parse issued certificate: %w", err)
+	}
+	if previous != nil && resp.GetNodeId() != previous.NodeID {
+		return JoinResult{}, fmt.Errorf("the control plane answered for node %s, not this node (%s)", resp.GetNodeId(), previous.NodeID)
 	}
 	if err := dir.save(&identity{NodeID: resp.GetNodeId(), Name: resp.GetName(), Server: opts.Server, cert: cert, key: key, ca: ca}); err != nil {
 		return JoinResult{}, err

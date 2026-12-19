@@ -513,9 +513,12 @@ type JoinRequest struct {
 	CsrDer []byte `protobuf:"bytes,2,opt,name=csr_der,json=csrDer,proto3" json:"csr_der,omitempty"`
 	// Requested node name; defaults to the hostname. Lower-case letters,
 	// digits and inner hyphens, at most 63 characters.
-	Name          string            `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Labels        map[string]string `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Info          *NodeInfo         `protobuf:"bytes,5,opt,name=info,proto3" json:"info,omitempty"`
+	Name   string            `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Labels map[string]string `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Info   *NodeInfo         `protobuf:"bytes,5,opt,name=info,proto3" json:"info,omitempty"`
+	// Set when a node whose certificate expired joins again as itself; the
+	// node keeps its ID, name and labels (name and labels are ignored).
+	Rejoin        *Rejoin `protobuf:"bytes,6,opt,name=rejoin,proto3" json:"rejoin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -585,6 +588,71 @@ func (x *JoinRequest) GetInfo() *NodeInfo {
 	return nil
 }
 
+func (x *JoinRequest) GetRejoin() *Rejoin {
+	if x != nil {
+		return x.Rejoin
+	}
+	return nil
+}
+
+// Rejoin proves that the joining machine is the node it was: it holds the
+// private key of the node's last certificate.
+type Rejoin struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The node's last certificate (DER), expired.
+	CertificateDer []byte `protobuf:"bytes,1,opt,name=certificate_der,json=certificateDer,proto3" json:"certificate_der,omitempty"`
+	// ASN.1 ECDSA signature by that certificate's key over
+	// SHA-256("nook-rejoin-v1" || 0x00 || join_token || 0x00 || csr_der),
+	// binding the proof to this join token and this new key.
+	Signature     []byte `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Rejoin) Reset() {
+	*x = Rejoin{}
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Rejoin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Rejoin) ProtoMessage() {}
+
+func (x *Rejoin) ProtoReflect() protoreflect.Message {
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Rejoin.ProtoReflect.Descriptor instead.
+func (*Rejoin) Descriptor() ([]byte, []int) {
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Rejoin) GetCertificateDer() []byte {
+	if x != nil {
+		return x.CertificateDer
+	}
+	return nil
+}
+
+func (x *Rejoin) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
 type JoinResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -599,7 +667,7 @@ type JoinResponse struct {
 
 func (x *JoinResponse) Reset() {
 	*x = JoinResponse{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[2]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -611,7 +679,7 @@ func (x *JoinResponse) String() string {
 func (*JoinResponse) ProtoMessage() {}
 
 func (x *JoinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[2]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -624,7 +692,7 @@ func (x *JoinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinResponse.ProtoReflect.Descriptor instead.
 func (*JoinResponse) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{2}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *JoinResponse) GetNodeId() string {
@@ -665,7 +733,7 @@ type RenewCertificateRequest struct {
 
 func (x *RenewCertificateRequest) Reset() {
 	*x = RenewCertificateRequest{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[3]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -677,7 +745,7 @@ func (x *RenewCertificateRequest) String() string {
 func (*RenewCertificateRequest) ProtoMessage() {}
 
 func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[3]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -690,7 +758,7 @@ func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateRequest.ProtoReflect.Descriptor instead.
 func (*RenewCertificateRequest) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{3}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RenewCertificateRequest) GetCsrDer() []byte {
@@ -710,7 +778,7 @@ type RenewCertificateResponse struct {
 
 func (x *RenewCertificateResponse) Reset() {
 	*x = RenewCertificateResponse{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[4]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -722,7 +790,7 @@ func (x *RenewCertificateResponse) String() string {
 func (*RenewCertificateResponse) ProtoMessage() {}
 
 func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[4]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -735,7 +803,7 @@ func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateResponse.ProtoReflect.Descriptor instead.
 func (*RenewCertificateResponse) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{4}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RenewCertificateResponse) GetCertificateDer() []byte {
@@ -774,7 +842,7 @@ type ConnectRequest struct {
 
 func (x *ConnectRequest) Reset() {
 	*x = ConnectRequest{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[5]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -786,7 +854,7 @@ func (x *ConnectRequest) String() string {
 func (*ConnectRequest) ProtoMessage() {}
 
 func (x *ConnectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[5]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -799,7 +867,7 @@ func (x *ConnectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectRequest.ProtoReflect.Descriptor instead.
 func (*ConnectRequest) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{5}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ConnectRequest) GetMessage() isConnectRequest_Message {
@@ -986,7 +1054,7 @@ type ConnectResponse struct {
 
 func (x *ConnectResponse) Reset() {
 	*x = ConnectResponse{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[6]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -998,7 +1066,7 @@ func (x *ConnectResponse) String() string {
 func (*ConnectResponse) ProtoMessage() {}
 
 func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[6]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1011,7 +1079,7 @@ func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectResponse.ProtoReflect.Descriptor instead.
 func (*ConnectResponse) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{6}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ConnectResponse) GetMessage() isConnectResponse_Message {
@@ -1080,7 +1148,7 @@ type Hello struct {
 
 func (x *Hello) Reset() {
 	*x = Hello{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[7]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +1160,7 @@ func (x *Hello) String() string {
 func (*Hello) ProtoMessage() {}
 
 func (x *Hello) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[7]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +1173,7 @@ func (x *Hello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hello.ProtoReflect.Descriptor instead.
 func (*Hello) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{7}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Hello) GetInfo() *NodeInfo {
@@ -1160,7 +1228,7 @@ type ConnectAccepted struct {
 
 func (x *ConnectAccepted) Reset() {
 	*x = ConnectAccepted{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[8]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1172,7 +1240,7 @@ func (x *ConnectAccepted) String() string {
 func (*ConnectAccepted) ProtoMessage() {}
 
 func (x *ConnectAccepted) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[8]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1185,7 +1253,7 @@ func (x *ConnectAccepted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectAccepted.ProtoReflect.Descriptor instead.
 func (*ConnectAccepted) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{8}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ConnectAccepted) GetNodeId() string {
@@ -1226,7 +1294,7 @@ type KnownInstance struct {
 
 func (x *KnownInstance) Reset() {
 	*x = KnownInstance{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[9]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1238,7 +1306,7 @@ func (x *KnownInstance) String() string {
 func (*KnownInstance) ProtoMessage() {}
 
 func (x *KnownInstance) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[9]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1251,7 +1319,7 @@ func (x *KnownInstance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnownInstance.ProtoReflect.Descriptor instead.
 func (*KnownInstance) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{9}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *KnownInstance) GetInstanceId() string {
@@ -1289,7 +1357,7 @@ type Heartbeat struct {
 
 func (x *Heartbeat) Reset() {
 	*x = Heartbeat{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[10]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +1369,7 @@ func (x *Heartbeat) String() string {
 func (*Heartbeat) ProtoMessage() {}
 
 func (x *Heartbeat) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[10]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +1382,7 @@ func (x *Heartbeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Heartbeat.ProtoReflect.Descriptor instead.
 func (*Heartbeat) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{10}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Heartbeat) GetMemoryAvailableBytes() int64 {
@@ -1403,7 +1471,7 @@ type Command struct {
 
 func (x *Command) Reset() {
 	*x = Command{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[11]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1415,7 +1483,7 @@ func (x *Command) String() string {
 func (*Command) ProtoMessage() {}
 
 func (x *Command) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[11]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1428,7 +1496,7 @@ func (x *Command) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Command.ProtoReflect.Descriptor instead.
 func (*Command) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{11}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Command) GetCommandId() string {
@@ -1676,7 +1744,7 @@ type InspectNodeCommand struct {
 
 func (x *InspectNodeCommand) Reset() {
 	*x = InspectNodeCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[12]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1688,7 +1756,7 @@ func (x *InspectNodeCommand) String() string {
 func (*InspectNodeCommand) ProtoMessage() {}
 
 func (x *InspectNodeCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[12]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1701,7 +1769,7 @@ func (x *InspectNodeCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectNodeCommand.ProtoReflect.Descriptor instead.
 func (*InspectNodeCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{12}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{13}
 }
 
 type CommandResult struct {
@@ -1719,7 +1787,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[13]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1731,7 +1799,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[13]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1744,7 +1812,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{13}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CommandResult) GetCommandId() string {
@@ -1820,7 +1888,7 @@ type Accepted struct {
 
 func (x *Accepted) Reset() {
 	*x = Accepted{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[14]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1832,7 +1900,7 @@ func (x *Accepted) String() string {
 func (*Accepted) ProtoMessage() {}
 
 func (x *Accepted) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[14]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1845,7 +1913,7 @@ func (x *Accepted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Accepted.ProtoReflect.Descriptor instead.
 func (*Accepted) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{14}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{15}
 }
 
 type CommandError struct {
@@ -1859,7 +1927,7 @@ type CommandError struct {
 
 func (x *CommandError) Reset() {
 	*x = CommandError{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[15]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1871,7 +1939,7 @@ func (x *CommandError) String() string {
 func (*CommandError) ProtoMessage() {}
 
 func (x *CommandError) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[15]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1884,7 +1952,7 @@ func (x *CommandError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandError.ProtoReflect.Descriptor instead.
 func (*CommandError) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{15}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CommandError) GetCode() CommandErrorCode {
@@ -1912,7 +1980,7 @@ type InspectNodeResult struct {
 
 func (x *InspectNodeResult) Reset() {
 	*x = InspectNodeResult{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[16]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1924,7 +1992,7 @@ func (x *InspectNodeResult) String() string {
 func (*InspectNodeResult) ProtoMessage() {}
 
 func (x *InspectNodeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[16]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1937,7 +2005,7 @@ func (x *InspectNodeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectNodeResult.ProtoReflect.Descriptor instead.
 func (*InspectNodeResult) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{16}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *InspectNodeResult) GetDocker() *DockerInfo {
@@ -1973,7 +2041,7 @@ type DockerInfo struct {
 
 func (x *DockerInfo) Reset() {
 	*x = DockerInfo{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[17]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1985,7 +2053,7 @@ func (x *DockerInfo) String() string {
 func (*DockerInfo) ProtoMessage() {}
 
 func (x *DockerInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[17]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1998,7 +2066,7 @@ func (x *DockerInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DockerInfo.ProtoReflect.Descriptor instead.
 func (*DockerInfo) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{17}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DockerInfo) GetServerVersion() string {
@@ -2095,7 +2163,7 @@ type ManagedContainer struct {
 
 func (x *ManagedContainer) Reset() {
 	*x = ManagedContainer{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[18]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2107,7 +2175,7 @@ func (x *ManagedContainer) String() string {
 func (*ManagedContainer) ProtoMessage() {}
 
 func (x *ManagedContainer) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[18]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2120,7 +2188,7 @@ func (x *ManagedContainer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManagedContainer.ProtoReflect.Descriptor instead.
 func (*ManagedContainer) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{18}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ManagedContainer) GetId() string {
@@ -2209,7 +2277,7 @@ type BuildCommand struct {
 
 func (x *BuildCommand) Reset() {
 	*x = BuildCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[19]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2221,7 +2289,7 @@ func (x *BuildCommand) String() string {
 func (*BuildCommand) ProtoMessage() {}
 
 func (x *BuildCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[19]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2234,7 +2302,7 @@ func (x *BuildCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildCommand.ProtoReflect.Descriptor instead.
 func (*BuildCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{19}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *BuildCommand) GetBuildId() string {
@@ -2353,7 +2421,7 @@ type CancelBuildCommand struct {
 
 func (x *CancelBuildCommand) Reset() {
 	*x = CancelBuildCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[20]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2365,7 +2433,7 @@ func (x *CancelBuildCommand) String() string {
 func (*CancelBuildCommand) ProtoMessage() {}
 
 func (x *CancelBuildCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[20]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2378,7 +2446,7 @@ func (x *CancelBuildCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelBuildCommand.ProtoReflect.Descriptor instead.
 func (*CancelBuildCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{20}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CancelBuildCommand) GetBuildId() string {
@@ -2399,7 +2467,7 @@ type BuildLog struct {
 
 func (x *BuildLog) Reset() {
 	*x = BuildLog{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[21]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2411,7 +2479,7 @@ func (x *BuildLog) String() string {
 func (*BuildLog) ProtoMessage() {}
 
 func (x *BuildLog) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[21]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2424,7 +2492,7 @@ func (x *BuildLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildLog.ProtoReflect.Descriptor instead.
 func (*BuildLog) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{21}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *BuildLog) GetBuildId() string {
@@ -2457,7 +2525,7 @@ type BuildFinished struct {
 
 func (x *BuildFinished) Reset() {
 	*x = BuildFinished{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[22]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2469,7 +2537,7 @@ func (x *BuildFinished) String() string {
 func (*BuildFinished) ProtoMessage() {}
 
 func (x *BuildFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[22]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2482,7 +2550,7 @@ func (x *BuildFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildFinished.ProtoReflect.Descriptor instead.
 func (*BuildFinished) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{22}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *BuildFinished) GetBuildId() string {
@@ -2557,7 +2625,7 @@ type StartInstanceCommand struct {
 
 func (x *StartInstanceCommand) Reset() {
 	*x = StartInstanceCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[23]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2569,7 +2637,7 @@ func (x *StartInstanceCommand) String() string {
 func (*StartInstanceCommand) ProtoMessage() {}
 
 func (x *StartInstanceCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[23]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2582,7 +2650,7 @@ func (x *StartInstanceCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartInstanceCommand.ProtoReflect.Descriptor instead.
 func (*StartInstanceCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{23}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *StartInstanceCommand) GetInstanceId() string {
@@ -2714,7 +2782,7 @@ type EnvVar struct {
 
 func (x *EnvVar) Reset() {
 	*x = EnvVar{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[24]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2726,7 +2794,7 @@ func (x *EnvVar) String() string {
 func (*EnvVar) ProtoMessage() {}
 
 func (x *EnvVar) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[24]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2739,7 +2807,7 @@ func (x *EnvVar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnvVar.ProtoReflect.Descriptor instead.
 func (*EnvVar) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{24}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *EnvVar) GetName() string {
@@ -2772,7 +2840,7 @@ type StopInstanceCommand struct {
 
 func (x *StopInstanceCommand) Reset() {
 	*x = StopInstanceCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[25]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2784,7 +2852,7 @@ func (x *StopInstanceCommand) String() string {
 func (*StopInstanceCommand) ProtoMessage() {}
 
 func (x *StopInstanceCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[25]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2797,7 +2865,7 @@ func (x *StopInstanceCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopInstanceCommand.ProtoReflect.Descriptor instead.
 func (*StopInstanceCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{25}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *StopInstanceCommand) GetInstanceId() string {
@@ -2841,7 +2909,7 @@ type StreamLogsCommand struct {
 
 func (x *StreamLogsCommand) Reset() {
 	*x = StreamLogsCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[26]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2853,7 +2921,7 @@ func (x *StreamLogsCommand) String() string {
 func (*StreamLogsCommand) ProtoMessage() {}
 
 func (x *StreamLogsCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[26]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2866,7 +2934,7 @@ func (x *StreamLogsCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamLogsCommand.ProtoReflect.Descriptor instead.
 func (*StreamLogsCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{26}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *StreamLogsCommand) GetStreamId() string {
@@ -2927,7 +2995,7 @@ type StopLogsCommand struct {
 
 func (x *StopLogsCommand) Reset() {
 	*x = StopLogsCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[27]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2939,7 +3007,7 @@ func (x *StopLogsCommand) String() string {
 func (*StopLogsCommand) ProtoMessage() {}
 
 func (x *StopLogsCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[27]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2952,7 +3020,7 @@ func (x *StopLogsCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopLogsCommand.ProtoReflect.Descriptor instead.
 func (*StopLogsCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{27}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *StopLogsCommand) GetStreamId() string {
@@ -2981,7 +3049,7 @@ type InstanceStatus struct {
 
 func (x *InstanceStatus) Reset() {
 	*x = InstanceStatus{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[28]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2993,7 +3061,7 @@ func (x *InstanceStatus) String() string {
 func (*InstanceStatus) ProtoMessage() {}
 
 func (x *InstanceStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[28]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3006,7 +3074,7 @@ func (x *InstanceStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceStatus.ProtoReflect.Descriptor instead.
 func (*InstanceStatus) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{28}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *InstanceStatus) GetInstanceId() string {
@@ -3074,7 +3142,7 @@ type InstanceReport struct {
 
 func (x *InstanceReport) Reset() {
 	*x = InstanceReport{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[29]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3086,7 +3154,7 @@ func (x *InstanceReport) String() string {
 func (*InstanceReport) ProtoMessage() {}
 
 func (x *InstanceReport) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[29]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3099,7 +3167,7 @@ func (x *InstanceReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceReport.ProtoReflect.Descriptor instead.
 func (*InstanceReport) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{29}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *InstanceReport) GetInstanceId() string {
@@ -3158,7 +3226,7 @@ type AppLog struct {
 
 func (x *AppLog) Reset() {
 	*x = AppLog{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[30]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3170,7 +3238,7 @@ func (x *AppLog) String() string {
 func (*AppLog) ProtoMessage() {}
 
 func (x *AppLog) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[30]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3183,7 +3251,7 @@ func (x *AppLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppLog.ProtoReflect.Descriptor instead.
 func (*AppLog) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{30}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *AppLog) GetStreamId() string {
@@ -3226,7 +3294,7 @@ type LogLine struct {
 
 func (x *LogLine) Reset() {
 	*x = LogLine{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[31]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3238,7 +3306,7 @@ func (x *LogLine) String() string {
 func (*LogLine) ProtoMessage() {}
 
 func (x *LogLine) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[31]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3251,7 +3319,7 @@ func (x *LogLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogLine.ProtoReflect.Descriptor instead.
 func (*LogLine) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{31}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *LogLine) GetTime() *timestamppb.Timestamp {
@@ -3286,7 +3354,7 @@ type DatabaseEndpoint struct {
 
 func (x *DatabaseEndpoint) Reset() {
 	*x = DatabaseEndpoint{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[32]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3298,7 +3366,7 @@ func (x *DatabaseEndpoint) String() string {
 func (*DatabaseEndpoint) ProtoMessage() {}
 
 func (x *DatabaseEndpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[32]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3311,7 +3379,7 @@ func (x *DatabaseEndpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseEndpoint.ProtoReflect.Descriptor instead.
 func (*DatabaseEndpoint) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{32}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *DatabaseEndpoint) GetAddress() string {
@@ -3353,7 +3421,7 @@ type StartDatabaseCommand struct {
 
 func (x *StartDatabaseCommand) Reset() {
 	*x = StartDatabaseCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[33]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3365,7 +3433,7 @@ func (x *StartDatabaseCommand) String() string {
 func (*StartDatabaseCommand) ProtoMessage() {}
 
 func (x *StartDatabaseCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[33]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3378,7 +3446,7 @@ func (x *StartDatabaseCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartDatabaseCommand.ProtoReflect.Descriptor instead.
 func (*StartDatabaseCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{33}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *StartDatabaseCommand) GetServerId() string {
@@ -3438,7 +3506,7 @@ type StopDatabaseCommand struct {
 
 func (x *StopDatabaseCommand) Reset() {
 	*x = StopDatabaseCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[34]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3450,7 +3518,7 @@ func (x *StopDatabaseCommand) String() string {
 func (*StopDatabaseCommand) ProtoMessage() {}
 
 func (x *StopDatabaseCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[34]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3463,7 +3531,7 @@ func (x *StopDatabaseCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopDatabaseCommand.ProtoReflect.Descriptor instead.
 func (*StopDatabaseCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{34}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *StopDatabaseCommand) GetServerId() string {
@@ -3500,7 +3568,7 @@ type BackupDatabaseCommand struct {
 
 func (x *BackupDatabaseCommand) Reset() {
 	*x = BackupDatabaseCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[35]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3512,7 +3580,7 @@ func (x *BackupDatabaseCommand) String() string {
 func (*BackupDatabaseCommand) ProtoMessage() {}
 
 func (x *BackupDatabaseCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[35]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3525,7 +3593,7 @@ func (x *BackupDatabaseCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupDatabaseCommand.ProtoReflect.Descriptor instead.
 func (*BackupDatabaseCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{35}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *BackupDatabaseCommand) GetServerId() string {
@@ -3557,7 +3625,7 @@ type DumpDatabaseCommand struct {
 
 func (x *DumpDatabaseCommand) Reset() {
 	*x = DumpDatabaseCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[36]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3569,7 +3637,7 @@ func (x *DumpDatabaseCommand) String() string {
 func (*DumpDatabaseCommand) ProtoMessage() {}
 
 func (x *DumpDatabaseCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[36]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3582,7 +3650,7 @@ func (x *DumpDatabaseCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DumpDatabaseCommand.ProtoReflect.Descriptor instead.
 func (*DumpDatabaseCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{36}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *DumpDatabaseCommand) GetDumpId() string {
@@ -3627,7 +3695,7 @@ type UploadDumpCommand struct {
 
 func (x *UploadDumpCommand) Reset() {
 	*x = UploadDumpCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[37]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3639,7 +3707,7 @@ func (x *UploadDumpCommand) String() string {
 func (*UploadDumpCommand) ProtoMessage() {}
 
 func (x *UploadDumpCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[37]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3652,7 +3720,7 @@ func (x *UploadDumpCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadDumpCommand.ProtoReflect.Descriptor instead.
 func (*UploadDumpCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{37}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *UploadDumpCommand) GetDumpId() string {
@@ -3688,7 +3756,7 @@ type UpdateDatabaseTLSCommand struct {
 
 func (x *UpdateDatabaseTLSCommand) Reset() {
 	*x = UpdateDatabaseTLSCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[38]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3700,7 +3768,7 @@ func (x *UpdateDatabaseTLSCommand) String() string {
 func (*UpdateDatabaseTLSCommand) ProtoMessage() {}
 
 func (x *UpdateDatabaseTLSCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[38]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3713,7 +3781,7 @@ func (x *UpdateDatabaseTLSCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateDatabaseTLSCommand.ProtoReflect.Descriptor instead.
 func (*UpdateDatabaseTLSCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{38}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *UpdateDatabaseTLSCommand) GetServerId() string {
@@ -3748,7 +3816,7 @@ type SetDatabaseEndpointCommand struct {
 
 func (x *SetDatabaseEndpointCommand) Reset() {
 	*x = SetDatabaseEndpointCommand{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[39]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3760,7 +3828,7 @@ func (x *SetDatabaseEndpointCommand) String() string {
 func (*SetDatabaseEndpointCommand) ProtoMessage() {}
 
 func (x *SetDatabaseEndpointCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[39]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3773,7 +3841,7 @@ func (x *SetDatabaseEndpointCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDatabaseEndpointCommand.ProtoReflect.Descriptor instead.
 func (*SetDatabaseEndpointCommand) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{39}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SetDatabaseEndpointCommand) GetEndpoint() *DatabaseEndpoint {
@@ -3801,7 +3869,7 @@ type DatabaseStatus struct {
 
 func (x *DatabaseStatus) Reset() {
 	*x = DatabaseStatus{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[40]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3813,7 +3881,7 @@ func (x *DatabaseStatus) String() string {
 func (*DatabaseStatus) ProtoMessage() {}
 
 func (x *DatabaseStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[40]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3826,7 +3894,7 @@ func (x *DatabaseStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseStatus.ProtoReflect.Descriptor instead.
 func (*DatabaseStatus) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{40}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *DatabaseStatus) GetServerId() string {
@@ -3883,7 +3951,7 @@ type DatabaseBackupFinished struct {
 
 func (x *DatabaseBackupFinished) Reset() {
 	*x = DatabaseBackupFinished{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[41]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3895,7 +3963,7 @@ func (x *DatabaseBackupFinished) String() string {
 func (*DatabaseBackupFinished) ProtoMessage() {}
 
 func (x *DatabaseBackupFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[41]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3908,7 +3976,7 @@ func (x *DatabaseBackupFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseBackupFinished.ProtoReflect.Descriptor instead.
 func (*DatabaseBackupFinished) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{41}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *DatabaseBackupFinished) GetServerId() string {
@@ -3953,7 +4021,7 @@ type DatabaseDumpFinished struct {
 
 func (x *DatabaseDumpFinished) Reset() {
 	*x = DatabaseDumpFinished{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[42]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3965,7 +4033,7 @@ func (x *DatabaseDumpFinished) String() string {
 func (*DatabaseDumpFinished) ProtoMessage() {}
 
 func (x *DatabaseDumpFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[42]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3978,7 +4046,7 @@ func (x *DatabaseDumpFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseDumpFinished.ProtoReflect.Descriptor instead.
 func (*DatabaseDumpFinished) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{42}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *DatabaseDumpFinished) GetDumpId() string {
@@ -4036,7 +4104,7 @@ type DatabaseReport struct {
 
 func (x *DatabaseReport) Reset() {
 	*x = DatabaseReport{}
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[43]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4048,7 +4116,7 @@ func (x *DatabaseReport) String() string {
 func (*DatabaseReport) ProtoMessage() {}
 
 func (x *DatabaseReport) ProtoReflect() protoreflect.Message {
-	mi := &file_nook_agent_v1_node_service_proto_msgTypes[43]
+	mi := &file_nook_agent_v1_node_service_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4061,7 +4129,7 @@ func (x *DatabaseReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseReport.ProtoReflect.Descriptor instead.
 func (*DatabaseReport) Descriptor() ([]byte, []int) {
-	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{43}
+	return file_nook_agent_v1_node_service_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *DatabaseReport) GetServerId() string {
@@ -4108,17 +4176,21 @@ const file_nook_agent_v1_node_service_proto_rawDesc = "" +
 	"\x10database_address\x18\r \x01(\tR\x0fdatabaseAddress\x128\n" +
 	"\x18database_publish_address\x18\x0e \x01(\tR\x16databasePublishAddress\x12#\n" +
 	"\rdatabase_port\x18\x0f \x01(\x05R\fdatabasePort\x12>\n" +
-	"\x1bdatabase_unavailable_reason\x18\x10 \x01(\tR\x19databaseUnavailableReason\"\x81\x02\n" +
+	"\x1bdatabase_unavailable_reason\x18\x10 \x01(\tR\x19databaseUnavailableReason\"\xb0\x02\n" +
 	"\vJoinRequest\x12\x1d\n" +
 	"\n" +
 	"join_token\x18\x01 \x01(\tR\tjoinToken\x12\x17\n" +
 	"\acsr_der\x18\x02 \x01(\fR\x06csrDer\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12>\n" +
 	"\x06labels\x18\x04 \x03(\v2&.nook.agent.v1.JoinRequest.LabelsEntryR\x06labels\x12+\n" +
-	"\x04info\x18\x05 \x01(\v2\x17.nook.agent.v1.NodeInfoR\x04info\x1a9\n" +
+	"\x04info\x18\x05 \x01(\v2\x17.nook.agent.v1.NodeInfoR\x04info\x12-\n" +
+	"\x06rejoin\x18\x06 \x01(\v2\x15.nook.agent.v1.RejoinR\x06rejoin\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x92\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"O\n" +
+	"\x06Rejoin\x12'\n" +
+	"\x0fcertificate_der\x18\x01 \x01(\fR\x0ecertificateDer\x12\x1c\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"\x92\x01\n" +
 	"\fJoinResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
@@ -4448,7 +4520,7 @@ func file_nook_agent_v1_node_service_proto_rawDescGZIP() []byte {
 }
 
 var file_nook_agent_v1_node_service_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_nook_agent_v1_node_service_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_nook_agent_v1_node_service_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_nook_agent_v1_node_service_proto_goTypes = []any{
 	(CommandErrorCode)(0),              // 0: nook.agent.v1.CommandErrorCode
 	(BuildResult)(0),                   // 1: nook.agent.v1.BuildResult
@@ -4457,126 +4529,128 @@ var file_nook_agent_v1_node_service_proto_goTypes = []any{
 	(DumpStage)(0),                     // 4: nook.agent.v1.DumpStage
 	(*NodeInfo)(nil),                   // 5: nook.agent.v1.NodeInfo
 	(*JoinRequest)(nil),                // 6: nook.agent.v1.JoinRequest
-	(*JoinResponse)(nil),               // 7: nook.agent.v1.JoinResponse
-	(*RenewCertificateRequest)(nil),    // 8: nook.agent.v1.RenewCertificateRequest
-	(*RenewCertificateResponse)(nil),   // 9: nook.agent.v1.RenewCertificateResponse
-	(*ConnectRequest)(nil),             // 10: nook.agent.v1.ConnectRequest
-	(*ConnectResponse)(nil),            // 11: nook.agent.v1.ConnectResponse
-	(*Hello)(nil),                      // 12: nook.agent.v1.Hello
-	(*ConnectAccepted)(nil),            // 13: nook.agent.v1.ConnectAccepted
-	(*KnownInstance)(nil),              // 14: nook.agent.v1.KnownInstance
-	(*Heartbeat)(nil),                  // 15: nook.agent.v1.Heartbeat
-	(*Command)(nil),                    // 16: nook.agent.v1.Command
-	(*InspectNodeCommand)(nil),         // 17: nook.agent.v1.InspectNodeCommand
-	(*CommandResult)(nil),              // 18: nook.agent.v1.CommandResult
-	(*Accepted)(nil),                   // 19: nook.agent.v1.Accepted
-	(*CommandError)(nil),               // 20: nook.agent.v1.CommandError
-	(*InspectNodeResult)(nil),          // 21: nook.agent.v1.InspectNodeResult
-	(*DockerInfo)(nil),                 // 22: nook.agent.v1.DockerInfo
-	(*ManagedContainer)(nil),           // 23: nook.agent.v1.ManagedContainer
-	(*BuildCommand)(nil),               // 24: nook.agent.v1.BuildCommand
-	(*CancelBuildCommand)(nil),         // 25: nook.agent.v1.CancelBuildCommand
-	(*BuildLog)(nil),                   // 26: nook.agent.v1.BuildLog
-	(*BuildFinished)(nil),              // 27: nook.agent.v1.BuildFinished
-	(*StartInstanceCommand)(nil),       // 28: nook.agent.v1.StartInstanceCommand
-	(*EnvVar)(nil),                     // 29: nook.agent.v1.EnvVar
-	(*StopInstanceCommand)(nil),        // 30: nook.agent.v1.StopInstanceCommand
-	(*StreamLogsCommand)(nil),          // 31: nook.agent.v1.StreamLogsCommand
-	(*StopLogsCommand)(nil),            // 32: nook.agent.v1.StopLogsCommand
-	(*InstanceStatus)(nil),             // 33: nook.agent.v1.InstanceStatus
-	(*InstanceReport)(nil),             // 34: nook.agent.v1.InstanceReport
-	(*AppLog)(nil),                     // 35: nook.agent.v1.AppLog
-	(*LogLine)(nil),                    // 36: nook.agent.v1.LogLine
-	(*DatabaseEndpoint)(nil),           // 37: nook.agent.v1.DatabaseEndpoint
-	(*StartDatabaseCommand)(nil),       // 38: nook.agent.v1.StartDatabaseCommand
-	(*StopDatabaseCommand)(nil),        // 39: nook.agent.v1.StopDatabaseCommand
-	(*BackupDatabaseCommand)(nil),      // 40: nook.agent.v1.BackupDatabaseCommand
-	(*DumpDatabaseCommand)(nil),        // 41: nook.agent.v1.DumpDatabaseCommand
-	(*UploadDumpCommand)(nil),          // 42: nook.agent.v1.UploadDumpCommand
-	(*UpdateDatabaseTLSCommand)(nil),   // 43: nook.agent.v1.UpdateDatabaseTLSCommand
-	(*SetDatabaseEndpointCommand)(nil), // 44: nook.agent.v1.SetDatabaseEndpointCommand
-	(*DatabaseStatus)(nil),             // 45: nook.agent.v1.DatabaseStatus
-	(*DatabaseBackupFinished)(nil),     // 46: nook.agent.v1.DatabaseBackupFinished
-	(*DatabaseDumpFinished)(nil),       // 47: nook.agent.v1.DatabaseDumpFinished
-	(*DatabaseReport)(nil),             // 48: nook.agent.v1.DatabaseReport
-	nil,                                // 49: nook.agent.v1.JoinRequest.LabelsEntry
-	nil,                                // 50: nook.agent.v1.ManagedContainer.LabelsEntry
-	nil,                                // 51: nook.agent.v1.UploadDumpCommand.HeadersEntry
-	(*durationpb.Duration)(nil),        // 52: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil),      // 53: google.protobuf.Timestamp
+	(*Rejoin)(nil),                     // 7: nook.agent.v1.Rejoin
+	(*JoinResponse)(nil),               // 8: nook.agent.v1.JoinResponse
+	(*RenewCertificateRequest)(nil),    // 9: nook.agent.v1.RenewCertificateRequest
+	(*RenewCertificateResponse)(nil),   // 10: nook.agent.v1.RenewCertificateResponse
+	(*ConnectRequest)(nil),             // 11: nook.agent.v1.ConnectRequest
+	(*ConnectResponse)(nil),            // 12: nook.agent.v1.ConnectResponse
+	(*Hello)(nil),                      // 13: nook.agent.v1.Hello
+	(*ConnectAccepted)(nil),            // 14: nook.agent.v1.ConnectAccepted
+	(*KnownInstance)(nil),              // 15: nook.agent.v1.KnownInstance
+	(*Heartbeat)(nil),                  // 16: nook.agent.v1.Heartbeat
+	(*Command)(nil),                    // 17: nook.agent.v1.Command
+	(*InspectNodeCommand)(nil),         // 18: nook.agent.v1.InspectNodeCommand
+	(*CommandResult)(nil),              // 19: nook.agent.v1.CommandResult
+	(*Accepted)(nil),                   // 20: nook.agent.v1.Accepted
+	(*CommandError)(nil),               // 21: nook.agent.v1.CommandError
+	(*InspectNodeResult)(nil),          // 22: nook.agent.v1.InspectNodeResult
+	(*DockerInfo)(nil),                 // 23: nook.agent.v1.DockerInfo
+	(*ManagedContainer)(nil),           // 24: nook.agent.v1.ManagedContainer
+	(*BuildCommand)(nil),               // 25: nook.agent.v1.BuildCommand
+	(*CancelBuildCommand)(nil),         // 26: nook.agent.v1.CancelBuildCommand
+	(*BuildLog)(nil),                   // 27: nook.agent.v1.BuildLog
+	(*BuildFinished)(nil),              // 28: nook.agent.v1.BuildFinished
+	(*StartInstanceCommand)(nil),       // 29: nook.agent.v1.StartInstanceCommand
+	(*EnvVar)(nil),                     // 30: nook.agent.v1.EnvVar
+	(*StopInstanceCommand)(nil),        // 31: nook.agent.v1.StopInstanceCommand
+	(*StreamLogsCommand)(nil),          // 32: nook.agent.v1.StreamLogsCommand
+	(*StopLogsCommand)(nil),            // 33: nook.agent.v1.StopLogsCommand
+	(*InstanceStatus)(nil),             // 34: nook.agent.v1.InstanceStatus
+	(*InstanceReport)(nil),             // 35: nook.agent.v1.InstanceReport
+	(*AppLog)(nil),                     // 36: nook.agent.v1.AppLog
+	(*LogLine)(nil),                    // 37: nook.agent.v1.LogLine
+	(*DatabaseEndpoint)(nil),           // 38: nook.agent.v1.DatabaseEndpoint
+	(*StartDatabaseCommand)(nil),       // 39: nook.agent.v1.StartDatabaseCommand
+	(*StopDatabaseCommand)(nil),        // 40: nook.agent.v1.StopDatabaseCommand
+	(*BackupDatabaseCommand)(nil),      // 41: nook.agent.v1.BackupDatabaseCommand
+	(*DumpDatabaseCommand)(nil),        // 42: nook.agent.v1.DumpDatabaseCommand
+	(*UploadDumpCommand)(nil),          // 43: nook.agent.v1.UploadDumpCommand
+	(*UpdateDatabaseTLSCommand)(nil),   // 44: nook.agent.v1.UpdateDatabaseTLSCommand
+	(*SetDatabaseEndpointCommand)(nil), // 45: nook.agent.v1.SetDatabaseEndpointCommand
+	(*DatabaseStatus)(nil),             // 46: nook.agent.v1.DatabaseStatus
+	(*DatabaseBackupFinished)(nil),     // 47: nook.agent.v1.DatabaseBackupFinished
+	(*DatabaseDumpFinished)(nil),       // 48: nook.agent.v1.DatabaseDumpFinished
+	(*DatabaseReport)(nil),             // 49: nook.agent.v1.DatabaseReport
+	nil,                                // 50: nook.agent.v1.JoinRequest.LabelsEntry
+	nil,                                // 51: nook.agent.v1.ManagedContainer.LabelsEntry
+	nil,                                // 52: nook.agent.v1.UploadDumpCommand.HeadersEntry
+	(*durationpb.Duration)(nil),        // 53: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil),      // 54: google.protobuf.Timestamp
 }
 var file_nook_agent_v1_node_service_proto_depIdxs = []int32{
-	49, // 0: nook.agent.v1.JoinRequest.labels:type_name -> nook.agent.v1.JoinRequest.LabelsEntry
+	50, // 0: nook.agent.v1.JoinRequest.labels:type_name -> nook.agent.v1.JoinRequest.LabelsEntry
 	5,  // 1: nook.agent.v1.JoinRequest.info:type_name -> nook.agent.v1.NodeInfo
-	12, // 2: nook.agent.v1.ConnectRequest.hello:type_name -> nook.agent.v1.Hello
-	15, // 3: nook.agent.v1.ConnectRequest.heartbeat:type_name -> nook.agent.v1.Heartbeat
-	18, // 4: nook.agent.v1.ConnectRequest.command_result:type_name -> nook.agent.v1.CommandResult
-	26, // 5: nook.agent.v1.ConnectRequest.build_log:type_name -> nook.agent.v1.BuildLog
-	27, // 6: nook.agent.v1.ConnectRequest.build_finished:type_name -> nook.agent.v1.BuildFinished
-	33, // 7: nook.agent.v1.ConnectRequest.instance_status:type_name -> nook.agent.v1.InstanceStatus
-	35, // 8: nook.agent.v1.ConnectRequest.app_log:type_name -> nook.agent.v1.AppLog
-	45, // 9: nook.agent.v1.ConnectRequest.database_status:type_name -> nook.agent.v1.DatabaseStatus
-	46, // 10: nook.agent.v1.ConnectRequest.database_backup_finished:type_name -> nook.agent.v1.DatabaseBackupFinished
-	47, // 11: nook.agent.v1.ConnectRequest.database_dump_finished:type_name -> nook.agent.v1.DatabaseDumpFinished
-	13, // 12: nook.agent.v1.ConnectResponse.accepted:type_name -> nook.agent.v1.ConnectAccepted
-	16, // 13: nook.agent.v1.ConnectResponse.command:type_name -> nook.agent.v1.Command
-	5,  // 14: nook.agent.v1.Hello.info:type_name -> nook.agent.v1.NodeInfo
-	34, // 15: nook.agent.v1.Hello.instances:type_name -> nook.agent.v1.InstanceReport
-	48, // 16: nook.agent.v1.Hello.databases:type_name -> nook.agent.v1.DatabaseReport
-	52, // 17: nook.agent.v1.ConnectAccepted.heartbeat_interval:type_name -> google.protobuf.Duration
-	14, // 18: nook.agent.v1.ConnectAccepted.instances:type_name -> nook.agent.v1.KnownInstance
-	37, // 19: nook.agent.v1.ConnectAccepted.database_endpoint:type_name -> nook.agent.v1.DatabaseEndpoint
-	52, // 20: nook.agent.v1.Heartbeat.uptime:type_name -> google.protobuf.Duration
-	52, // 21: nook.agent.v1.Command.timeout:type_name -> google.protobuf.Duration
-	17, // 22: nook.agent.v1.Command.inspect_node:type_name -> nook.agent.v1.InspectNodeCommand
-	24, // 23: nook.agent.v1.Command.build:type_name -> nook.agent.v1.BuildCommand
-	25, // 24: nook.agent.v1.Command.cancel_build:type_name -> nook.agent.v1.CancelBuildCommand
-	28, // 25: nook.agent.v1.Command.start_instance:type_name -> nook.agent.v1.StartInstanceCommand
-	30, // 26: nook.agent.v1.Command.stop_instance:type_name -> nook.agent.v1.StopInstanceCommand
-	31, // 27: nook.agent.v1.Command.stream_logs:type_name -> nook.agent.v1.StreamLogsCommand
-	32, // 28: nook.agent.v1.Command.stop_logs:type_name -> nook.agent.v1.StopLogsCommand
-	38, // 29: nook.agent.v1.Command.start_database:type_name -> nook.agent.v1.StartDatabaseCommand
-	39, // 30: nook.agent.v1.Command.stop_database:type_name -> nook.agent.v1.StopDatabaseCommand
-	40, // 31: nook.agent.v1.Command.backup_database:type_name -> nook.agent.v1.BackupDatabaseCommand
-	41, // 32: nook.agent.v1.Command.dump_database:type_name -> nook.agent.v1.DumpDatabaseCommand
-	42, // 33: nook.agent.v1.Command.upload_dump:type_name -> nook.agent.v1.UploadDumpCommand
-	43, // 34: nook.agent.v1.Command.update_database_tls:type_name -> nook.agent.v1.UpdateDatabaseTLSCommand
-	44, // 35: nook.agent.v1.Command.set_database_endpoint:type_name -> nook.agent.v1.SetDatabaseEndpointCommand
-	20, // 36: nook.agent.v1.CommandResult.error:type_name -> nook.agent.v1.CommandError
-	21, // 37: nook.agent.v1.CommandResult.inspect_node:type_name -> nook.agent.v1.InspectNodeResult
-	19, // 38: nook.agent.v1.CommandResult.accepted:type_name -> nook.agent.v1.Accepted
-	0,  // 39: nook.agent.v1.CommandError.code:type_name -> nook.agent.v1.CommandErrorCode
-	22, // 40: nook.agent.v1.InspectNodeResult.docker:type_name -> nook.agent.v1.DockerInfo
-	23, // 41: nook.agent.v1.InspectNodeResult.containers:type_name -> nook.agent.v1.ManagedContainer
-	50, // 42: nook.agent.v1.ManagedContainer.labels:type_name -> nook.agent.v1.ManagedContainer.LabelsEntry
-	53, // 43: nook.agent.v1.ManagedContainer.created_at:type_name -> google.protobuf.Timestamp
-	52, // 44: nook.agent.v1.BuildCommand.timeout:type_name -> google.protobuf.Duration
-	1,  // 45: nook.agent.v1.BuildFinished.result:type_name -> nook.agent.v1.BuildResult
-	52, // 46: nook.agent.v1.StartInstanceCommand.startup_timeout:type_name -> google.protobuf.Duration
-	29, // 47: nook.agent.v1.StartInstanceCommand.env:type_name -> nook.agent.v1.EnvVar
-	52, // 48: nook.agent.v1.StopInstanceCommand.drain:type_name -> google.protobuf.Duration
-	53, // 49: nook.agent.v1.StreamLogsCommand.since:type_name -> google.protobuf.Timestamp
-	52, // 50: nook.agent.v1.StreamLogsCommand.max_duration:type_name -> google.protobuf.Duration
-	2,  // 51: nook.agent.v1.InstanceStatus.state:type_name -> nook.agent.v1.InstanceState
-	36, // 52: nook.agent.v1.AppLog.lines:type_name -> nook.agent.v1.LogLine
-	53, // 53: nook.agent.v1.LogLine.time:type_name -> google.protobuf.Timestamp
-	29, // 54: nook.agent.v1.StartDatabaseCommand.env:type_name -> nook.agent.v1.EnvVar
-	53, // 55: nook.agent.v1.BackupDatabaseCommand.retain_after:type_name -> google.protobuf.Timestamp
-	51, // 56: nook.agent.v1.UploadDumpCommand.headers:type_name -> nook.agent.v1.UploadDumpCommand.HeadersEntry
-	37, // 57: nook.agent.v1.SetDatabaseEndpointCommand.endpoint:type_name -> nook.agent.v1.DatabaseEndpoint
-	3,  // 58: nook.agent.v1.DatabaseStatus.state:type_name -> nook.agent.v1.DatabaseState
-	4,  // 59: nook.agent.v1.DatabaseDumpFinished.stage:type_name -> nook.agent.v1.DumpStage
-	6,  // 60: nook.agent.v1.NodeService.Join:input_type -> nook.agent.v1.JoinRequest
-	10, // 61: nook.agent.v1.NodeService.Connect:input_type -> nook.agent.v1.ConnectRequest
-	8,  // 62: nook.agent.v1.NodeService.RenewCertificate:input_type -> nook.agent.v1.RenewCertificateRequest
-	7,  // 63: nook.agent.v1.NodeService.Join:output_type -> nook.agent.v1.JoinResponse
-	11, // 64: nook.agent.v1.NodeService.Connect:output_type -> nook.agent.v1.ConnectResponse
-	9,  // 65: nook.agent.v1.NodeService.RenewCertificate:output_type -> nook.agent.v1.RenewCertificateResponse
-	63, // [63:66] is the sub-list for method output_type
-	60, // [60:63] is the sub-list for method input_type
-	60, // [60:60] is the sub-list for extension type_name
-	60, // [60:60] is the sub-list for extension extendee
-	0,  // [0:60] is the sub-list for field type_name
+	7,  // 2: nook.agent.v1.JoinRequest.rejoin:type_name -> nook.agent.v1.Rejoin
+	13, // 3: nook.agent.v1.ConnectRequest.hello:type_name -> nook.agent.v1.Hello
+	16, // 4: nook.agent.v1.ConnectRequest.heartbeat:type_name -> nook.agent.v1.Heartbeat
+	19, // 5: nook.agent.v1.ConnectRequest.command_result:type_name -> nook.agent.v1.CommandResult
+	27, // 6: nook.agent.v1.ConnectRequest.build_log:type_name -> nook.agent.v1.BuildLog
+	28, // 7: nook.agent.v1.ConnectRequest.build_finished:type_name -> nook.agent.v1.BuildFinished
+	34, // 8: nook.agent.v1.ConnectRequest.instance_status:type_name -> nook.agent.v1.InstanceStatus
+	36, // 9: nook.agent.v1.ConnectRequest.app_log:type_name -> nook.agent.v1.AppLog
+	46, // 10: nook.agent.v1.ConnectRequest.database_status:type_name -> nook.agent.v1.DatabaseStatus
+	47, // 11: nook.agent.v1.ConnectRequest.database_backup_finished:type_name -> nook.agent.v1.DatabaseBackupFinished
+	48, // 12: nook.agent.v1.ConnectRequest.database_dump_finished:type_name -> nook.agent.v1.DatabaseDumpFinished
+	14, // 13: nook.agent.v1.ConnectResponse.accepted:type_name -> nook.agent.v1.ConnectAccepted
+	17, // 14: nook.agent.v1.ConnectResponse.command:type_name -> nook.agent.v1.Command
+	5,  // 15: nook.agent.v1.Hello.info:type_name -> nook.agent.v1.NodeInfo
+	35, // 16: nook.agent.v1.Hello.instances:type_name -> nook.agent.v1.InstanceReport
+	49, // 17: nook.agent.v1.Hello.databases:type_name -> nook.agent.v1.DatabaseReport
+	53, // 18: nook.agent.v1.ConnectAccepted.heartbeat_interval:type_name -> google.protobuf.Duration
+	15, // 19: nook.agent.v1.ConnectAccepted.instances:type_name -> nook.agent.v1.KnownInstance
+	38, // 20: nook.agent.v1.ConnectAccepted.database_endpoint:type_name -> nook.agent.v1.DatabaseEndpoint
+	53, // 21: nook.agent.v1.Heartbeat.uptime:type_name -> google.protobuf.Duration
+	53, // 22: nook.agent.v1.Command.timeout:type_name -> google.protobuf.Duration
+	18, // 23: nook.agent.v1.Command.inspect_node:type_name -> nook.agent.v1.InspectNodeCommand
+	25, // 24: nook.agent.v1.Command.build:type_name -> nook.agent.v1.BuildCommand
+	26, // 25: nook.agent.v1.Command.cancel_build:type_name -> nook.agent.v1.CancelBuildCommand
+	29, // 26: nook.agent.v1.Command.start_instance:type_name -> nook.agent.v1.StartInstanceCommand
+	31, // 27: nook.agent.v1.Command.stop_instance:type_name -> nook.agent.v1.StopInstanceCommand
+	32, // 28: nook.agent.v1.Command.stream_logs:type_name -> nook.agent.v1.StreamLogsCommand
+	33, // 29: nook.agent.v1.Command.stop_logs:type_name -> nook.agent.v1.StopLogsCommand
+	39, // 30: nook.agent.v1.Command.start_database:type_name -> nook.agent.v1.StartDatabaseCommand
+	40, // 31: nook.agent.v1.Command.stop_database:type_name -> nook.agent.v1.StopDatabaseCommand
+	41, // 32: nook.agent.v1.Command.backup_database:type_name -> nook.agent.v1.BackupDatabaseCommand
+	42, // 33: nook.agent.v1.Command.dump_database:type_name -> nook.agent.v1.DumpDatabaseCommand
+	43, // 34: nook.agent.v1.Command.upload_dump:type_name -> nook.agent.v1.UploadDumpCommand
+	44, // 35: nook.agent.v1.Command.update_database_tls:type_name -> nook.agent.v1.UpdateDatabaseTLSCommand
+	45, // 36: nook.agent.v1.Command.set_database_endpoint:type_name -> nook.agent.v1.SetDatabaseEndpointCommand
+	21, // 37: nook.agent.v1.CommandResult.error:type_name -> nook.agent.v1.CommandError
+	22, // 38: nook.agent.v1.CommandResult.inspect_node:type_name -> nook.agent.v1.InspectNodeResult
+	20, // 39: nook.agent.v1.CommandResult.accepted:type_name -> nook.agent.v1.Accepted
+	0,  // 40: nook.agent.v1.CommandError.code:type_name -> nook.agent.v1.CommandErrorCode
+	23, // 41: nook.agent.v1.InspectNodeResult.docker:type_name -> nook.agent.v1.DockerInfo
+	24, // 42: nook.agent.v1.InspectNodeResult.containers:type_name -> nook.agent.v1.ManagedContainer
+	51, // 43: nook.agent.v1.ManagedContainer.labels:type_name -> nook.agent.v1.ManagedContainer.LabelsEntry
+	54, // 44: nook.agent.v1.ManagedContainer.created_at:type_name -> google.protobuf.Timestamp
+	53, // 45: nook.agent.v1.BuildCommand.timeout:type_name -> google.protobuf.Duration
+	1,  // 46: nook.agent.v1.BuildFinished.result:type_name -> nook.agent.v1.BuildResult
+	53, // 47: nook.agent.v1.StartInstanceCommand.startup_timeout:type_name -> google.protobuf.Duration
+	30, // 48: nook.agent.v1.StartInstanceCommand.env:type_name -> nook.agent.v1.EnvVar
+	53, // 49: nook.agent.v1.StopInstanceCommand.drain:type_name -> google.protobuf.Duration
+	54, // 50: nook.agent.v1.StreamLogsCommand.since:type_name -> google.protobuf.Timestamp
+	53, // 51: nook.agent.v1.StreamLogsCommand.max_duration:type_name -> google.protobuf.Duration
+	2,  // 52: nook.agent.v1.InstanceStatus.state:type_name -> nook.agent.v1.InstanceState
+	37, // 53: nook.agent.v1.AppLog.lines:type_name -> nook.agent.v1.LogLine
+	54, // 54: nook.agent.v1.LogLine.time:type_name -> google.protobuf.Timestamp
+	30, // 55: nook.agent.v1.StartDatabaseCommand.env:type_name -> nook.agent.v1.EnvVar
+	54, // 56: nook.agent.v1.BackupDatabaseCommand.retain_after:type_name -> google.protobuf.Timestamp
+	52, // 57: nook.agent.v1.UploadDumpCommand.headers:type_name -> nook.agent.v1.UploadDumpCommand.HeadersEntry
+	38, // 58: nook.agent.v1.SetDatabaseEndpointCommand.endpoint:type_name -> nook.agent.v1.DatabaseEndpoint
+	3,  // 59: nook.agent.v1.DatabaseStatus.state:type_name -> nook.agent.v1.DatabaseState
+	4,  // 60: nook.agent.v1.DatabaseDumpFinished.stage:type_name -> nook.agent.v1.DumpStage
+	6,  // 61: nook.agent.v1.NodeService.Join:input_type -> nook.agent.v1.JoinRequest
+	11, // 62: nook.agent.v1.NodeService.Connect:input_type -> nook.agent.v1.ConnectRequest
+	9,  // 63: nook.agent.v1.NodeService.RenewCertificate:input_type -> nook.agent.v1.RenewCertificateRequest
+	8,  // 64: nook.agent.v1.NodeService.Join:output_type -> nook.agent.v1.JoinResponse
+	12, // 65: nook.agent.v1.NodeService.Connect:output_type -> nook.agent.v1.ConnectResponse
+	10, // 66: nook.agent.v1.NodeService.RenewCertificate:output_type -> nook.agent.v1.RenewCertificateResponse
+	64, // [64:67] is the sub-list for method output_type
+	61, // [61:64] is the sub-list for method input_type
+	61, // [61:61] is the sub-list for extension type_name
+	61, // [61:61] is the sub-list for extension extendee
+	0,  // [0:61] is the sub-list for field type_name
 }
 
 func init() { file_nook_agent_v1_node_service_proto_init() }
@@ -4584,7 +4658,7 @@ func file_nook_agent_v1_node_service_proto_init() {
 	if File_nook_agent_v1_node_service_proto != nil {
 		return
 	}
-	file_nook_agent_v1_node_service_proto_msgTypes[5].OneofWrappers = []any{
+	file_nook_agent_v1_node_service_proto_msgTypes[6].OneofWrappers = []any{
 		(*ConnectRequest_Hello)(nil),
 		(*ConnectRequest_Heartbeat)(nil),
 		(*ConnectRequest_CommandResult)(nil),
@@ -4596,11 +4670,11 @@ func file_nook_agent_v1_node_service_proto_init() {
 		(*ConnectRequest_DatabaseBackupFinished)(nil),
 		(*ConnectRequest_DatabaseDumpFinished)(nil),
 	}
-	file_nook_agent_v1_node_service_proto_msgTypes[6].OneofWrappers = []any{
+	file_nook_agent_v1_node_service_proto_msgTypes[7].OneofWrappers = []any{
 		(*ConnectResponse_Accepted)(nil),
 		(*ConnectResponse_Command)(nil),
 	}
-	file_nook_agent_v1_node_service_proto_msgTypes[11].OneofWrappers = []any{
+	file_nook_agent_v1_node_service_proto_msgTypes[12].OneofWrappers = []any{
 		(*Command_InspectNode)(nil),
 		(*Command_Build)(nil),
 		(*Command_CancelBuild)(nil),
@@ -4616,7 +4690,7 @@ func file_nook_agent_v1_node_service_proto_init() {
 		(*Command_UpdateDatabaseTls)(nil),
 		(*Command_SetDatabaseEndpoint)(nil),
 	}
-	file_nook_agent_v1_node_service_proto_msgTypes[13].OneofWrappers = []any{
+	file_nook_agent_v1_node_service_proto_msgTypes[14].OneofWrappers = []any{
 		(*CommandResult_Error)(nil),
 		(*CommandResult_InspectNode)(nil),
 		(*CommandResult_Accepted)(nil),
@@ -4627,7 +4701,7 @@ func file_nook_agent_v1_node_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nook_agent_v1_node_service_proto_rawDesc), len(file_nook_agent_v1_node_service_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   47,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

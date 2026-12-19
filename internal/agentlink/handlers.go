@@ -122,11 +122,16 @@ func (s *Server) Join(ctx context.Context, req *agentv1.JoinRequest) (*agentv1.J
 	joined, err := s.registry.Join(ctx, &nodes.JoinRequest{
 		Token: req.GetJoinToken(), CSR: req.GetCsrDer(), Name: req.GetName(), Labels: req.GetLabels(),
 		Info: infoFromProto(req.GetInfo()), IP: peerIP(ctx),
+		RejoinCert: req.GetRejoin().GetCertificateDer(), RejoinSignature: req.GetRejoin().GetSignature(),
 	})
 	if err != nil {
 		return nil, s.toStatus(ctx, err)
 	}
-	s.logger.InfoContext(ctx, "node joined", "node", joined.Node.Name, "node_id", joined.Node.ID.String(), "peer", peerAddr(ctx))
+	msg := "node joined"
+	if req.GetRejoin() != nil {
+		msg = "node joined again with a new certificate"
+	}
+	s.logger.InfoContext(ctx, msg, "node", joined.Node.Name, "node_id", joined.Node.ID.String(), "peer", peerAddr(ctx))
 	return &agentv1.JoinResponse{
 		NodeId: joined.Node.ID.String(), Name: joined.Node.Name,
 		CertificateDer: joined.Cert.DER, CaCertificateDer: s.ca.Certificate().Raw,

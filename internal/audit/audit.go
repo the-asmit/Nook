@@ -35,6 +35,7 @@ const (
 	ActionUserDisable        = "user.disable"
 	ActionUserEnable         = "user.enable"
 	ActionNodeJoin           = "node.join"
+	ActionNodeRejoin         = "node.rejoin"
 	ActionNodeDrain          = "node.drain"
 	ActionNodeUndrain        = "node.undrain"
 	ActionNodeRemove         = "node.remove"

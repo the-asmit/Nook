@@ -58,6 +58,13 @@ FROM node_certificates c
 JOIN nodes n ON n.id = c.node_id
 WHERE c.serial = @serial;
 
+-- name: NodeCertificateExpiries :many
+-- When each node's current certificate (its newest one not revoked) expires.
+SELECT node_id, max(not_after)::timestamptz AS not_after
+FROM node_certificates
+WHERE node_id = ANY(@ids::uuid[]) AND revoked_at IS NULL
+GROUP BY node_id;
+
 -- name: RevokeNodeCertificate :execrows
 UPDATE node_certificates SET revoked_at = now() WHERE serial = @serial AND revoked_at IS NULL;
 

@@ -278,10 +278,13 @@ type Agent struct {
 	// reconnect asks the current session to end so the next one presents
 	// the renewed certificate.
 	reconnect chan struct{}
-	outbox    *outbox
-	builder   *builder
-	instances *instances
-	databases *databases
+	// renewCheck asks the renewal loop to check the certificate now (a
+	// session has started).
+	renewCheck chan struct{}
+	outbox     *outbox
+	builder    *builder
+	instances  *instances
+	databases  *databases
 	// firewallReady is set once the egress firewall is installed (or
 	// disabled); app and build containers wait for it.
 	firewallReady atomic.Bool
@@ -305,7 +308,7 @@ func New(cfg *Config, logger *slog.Logger) (*Agent, error) {
 		_ = d.close()
 		return nil, err
 	}
-	a := &Agent{cfg: *cfg, dir: dir, docker: d, collector: newCollector(d), metrics: m, logger: logger, reconnect: make(chan struct{}, 1), outbox: newOutbox()}
+	a := &Agent{cfg: *cfg, dir: dir, docker: d, collector: newCollector(d), metrics: m, logger: logger, reconnect: make(chan struct{}, 1), renewCheck: make(chan struct{}, 1), outbox: newOutbox()}
 	a.id.Store(id)
 	caPEM := func() []byte {
 		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: a.id.Load().ca.Raw})
@@ -397,6 +400,9 @@ func publicAdvertiseWarning(c *Config) string {
 // control plane rejects this node permanently (for example after
 // `nook node remove`), in which case it returns that error.
 func (a *Agent) Run(ctx context.Context) error {
+	if err := a.certificateExpired(time.Now()); err != nil {
+		return err
+	}
 	if _, err := a.docker.version(ctx); err != nil {
 		a.logger.WarnContext(ctx, "docker engine not reachable; heartbeats will report it", "error", err.Error())
 	}
@@ -414,9 +420,15 @@ func (a *Agent) Run(ctx context.Context) error {
 	defer a.builder.stop()
 	renewErr := make(chan error, 1)
 	go func() { renewErr <- a.renewLoop(ctx) }()
+	go a.sweepHelpers(ctx)
 
 	attempt := 0
 	for !done(ctx) {
+		// The control plane refuses an expired certificate at every
+		// attempt; say once what to do instead of retrying forever.
+		if err := a.certificateExpired(time.Now()); err != nil {
+			return err
+		}
 		start := time.Now()
 		err := a.connectOnce(ctx)
 		a.connected.Store(false)
@@ -565,6 +577,10 @@ func (a *Agent) connectOnce(ctx context.Context) error {
 	}
 	a.connected.Store(true)
 	a.logger.InfoContext(ctx, "connected to the control plane", "server", a.serverAddr(), "heartbeat_interval", interval.String())
+	select {
+	case a.renewCheck <- struct{}{}:
+	default:
+	}
 
 	results := make(chan *agentv1.CommandResult, 16)
 	ticker := time.NewTicker(interval)

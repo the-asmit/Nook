@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
@@ -16,10 +17,29 @@ import (
 
 // testOwner is a helper owner of the test's own (shaped like the
 // integration tests' firewall chains), so tests never touch another
-// agent's helpers.
+// agent's helpers. When the test ends, any helper still labeled with it
+// is removed: a test's owner never runs again, so no later sweep would.
 func testOwner(t *testing.T) string {
 	t.Helper()
-	return "NT" + strings.ToUpper(randomHex(t, 5))
+	owner := "NT" + strings.ToUpper(randomHex(t, 5))
+	t.Cleanup(func() { removeHelpersOf(t, owner) })
+	return owner
+}
+
+// removeHelpersOf removes every container labeled as owner's helper.
+func removeHelpersOf(t *testing.T, owner string) {
+	t.Helper()
+	d, err := newDocker(owner)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	defer func() { _ = d.close() }()
+	for _, id := range helpersOf(t, d, owner) {
+		if err := d.removeHelper(context.Background(), id); err != nil && !isNotFound(err) {
+			t.Errorf("remove the test's helper %s: %v", id, err)
+		}
+	}
 }
 
 // helpersOf lists the IDs of every container labeled with owner.
@@ -39,8 +59,8 @@ func helpersOf(t *testing.T, d *docker, owner string) []string {
 // TestHelpersLeaveNoContainersBehind: on a real engine, a helper that ran,
 // one whose start failed and one whose context was gone leave no
 // container; at startup the agent removes the helpers it left behind
-// (and older firewall helpers of its chain), not running ones, another
-// agent's or anything else.
+// (and older firewall helpers of its chain) once they are old enough, not
+// young or running ones, another agent's or anything else.
 func TestHelpersLeaveNoContainersBehind(t *testing.T) {
 	ctx := context.Background()
 	owner, otherOwner := testOwner(t), testOwner(t)
@@ -94,6 +114,10 @@ func TestHelpersLeaveNoContainersBehind(t *testing.T) {
 	legacyOther := create(map[string]string{legacyFirewallLabel: "true"}, []string{"NOOK_CHAIN=" + otherOwner}, "true")
 	unrelated := create(map[string]string{"nook.test": owner}, nil, "true")
 
+	if n, sweepErr := d.removeLeftoverHelpers(ctx); sweepErr != nil || n != 0 {
+		t.Fatalf("a sweep right after they were created removed %d (%v), want none: they may be about to start", n, sweepErr)
+	}
+	d.now = func() time.Time { return time.Now().Add(time.Hour) }
 	n, err := d.removeLeftoverHelpers(ctx)
 	if err != nil {
 		t.Fatal(err)

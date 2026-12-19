@@ -29,7 +29,10 @@ func Run(ctx context.Context, args []string, environ map[string]string, stdout, 
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	if err := root.ExecuteContext(ctx); err != nil {
-		_, _ = fmt.Fprintf(stderr, "nook-agent: %v\n", err)
+		var logged loggedError
+		if !errors.As(err, &logged) {
+			_, _ = fmt.Fprintf(stderr, "nook-agent: %v\n", err)
+		}
 		var usage usageError
 		if errors.As(err, &usage) {
 			return 2
@@ -65,6 +68,10 @@ func Command(environ map[string]string, stdout io.Writer) *cobra.Command {
 
 type usageError struct{ error }
 
+// loggedError is an error the command has already logged; it is not
+// printed again.
+type loggedError struct{ error }
+
 func newLogger(environ map[string]string, w io.Writer) (*slog.Logger, error) {
 	level := environ["NOOK_LOG_LEVEL"]
 	if level == "" {
@@ -81,7 +88,9 @@ func joinCommand(environ map[string]string, stdout io.Writer) *cobra.Command {
 		Short: "Join this machine to a Nook installation",
 		Long: "Enrolls this machine as a worker node. Get the exact command from " +
 			"`nook node join-token create`. The token may also be given in NOOK_JOIN_TOKEN " +
-			"to keep it out of the process list.",
+			"to keep it out of the process list. When the state directory holds a node whose " +
+			"certificate expired, the node joins again as itself (same ID, name, apps and database " +
+			"server); with a valid certificate, start the agent instead and it renews it.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if opts.Token == "" {
@@ -150,7 +159,10 @@ func runCommand(environ map[string]string, stdout io.Writer) *cobra.Command {
 				runErr = err
 			}
 			if runErr != nil {
-				return runErr
+				// One line in the agent's log says why it stopped (for an
+				// expired certificate: how to join again).
+				logger.Error("the agent stopped", "error", runErr.Error())
+				return loggedError{runErr}
 			}
 			logger.Info("agent stopped")
 			return nil
