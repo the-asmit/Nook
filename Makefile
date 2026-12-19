@@ -188,6 +188,22 @@ frontend-test: frontend-deps ## Run the unit and component tests of the dashboar
 .PHONY: frontend-check
 frontend-check: frontend-lint frontend-test frontend frontend-api-check ## Everything CI checks for the dashboard
 
+.PHONY: website
+website: frontend-deps ## Build the public website (static files) into frontend/website/dist
+	cd frontend && npm run build -w @nook/website
+
+.PHONY: website-ref
+website-ref: ## Regenerate the website's configuration and CLI references (frontend/website/src/generated, committed)
+	go run ./tools/docgen
+
+.PHONY: website-ref-check
+website-ref-check: ## Fail if the website's generated references are stale (used by CI)
+	go run ./tools/docgen -check
+
+.PHONY: website-layout
+website-layout: website ## Check in Chromium that no text or button in the website's panels spills, wraps or is cut (needs npx playwright install chromium)
+	cd frontend && npm run test:layout -w @nook/website
+
 .PHONY: test-e2e-ui
 test-e2e-ui: build ## Run the dashboard's Playwright tests on an installation of their own next to the dev stack (frontend/dashboard/e2e/README.md; ARGS=--update-snapshots)
 	@# Playwright's teardown stops the installation; the trap covers a crash or Ctrl+C.

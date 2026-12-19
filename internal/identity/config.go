@@ -69,18 +69,22 @@ type OIDCConfig struct {
 type GoogleConfig struct {
 	ClientID     string        `env:"NOOK_GOOGLE_CLIENT_ID"`
 	ClientSecret config.Secret `env:"NOOK_GOOGLE_CLIENT_SECRET"`
-	// IssuerURL is Google's issuer; only tests point it elsewhere.
+	// IssuerURL is Google's OpenID Connect issuer; leave it unchanged.
 	IssuerURL string `env:"NOOK_GOOGLE_ISSUER_URL" envDefault:"https://accounts.google.com"`
 }
 
 // GitHubConfig is sign-in with GitHub (plain OAuth 2: the numeric user ID
 // is the subject, and only a verified primary email counts).
 type GitHubConfig struct {
-	ClientID     string        `env:"NOOK_GITHUB_CLIENT_ID"`
+	// ClientID is the GitHub App's client ID. The app's callback URL is
+	// NOOK_PUBLIC_URL/auth/callback/github.
+	ClientID string `env:"NOOK_GITHUB_CLIENT_ID"`
+	// ClientSecret is the GitHub App's client secret.
 	ClientSecret config.Secret `env:"NOOK_GITHUB_CLIENT_SECRET"`
-	// URL serves the authorization pages, APIURL the REST API (both change
-	// for GitHub Enterprise Server; tests point them at a fake).
-	URL    string `env:"NOOK_GITHUB_URL" envDefault:"https://github.com"`
+	// URL serves GitHub's authorization pages; change it, with
+	// NOOK_GITHUB_API_URL, for GitHub Enterprise Server.
+	URL string `env:"NOOK_GITHUB_URL" envDefault:"https://github.com"`
+	// APIURL is GitHub's REST API.
 	APIURL string `env:"NOOK_GITHUB_API_URL" envDefault:"https://api.github.com"`
 }
 
