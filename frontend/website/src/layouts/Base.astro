@@ -10,6 +10,7 @@ import geistLatin from "@fontsource-variable/geist/files/geist-latin-wght-normal
 import Rule from "../components/Rule.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { docs, install } from "../content/links";
+import { licenseURL } from "../../site.config.mjs";
 
 interface Props {
   /** The page's own title; the site name is added. */
@@ -97,6 +98,9 @@ const fullTitle = title === "Nook" ? title : `${title} · Nook`;
           <p class="mt-3 max-w-xs text-sm leading-6 text-muted">
             A private cloud for your team's internal tools. The pictures of the dashboard are drawn with its own
             components; the apps and people in them are examples.
+          </p>
+          <p class="mt-3 text-sm text-muted">
+            License: <a class="text-fg hover:underline" href={licenseURL}>PolyForm Shield 1.0.0</a>
           </p>
         </div>
         <nav aria-label="Product">

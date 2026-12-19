@@ -316,3 +316,17 @@ servers the rule applies.
   examples in `examples/` all run as non-root users. If an app truly needs
   root, an instance admin can allow it in the app's Settings (audited, and
   the app page shows a warning).
+
+## License
+
+Nook is licensed under the [PolyForm Shield License 1.0.0](LICENSE). In plain
+words:
+
+- You may use Nook for free, run it for your own organization, and change it.
+- If you share Nook or a changed version, include the license and the
+  `Required Notice:` line at the top of [LICENSE](LICENSE).
+- You may not sell Nook, or use it to offer a product or service that
+  competes with Nook.
+
+The [LICENSE](LICENSE) file is the binding text; this summary does not
+replace it.
