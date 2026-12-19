@@ -1,0 +1,34 @@
+---
+import type { Page } from "../../lib/docs";
+
+interface Props {
+  sections: { title: string; pages: Page[] }[];
+  /** The page being read. */
+  current: string;
+}
+
+const { sections, current } = Astro.props;
+---
+
+<nav aria-label="Docs">
+  {
+    sections.map((section) => (
+      <div class="mt-7 first:mt-0">
+        <p class="px-3 text-sm font-medium text-fg">{section.title}</p>
+        <ul class="mt-2 grid gap-0.5">
+          {section.pages.map((page) => (
+            <li>
+              <a
+                href={page.href}
+                aria-current={page.href === current ? "page" : undefined}
+                class="site-docs-link"
+              >
+                {page.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))
+  }
+</nav>

@@ -1,19 +1,25 @@
 /**
- * Where the home page points into the docs. The docs pages are built in
- * the next stage under these paths; keeping them in one place keeps the
- * two in step.
+ * The docs' addresses, in one place: the home page, the sidebar and the
+ * pages link to them through these names.
  */
 export const docs = {
   home: "/docs/",
   installation: "/docs/installation/",
   quickstart: "/docs/quickstart/",
-  deployments: "/docs/concepts/deployments/",
-  sleep: "/docs/concepts/sleep-and-wake/",
+  workspaces: "/docs/concepts/workspaces/",
+  apps: "/docs/concepts/apps/",
   access: "/docs/concepts/access/",
-  failover: "/docs/concepts/failover/",
+  sleep: "/docs/concepts/sleep-and-wake/",
+  deployments: "/docs/concepts/deployments/",
   databases: "/docs/concepts/databases/",
+  failover: "/docs/concepts/failover/",
   signIn: "/docs/sign-in/",
   security: "/docs/security/",
   troubleshooting: "/docs/troubleshooting/",
   faq: "/docs/faq/",
+  configuration: "/docs/reference/configuration/",
+  cli: "/docs/reference/cli/",
 } as const;
+
+/** The install page. */
+export const install = "/install/";

@@ -1,0 +1,89 @@
+// The docs' one Markdown step, a hast plugin for Astro's Markdown processor
+// (Sätteri; no extra dependencies): placeholders become their configured
+// addresses, code blocks get a caption bar with a copy button, and tables
+// scroll on their own on narrow screens instead of widening the page.
+import { fill } from "./placeholders.mjs";
+
+/** Names shown in a code block's bar for its fence language. */
+const languages = {
+  sh: "Shell",
+  shell: "Shell",
+  bash: "Shell",
+  toml: "TOML",
+  dockerfile: "Dockerfile",
+  yaml: "YAML",
+  json: "JSON",
+  sql: "SQL",
+  ini: "Environment",
+  text: "Output",
+};
+
+/**
+ * The bar's label: a title="..." in the fence's meta wins, then the
+ * language's name.
+ *
+ * @param {any} code the <code> element inside <pre>
+ * @returns {string}
+ */
+export function codeLabel(code) {
+  const meta = [code.data?.meta, code.properties?.metastring, code.properties?.dataMeta].find(
+    (m) => typeof m === "string",
+  );
+  const title = meta ? /title="([^"]+)"/.exec(meta)?.[1] : undefined;
+  if (title) return title;
+  const classes = [code.properties?.className ?? []].flat().map(String);
+  const lang = classes.find((c) => c.startsWith("language-"));
+  if (!lang) return "Code";
+  const name = lang.slice("language-".length);
+  return languages[/** @type {keyof typeof languages} */ (name)] ?? name;
+}
+
+const text = (value) => ({ type: "text", value });
+const el = (tagName, properties, children) => ({ type: "element", tagName, properties, children });
+
+/**
+ * A code block in its figure. The copy button stays hidden until the docs
+ * script gives it its icon: without scripts it could not copy.
+ */
+export function codeBlock(pre, code) {
+  return el("figure", { className: ["site-codeblock"] }, [
+    el("figcaption", { className: ["site-codeblock-bar"] }, [
+      el("span", {}, [text(codeLabel(code))]),
+      el(
+        "button",
+        {
+          type: "button",
+          className: ["site-codeblock-copy"],
+          dataCopyCode: "",
+          ariaLabel: "Copy the code",
+          title: "Copy",
+          hidden: true,
+        },
+        [],
+      ),
+    ]),
+    { ...pre, properties: { ...pre.properties, tabIndex: 0 } },
+  ]);
+}
+
+/** The plugin, for `satteri({ hastPlugins: [docsPlugin] })`. */
+export const docsPlugin = {
+  name: "nook-docs",
+  text(node, ctx) {
+    if (node.value.includes("{{")) ctx.replaceNode(node, text(fill(node.value)));
+  },
+  element: {
+    filter: ["a", "pre", "table"],
+    visit(node, ctx) {
+      if (node.tagName === "a") {
+        const href = node.properties?.href;
+        if (typeof href === "string" && href.includes("{{")) ctx.setProperty(node, "href", fill(href));
+      } else if (node.tagName === "pre") {
+        const code = node.children.find((c) => c.type === "element" && c.tagName === "code");
+        if (code) ctx.replaceNode(node, codeBlock(node, code));
+      } else {
+        ctx.wrapNode(node, el("div", { className: ["site-prose-table"], tabIndex: 0 }, []));
+      }
+    },
+  },
+};

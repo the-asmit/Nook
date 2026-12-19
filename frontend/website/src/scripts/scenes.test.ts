@@ -60,8 +60,10 @@ describe("access", () => {
     const guest = root.querySelector<HTMLElement>('[data-part="guest"]');
     if (!guest) throw new Error("no guest part");
     guest.textContent = "kim@auditors.example";
-    scenes.access.start(root);
-    for (const [, step] of scenes.access.steps.slice(0, 3)) step(root);
+    const access = scenes["access"];
+    if (!access) throw new Error("no access scene");
+    access.start(root);
+    for (const [, step] of access.steps.slice(0, 3)) step(root);
     expect(root.querySelector('[data-part="input"]')?.textContent).toBe("kim@auditors.example");
   });
 });

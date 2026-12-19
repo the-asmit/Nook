@@ -80,6 +80,8 @@ All commands run inside WSL2 (Ubuntu) or Linux/macOS. `make help` lists all.
 | Dashboard: build / all checks | `make frontend` / `make frontend-check` (Node.js from `frontend/.nvmrc`, via nvm) |
 | Dashboard API client after changing `api/openapi.yaml` | `make frontend-api` (CI runs `make frontend-api-check`) |
 | Website: dev server / static build | `cd frontend && npm run dev -w @nook/website` (<http://127.0.0.1:4321>) / `npm run build -w @nook/website` (into `frontend/website/dist`) |
+| Website references after changing a `Config` field or a command | `make website-ref` (CI runs `make website-ref-check`) |
+| Website layout tests (Chromium, every page at 1440/1280/1024/390, both themes) | `make website-layout` |
 | Dashboard end-to-end tests (Playwright on its own installation) | `make test-e2e-ui` (`ARGS=--update-snapshots` after a visual change; CI: nightly and on version tags) |
 | End-to-end tests that need the internet | `make test-e2e-internet` (CI: nightly and on version tags) |
 | Lint / format | `make lint` / `make fmt` |
@@ -394,6 +396,8 @@ nook/
 │   │                          #   sleeping idle apps, waking (one per app), failover of dead nodes' instances, draining (leader passes)
 │   ├── secrets/               # AES-256-GCM keyring (versioned master key), key checks, rotation
 │   ├── cli/                   # Cobra commands, API client, config file (0600) for the nook CLI
+│   ├── agentcli/              # nook-agent's Cobra commands (join, run, firewall, version), importable by docgen
+│   ├── docgen/                # the website's configuration and CLI references from Config structs, doc comments and Cobra trees
 │   ├── version/               # build info set via ldflags
 │   ├── testinfra/             # testcontainers helpers: Postgres, Redis, Dex, Mailpit, MinIO, registry, routing between test networks on native engines, plain logs (integration build tag only)
 │   ├── scheduler/             # best-fit placement on reserved memory/CPU, serialized by node row locks; LRU eviction of idle apps on one node
@@ -410,7 +414,8 @@ nook/
 │   └── gateway/               # nook-gateway: route table, reverse proxy, visitor sessions, TLS modes, rate limits, pages, drain
 ├── migrations/                # goose SQL migrations, embedded into the binary by migrations.go
 ├── tools/
-│   └── devenv/                # `make env`: creates/updates .env with generated secrets and bcrypt hashes (dev only)
+│   ├── devenv/                # `make env`: creates/updates .env with generated secrets and bcrypt hashes (dev only)
+│   └── docgen/                # `make website-ref`: writes frontend/website/src/generated (`-check` fails when stale)
 ├── proto/                     # protobuf/gRPC definitions (nook/agent/v1) + committed generated Go code
 ├── frontend/                  # npm workspaces (one lockfile): dashboard, website, packages/ui; scripts/ (emoji check),
 │                              #   shared ESLint/Prettier/TS config
@@ -419,7 +424,9 @@ nook/
 │   │                          #   command palette), src/pages, src/lib; e2e/ (Playwright on its own installation,
 │   │                          #   stack.sh, visual snapshots), scripts/ (API generation)
 │   ├── website/               # Nook's public website (Astro, static output): home page, docs, install; the design
-│   │                          #   system rendered at build time, one config value for the domain (site.config.mjs)
+│   │                          #   system rendered at build time, one config value for the domain (site.config.mjs);
+│   │                          #   src/content/docs (Markdown) + nav.ts, src/generated (references, from docgen),
+│   │                          #   scripts/ (link and domain checks), e2e/ (layout tests)
 │   └── packages/ui/           # @nook/ui, the design system: tokens and themes (styles.css), self-hosted fonts,
 │                              #   Lucide icons, components (buttons, fields, tables, dialogs, menus, status dots, progress bars,
 │                              #   the mark, empty-state line art, ...), motion.css (motion and signature details)
