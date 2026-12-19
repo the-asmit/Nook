@@ -11,7 +11,7 @@
               "name": "NOOK_ENV",
               "type": "string",
               "required": true,
-              "description": "Development, staging or production."
+              "description": "Development, staging or production. Outside development every connection must use TLS (HTTPS, Postgres, Redis and the identity providers)."
             },
             {
               "name": "NOOK_PUBLIC_URL",
@@ -152,7 +152,7 @@
             {
               "name": "NOOK_HTTP_TLS_CERT_PATH",
               "type": "string",
-              "description": "And NOOK_HTTP_TLS_KEY_PATH enable HTTPS when both are set."
+              "description": "The PEM certificate chain to serve HTTPS with; HTTPS is on when it and NOOK_HTTP_TLS_KEY_PATH are both set."
             },
             {
               "name": "NOOK_HTTP_TLS_KEY_PATH",
@@ -217,7 +217,7 @@
               "type": "secret",
               "required": true,
               "secret": true,
-              "description": "Redis://[:password@]host:port/db, or rediss:// for TLS."
+              "description": "The Redis address, redis://[:password@]host:port/db, or rediss:// for TLS."
             },
             {
               "name": "NOOK_REDIS_DIAL_TIMEOUT",
@@ -279,13 +279,13 @@
             {
               "name": "NOOK_OIDC_CLIENT_ID",
               "type": "string",
-              "description": "And NOOK_OIDC_CLIENT_SECRET identify Nook to the provider."
+              "description": "The OAuth client ID Nook is registered under at the provider."
             },
             {
               "name": "NOOK_OIDC_CLIENT_SECRET",
               "type": "secret",
               "secret": true,
-              "description": "Required for oidc. OAuth client credentials registered with the provider."
+              "description": "That client's secret."
             },
             {
               "name": "NOOK_OIDC_REDIRECT_URL",
@@ -296,7 +296,7 @@
               "name": "NOOK_OIDC_SCOPES",
               "type": "list",
               "default": "openid,email,profile",
-              "description": "Requested; openid and email are mandatory."
+              "description": "The scopes requested; openid and email are mandatory."
             },
             {
               "name": "NOOK_OIDC_PROVIDER_NAME",
@@ -307,13 +307,13 @@
             {
               "name": "NOOK_GOOGLE_CLIENT_ID",
               "type": "string",
-              "description": "An OAuth client of type \"Web application\" in the Google Cloud console, with the redirect URIs NOOK_PUBLIC_URL/auth/callback/google and, for apps behind the gateway, https://auth.\u003capps domain\u003e/callback/google."
+              "description": "The client ID of a \"Web application\" OAuth client in the Google Cloud console. Its redirect URIs are NOOK_PUBLIC_URL/auth/callback/google and, for app visitors, https://auth.\u003capps domain\u003e/callback/google."
             },
             {
               "name": "NOOK_GOOGLE_CLIENT_SECRET",
               "type": "secret",
               "secret": true,
-              "description": "An OAuth client of type \"Web application\" in the Google Cloud console, with the redirect URIs NOOK_PUBLIC_URL/auth/callback/google and, for apps behind the gateway, https://auth.\u003capps domain\u003e/callback/google."
+              "description": "That client's secret."
             },
             {
               "name": "NOOK_GOOGLE_ISSUER_URL",
@@ -324,7 +324,7 @@
             {
               "name": "NOOK_GITHUB_CLIENT_ID",
               "type": "string",
-              "description": "The GitHub App's client ID. The app's callback URL is NOOK_PUBLIC_URL/auth/callback/github."
+              "description": "The GitHub App's client ID. Its callback URLs are NOOK_PUBLIC_URL/auth/callback/github and, for app visitors, https://auth.\u003capps domain\u003e/callback/github."
             },
             {
               "name": "NOOK_GITHUB_CLIENT_SECRET",
@@ -353,12 +353,12 @@
             {
               "name": "NOOK_ALLOWED_EMAIL_DOMAINS",
               "type": "list",
-              "description": "May create accounts without an invitation."
+              "description": "The email domains (exact match) whose people may create accounts without an invitation."
             },
             {
               "name": "NOOK_BOOTSTRAP_ADMIN_EMAILS",
               "type": "list",
-              "description": "May always sign in and become instance admins."
+              "description": "Addresses that may always sign in and become instance admins."
             }
           ]
         },
@@ -375,18 +375,18 @@
               "name": "NOOK_SMTP_PORT",
               "type": "integer",
               "default": "587",
-              "description": "Required for the password method. The SMTP server and port."
+              "description": "The SMTP server's port."
             },
             {
               "name": "NOOK_SMTP_USERNAME",
               "type": "string",
-              "description": "And Password authenticate (PLAIN, only over TLS or to localhost); both empty means no authentication."
+              "description": "Authenticates with Password (PLAIN, only over TLS or to localhost); both empty means no authentication."
             },
             {
               "name": "NOOK_SMTP_PASSWORD",
               "type": "secret",
               "secret": true,
-              "description": "Credentials (PLAIN, only over TLS); leave both empty for none."
+              "description": "The SMTP password for Username."
             },
             {
               "name": "NOOK_SMTP_FROM",
@@ -397,7 +397,7 @@
               "name": "NOOK_SMTP_TLS",
               "type": "string",
               "default": "starttls",
-              "description": "Starttls (port 587), tls (implicit TLS, port 465) or none (development only)."
+              "description": "How the connection is secured: starttls (port 587), tls (implicit TLS, port 465) or none (development only)."
             },
             {
               "name": "NOOK_SMTP_TIMEOUT",
@@ -523,24 +523,24 @@
               "name": "NOOK_S3_REGION",
               "type": "string",
               "default": "us-east-1",
-              "description": "Region in signatures (\"auto\" for Cloudflare R2)."
+              "description": "The region in signatures (\"auto\" for Cloudflare R2)."
             },
             {
               "name": "NOOK_S3_BUCKET",
               "type": "string",
               "default": "nook",
-              "description": "Region in signatures (\"auto\" for Cloudflare R2)."
+              "description": "Holds source archives and build logs."
             },
             {
               "name": "NOOK_S3_ACCESS_KEY_ID",
               "type": "string",
-              "description": "Region in signatures (\"auto\" for Cloudflare R2)."
+              "description": "The storage access key."
             },
             {
               "name": "NOOK_S3_SECRET_ACCESS_KEY",
               "type": "secret",
               "secret": true,
-              "description": "Region in signatures (\"auto\" for Cloudflare R2)."
+              "description": "The storage secret key."
             },
             {
               "name": "NOOK_S3_REQUEST_TIMEOUT",
@@ -562,19 +562,19 @@
             {
               "name": "NOOK_REGISTRY_URL",
               "type": "string",
-              "description": "How the control plane reaches the registry API. Defaults to https://Addr."
+              "description": "How the control plane reaches the registry API (default: https:// and NOOK_REGISTRY_ADDR)."
             },
             {
               "name": "NOOK_REGISTRY_SERVICE",
               "type": "string",
               "default": "nook-registry",
-              "description": "And Issuer must match auth.token.service and .issuer in the registry configuration."
+              "description": "Must match auth.token.service in the registry configuration."
             },
             {
               "name": "NOOK_REGISTRY_TOKEN_ISSUER",
               "type": "string",
               "default": "nook",
-              "description": "Must match auth.token.service and .issuer in the registry config. Defaults: nook-registry, nook."
+              "description": "Must match auth.token.issuer in the registry configuration."
             },
             {
               "name": "NOOK_REGISTRY_GC_SECRET",
@@ -609,13 +609,13 @@
               "name": "NOOK_QUOTA_MAX_APPS",
               "type": "integer",
               "default": "20",
-              "description": "Default quotas for workspaces without an override."
+              "description": "Caps a workspace's apps, unless an instance admin set another quota for it."
             },
             {
               "name": "NOOK_QUOTA_MAX_CONCURRENT_BUILDS",
               "type": "integer",
               "default": "2",
-              "description": "Default quotas; instance admins override them per workspace. Defaults: 20 apps, 2 builds."
+              "description": "Caps the builds a workspace runs at once."
             },
             {
               "name": "NOOK_QUOTA_MAX_MEMORY_MB",
@@ -639,13 +639,13 @@
               "name": "NOOK_APP_MAX_MEMORY_MB",
               "type": "integer",
               "default": "4096",
-              "description": "Upper bounds for an app's resource limits."
+              "description": "The most memory (MB) one app may ask for."
             },
             {
               "name": "NOOK_APP_MAX_CPU_MILLICORES",
               "type": "integer",
               "default": "4000",
-              "description": "Highest memory (MB) and CPU (millicores) an app may request. Defaults: 4096, 4000."
+              "description": "The most CPU (millicores) one app may ask for."
             },
             {
               "name": "NOOK_ALLOW_PUBLIC_APPS",
@@ -657,19 +657,19 @@
               "name": "NOOK_APP_DEFAULT_SLEEP_AFTER",
               "type": "duration",
               "default": "15m",
-              "description": "Sleeping: apps without requests for their sleep_after are put to sleep. NOOK_APP_DEFAULT_SLEEP_AFTER applies when nook.toml does not say; apps may choose between the minimum and the maximum, or \"never\"."
+              "description": "How long an app goes without requests before it is put to sleep, when its nook.toml does not say."
             },
             {
               "name": "NOOK_APP_MIN_SLEEP_AFTER",
               "type": "duration",
               "default": "1m",
-              "description": "sleep_after of apps whose nook.toml sets none, and the range apps may choose (\"never\" is always allowed). Defaults: 15m, 1m, 24h."
+              "description": "The shortest sleep_after an app may choose (\"never\" is always allowed)."
             },
             {
               "name": "NOOK_APP_MAX_SLEEP_AFTER",
               "type": "duration",
               "default": "24h",
-              "description": "sleep_after of apps whose nook.toml sets none, and the range apps may choose (\"never\" is always allowed). Defaults: 15m, 1m, 24h."
+              "description": "The longest sleep_after an app may choose."
             }
           ]
         },
@@ -686,13 +686,13 @@
               "name": "NOOK_BUILD_MEMORY_MB",
               "type": "integer",
               "default": "2048",
-              "description": "And NOOK_BUILD_CPU_MILLICORES limit each build container."
+              "description": "Limits each build container's memory, in MB."
             },
             {
               "name": "NOOK_BUILD_CPU_MILLICORES",
               "type": "integer",
               "default": "2000",
-              "description": "Build limits: wall time, memory (MB), CPU (millicores), log size (bytes)."
+              "description": "Limits each build container's CPU (1000 = one CPU)."
             },
             {
               "name": "NOOK_BUILD_MAX_LOG_BYTES",
@@ -919,13 +919,13 @@
               "name": "NOOK_APPDB_MIN_FREE_DISK_PERCENT",
               "type": "integer",
               "default": "10",
-              "description": "NOOK_APPDB_MIN_FREE_DISK_PERCENT: new databases are refused while the server's node has less free disk than this, and a server is only placed on a node with more."
+              "description": "New databases are refused while the server's node has less free disk than this, and a server is only placed on a node with more."
             },
             {
               "name": "NOOK_APPDB_NODE_LABEL",
               "type": "string",
               "default": "nook.database",
-              "description": "NOOK_APPDB_NODE_LABEL: nodes labeled NOOK_APPDB_NODE_LABEL=true are preferred for the server."
+              "description": "Nodes labeled NOOK_APPDB_NODE_LABEL=true are preferred for the server."
             },
             {
               "name": "NOOK_APPDB_ADMIN_HOST",
@@ -988,7 +988,7 @@
               "name": "NOOK_ENV",
               "type": "string",
               "required": true,
-              "description": "development | staging | production. Outside development, TLS is mandatory for HTTP, Postgres, Redis and the OIDC issuer, and Gin runs in release mode."
+              "description": "Development, staging or production; outside development the control plane must be reached over HTTPS."
             },
             {
               "name": "NOOK_APPS_BASE_URL",
@@ -1052,7 +1052,7 @@
               "name": "NOOK_GATEWAY_ACME_DIRECTORY_URL",
               "type": "string",
               "default": "https://acme-v02.api.letsencrypt.org/directory",
-              "description": "Defaults to Let's Encrypt production."
+              "description": "The ACME CA's directory (default: Let's Encrypt production)."
             },
             {
               "name": "NOOK_GATEWAY_TRUSTED_PROXIES",
@@ -1158,7 +1158,7 @@
               "type": "secret",
               "required": true,
               "secret": true,
-              "description": "Redis://[:password@]host:port/db, or rediss:// for TLS."
+              "description": "The Redis address, redis://[:password@]host:port/db, or rediss:// for TLS."
             },
             {
               "name": "NOOK_REDIS_DIAL_TIMEOUT",

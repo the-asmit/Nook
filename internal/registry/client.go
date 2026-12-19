@@ -24,13 +24,13 @@ type Config struct {
 	// Addr is the registry's host:port as worker nodes reach it; images
 	// are referenced as Addr/<repository>@<digest>.
 	Addr string `env:"NOOK_REGISTRY_ADDR"`
-	// URL is how the control plane reaches the registry API. Defaults to
-	// https://Addr.
+	// URL is how the control plane reaches the registry API (default:
+	// https:// and NOOK_REGISTRY_ADDR).
 	URL string `env:"NOOK_REGISTRY_URL"`
-	// Service and Issuer must match auth.token.service and .issuer in the
-	// registry configuration.
+	// Service must match auth.token.service in the registry configuration.
 	Service string `env:"NOOK_REGISTRY_SERVICE" envDefault:"nook-registry"`
-	Issuer  string `env:"NOOK_REGISTRY_TOKEN_ISSUER" envDefault:"nook"`
+	// Issuer must match auth.token.issuer in the registry configuration.
+	Issuer string `env:"NOOK_REGISTRY_TOKEN_ISSUER" envDefault:"nook"`
 	// GCSecret authenticates the registry's garbage-collection job when it
 	// asks for a maintenance window.
 	GCSecret config.Secret `env:"NOOK_REGISTRY_GC_SECRET"`

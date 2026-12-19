@@ -39,7 +39,8 @@ type Config struct {
 	// Empty means the client IP is always the TCP peer address, which
 	// prevents clients from spoofing their address in logs.
 	TrustedProxies []string `env:"NOOK_HTTP_TRUSTED_PROXIES" envSeparator:","`
-	// TLSCertPath and TLSKeyPath enable HTTPS when both are set.
+	// TLSCertPath is the PEM certificate chain to serve HTTPS with; HTTPS
+	// is on when it and TLSKeyPath are both set.
 	TLSCertPath string `env:"NOOK_HTTP_TLS_CERT_PATH"`
 	// TLSKeyPath is the PEM private key matching TLSCertPath.
 	TLSKeyPath string `env:"NOOK_HTTP_TLS_KEY_PATH"`

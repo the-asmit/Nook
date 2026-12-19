@@ -42,9 +42,11 @@ type Config struct {
 	GitHub  GitHubConfig
 	// HTTPTimeout bounds every request to an identity provider.
 	HTTPTimeout time.Duration `env:"NOOK_OIDC_HTTP_TIMEOUT" envDefault:"10s"`
-	// AllowedEmailDomains may create accounts without an invitation.
+	// AllowedEmailDomains are the email domains (exact match) whose people
+	// may create accounts without an invitation.
 	AllowedEmailDomains []string `env:"NOOK_ALLOWED_EMAIL_DOMAINS" envSeparator:","`
-	// BootstrapAdminEmails may always sign in and become instance admins.
+	// BootstrapAdminEmails are addresses that may always sign in and become
+	// instance admins.
 	BootstrapAdminEmails []string `env:"NOOK_BOOTSTRAP_ADMIN_EMAILS" envSeparator:","`
 }
 
@@ -53,13 +55,14 @@ type Config struct {
 type OIDCConfig struct {
 	// IssuerURL is the provider's issuer.
 	IssuerURL string `env:"NOOK_OIDC_ISSUER_URL"`
-	// ClientID and ClientSecret identify Nook to the provider.
-	ClientID     string        `env:"NOOK_OIDC_CLIENT_ID"`
+	// ClientID is the OAuth client ID Nook is registered under at the provider.
+	ClientID string `env:"NOOK_OIDC_CLIENT_ID"`
+	// ClientSecret is that client's secret.
 	ClientSecret config.Secret `env:"NOOK_OIDC_CLIENT_SECRET"`
 	// RedirectURL must be registered with the provider. Default:
 	// NOOK_PUBLIC_URL + /auth/callback.
 	RedirectURL string `env:"NOOK_OIDC_REDIRECT_URL"`
-	// Scopes requested; openid and email are mandatory.
+	// Scopes are the scopes requested; openid and email are mandatory.
 	Scopes []string `env:"NOOK_OIDC_SCOPES" envSeparator:"," envDefault:"openid,email,profile"`
 	// ProviderName is shown on the sign-in button ("Continue with Acme SSO").
 	ProviderName string `env:"NOOK_OIDC_PROVIDER_NAME" envDefault:"single sign-on"`
@@ -67,7 +70,12 @@ type OIDCConfig struct {
 
 // GoogleConfig is sign-in with Google (OpenID Connect).
 type GoogleConfig struct {
-	ClientID     string        `env:"NOOK_GOOGLE_CLIENT_ID"`
+	// ClientID is the client ID of a "Web application" OAuth client in the
+	// Google Cloud console. Its redirect URIs are
+	// NOOK_PUBLIC_URL/auth/callback/google and, for app visitors,
+	// https://auth.<apps domain>/callback/google.
+	ClientID string `env:"NOOK_GOOGLE_CLIENT_ID"`
+	// ClientSecret is that client's secret.
 	ClientSecret config.Secret `env:"NOOK_GOOGLE_CLIENT_SECRET"`
 	// IssuerURL is Google's OpenID Connect issuer; leave it unchanged.
 	IssuerURL string `env:"NOOK_GOOGLE_ISSUER_URL" envDefault:"https://accounts.google.com"`
@@ -76,8 +84,9 @@ type GoogleConfig struct {
 // GitHubConfig is sign-in with GitHub (plain OAuth 2: the numeric user ID
 // is the subject, and only a verified primary email counts).
 type GitHubConfig struct {
-	// ClientID is the GitHub App's client ID. The app's callback URL is
-	// NOOK_PUBLIC_URL/auth/callback/github.
+	// ClientID is the GitHub App's client ID. Its callback URLs are
+	// NOOK_PUBLIC_URL/auth/callback/github and, for app visitors,
+	// https://auth.<apps domain>/callback/github.
 	ClientID string `env:"NOOK_GITHUB_CLIENT_ID"`
 	// ClientSecret is the GitHub App's client secret.
 	ClientSecret config.Secret `env:"NOOK_GITHUB_CLIENT_SECRET"`
