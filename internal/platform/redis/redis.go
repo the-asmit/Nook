@@ -15,7 +15,8 @@ import (
 
 // Config holds client settings.
 type Config struct {
-	// URL is redis://[:password@]host:port/db, or rediss:// for TLS.
+	// URL is the Redis address, redis://[:password@]host:port/db, or
+	// rediss:// for TLS.
 	URL config.Secret `env:"NOOK_REDIS_URL,required,notEmpty"`
 	// DialTimeout bounds establishing a connection.
 	DialTimeout time.Duration `env:"NOOK_REDIS_DIAL_TIMEOUT" envDefault:"5s"`

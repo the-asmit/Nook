@@ -35,7 +35,9 @@ import (
 
 // Config is the complete nook-server configuration.
 type Config struct {
-	// Environment is development, staging or production.
+	// Environment is development, staging or production. Outside
+	// development every connection must use TLS (HTTPS, Postgres, Redis
+	// and the identity providers).
 	Environment config.Environment `env:"NOOK_ENV,required,notEmpty"`
 	// PublicURL is the address people use in their browsers, e.g.
 	// https://nook.example.com. Cookies, CSRF checks, the OIDC redirect URL

@@ -27,15 +27,17 @@ const (
 type Config struct {
 	// Host is the SMTP server; empty means mail is not configured.
 	Host string `env:"NOOK_SMTP_HOST"`
-	Port int    `env:"NOOK_SMTP_PORT" envDefault:"587"`
-	// Username and Password authenticate (PLAIN, only over TLS or to
+	// Port is the SMTP server's port.
+	Port int `env:"NOOK_SMTP_PORT" envDefault:"587"`
+	// Username authenticates with Password (PLAIN, only over TLS or to
 	// localhost); both empty means no authentication.
-	Username string        `env:"NOOK_SMTP_USERNAME"`
+	Username string `env:"NOOK_SMTP_USERNAME"`
+	// Password is the SMTP password for Username.
 	Password config.Secret `env:"NOOK_SMTP_PASSWORD"`
 	// From is the sender, "Nook <nook@example.com>".
 	From string `env:"NOOK_SMTP_FROM"`
-	// TLS is starttls (port 587), tls (implicit TLS, port 465) or none
-	// (development only).
+	// TLS is how the connection is secured: starttls (port 587), tls
+	// (implicit TLS, port 465) or none (development only).
 	TLS string `env:"NOOK_SMTP_TLS" envDefault:"starttls"`
 	// Timeout bounds one delivery attempt.
 	Timeout time.Duration `env:"NOOK_SMTP_TIMEOUT" envDefault:"30s"`

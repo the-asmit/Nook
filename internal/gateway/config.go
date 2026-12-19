@@ -37,6 +37,8 @@ const (
 
 // Config configures nook-gateway.
 type Config struct {
+	// Environment is development, staging or production; outside
+	// development the control plane must be reached over HTTPS.
 	Environment config.Environment `env:"NOOK_ENV,required,notEmpty"`
 	Log         logging.Config
 	Redis       redis.Config
@@ -67,7 +69,8 @@ type Config struct {
 	TLSKeyPath string `env:"NOOK_GATEWAY_TLS_KEY_PATH"`
 	// ACMEEmail is the contact for the CA account.
 	ACMEEmail string `env:"NOOK_GATEWAY_ACME_EMAIL"`
-	// ACMEDirectoryURL defaults to Let's Encrypt production.
+	// ACMEDirectoryURL is the ACME CA's directory (default: Let's Encrypt
+	// production).
 	ACMEDirectoryURL string `env:"NOOK_GATEWAY_ACME_DIRECTORY_URL" envDefault:"https://acme-v02.api.letsencrypt.org/directory"`
 	// TrustedProxies are the TLS-terminating proxies (proxy mode) whose
 	// X-Forwarded-For the gateway believes.

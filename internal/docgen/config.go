@@ -300,7 +300,9 @@ func clean(doc, field string, siblings map[string]string) string {
 	if s == "" {
 		return ""
 	}
-	if rest, ok := strings.CutPrefix(s, field+" "); ok {
+	if rest, ok := strings.CutPrefix(s, field+": "); ok {
+		s = capitalize(rest)
+	} else if rest, ok := strings.CutPrefix(s, field+" "); ok {
 		for _, verb := range []string{"is ", "are "} {
 			if r, ok := strings.CutPrefix(rest, verb); ok {
 				rest = r
