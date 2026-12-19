@@ -39,6 +39,10 @@ func TestControlPlaneOutageKeepsHealthyNodesAndTheirBuilds(t *testing.T) {
 	b := startQueueOnly(t, map[string]string{"NOOK_BUILD_ACCEPT_TIMEOUT": accept})
 	grpcAddr := b.primary.grpc
 	b.agent = b.joinBuilder("builder-1", grpcAddr)
+	// Only the outage is judged: a node whose agent takes longer than the
+	// tests' 4 s dead threshold to prepare (helper containers on a slow
+	// Docker engine) is declared dead once before it first connects.
+	deadBefore := b.count("SELECT count(*) FROM node_events WHERE to_status = 'dead'")
 	b.createApp(b.alice, b.ws, "web")
 	n := b.deploy(b.alice, b.ws, "web", project(t, slowDockerfile("outage", 25)))
 	b.waitStatus(b.alice, b.ws, "web", n, 2*time.Minute, "building")
@@ -54,7 +58,7 @@ func TestControlPlaneOutageKeepsHealthyNodesAndTheirBuilds(t *testing.T) {
 	if d.Status != "built" || len(d.Builds) != 1 {
 		t.Fatalf("deployment after the outage: %+v", d)
 	}
-	if dead := b.count("SELECT count(*) FROM node_events WHERE to_status = 'dead'"); dead != 0 {
+	if dead := b.count("SELECT count(*) FROM node_events WHERE to_status = 'dead'") - deadBefore; dead != 0 {
 		t.Fatalf("the healthy node was declared dead %d times", dead)
 	}
 }
