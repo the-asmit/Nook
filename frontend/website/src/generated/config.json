@@ -380,7 +380,7 @@
             {
               "name": "NOOK_SMTP_USERNAME",
               "type": "string",
-              "description": "Authenticates with Password (PLAIN, only over TLS or to localhost); both empty means no authentication."
+              "description": "The SMTP user name (PLAIN authentication, sent only over TLS or to localhost); leave it and the password empty to send without authentication."
             },
             {
               "name": "NOOK_SMTP_PASSWORD",
@@ -930,7 +930,7 @@
             {
               "name": "NOOK_APPDB_ADMIN_HOST",
               "type": "string",
-              "description": "Overrides the host the control plane connects to (the server's port stays), for development where the control plane reaches published ports on 127.0.0.1."
+              "description": "Overrides the host the control plane connects to (the server's port stays), for a control plane that cannot reach the server's node at its advertise address, such as a single machine whose apps are published on 127.0.0.1."
             },
             {
               "name": "NOOK_APPDB_INTERVAL",
@@ -1369,7 +1369,7 @@
             {
               "name": "NOOK_AGENT_DB_ADDR",
               "type": "string",
-              "description": "Where app containers (on every node) reach the server: default NOOK_AGENT_ADVERTISE_ADDR. \"host-gateway\" uses Docker's host gateway, for development where the advertise address is loopback."
+              "description": "Where app containers (on every node) reach the server: default NOOK_AGENT_ADVERTISE_ADDR. \"host-gateway\" uses Docker's host gateway, for a single machine whose advertise address is loopback."
             },
             {
               "name": "NOOK_AGENT_DB_PUBLISH_ADDR",

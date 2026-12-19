@@ -29,8 +29,9 @@ type Config struct {
 	Host string `env:"NOOK_SMTP_HOST"`
 	// Port is the SMTP server's port.
 	Port int `env:"NOOK_SMTP_PORT" envDefault:"587"`
-	// Username authenticates with Password (PLAIN, only over TLS or to
-	// localhost); both empty means no authentication.
+	// Username is the SMTP user name (PLAIN authentication, sent only over
+	// TLS or to localhost); leave it and the password empty to send without
+	// authentication.
 	Username string `env:"NOOK_SMTP_USERNAME"`
 	// Password is the SMTP password for Username.
 	Password config.Secret `env:"NOOK_SMTP_PASSWORD"`
