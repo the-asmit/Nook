@@ -13,7 +13,7 @@
     "website"
   ],
   "scripts": {
-    "lint": "eslint . --max-warnings=0 && prettier --check . && node scripts/check-text.mjs && node website/scripts/check-domains.mjs",
+    "lint": "npm run sync -w @nook/website && eslint . --max-warnings=0 && prettier --check . && node scripts/check-text.mjs && node website/scripts/check-domains.mjs",
     "format": "prettier --write .",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
