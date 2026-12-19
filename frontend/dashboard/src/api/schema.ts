@@ -847,6 +847,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/workspaces/{slug}/audit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        slug: components["parameters"]["Slug"];
+      };
+      cookie?: never;
+    };
+    /**
+     * The workspace's audit log, newest first (admins and owners)
+     * @description Read-only. Every security-relevant change to the workspace and its
+     *     apps, written in the same transaction as the change. A non-member
+     *     gets 404; a member who is not an admin or owner gets 403. Entries
+     *     carry no IP address, and details about other workspaces are left out.
+     */
+    get: operations["listWorkspaceAuditLog"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/workspaces/{slug}/usage": {
     parameters: {
       query?: never;
@@ -1448,6 +1473,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/audit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The installation's audit log, newest first (instance admins)
+     * @description Read-only. Every workspace's entries and the installation-wide ones
+     *     (sign-ins, nodes, settings), with the address each action came from.
+     */
+    get: operations["listAuditLog"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/admin/workspaces": {
     parameters: {
       query?: never;
@@ -1840,6 +1886,31 @@ export interface components {
       role: components["schemas"]["Role"];
       /** Format: date-time */
       joined_at: string;
+    };
+    AuditEntry: {
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      created_at: string;
+      /** @description The workspace's slug; null for installation-wide actions and deleted workspaces. */
+      workspace: string | null;
+      /** @description Who acted; null when Nook acted itself (an eviction, a cleanup). */
+      actor: null | {
+        /** Format: uuid */
+        id: string;
+        email: string;
+        name: string;
+      };
+      /** @description The action, e.g. "deployment.rollback". Names never change. */
+      action: string;
+      target_type: string;
+      target_id: string;
+      /** @description The action's details. Never holds a secret. */
+      metadata: {
+        [key: string]: unknown;
+      };
+      /** @description The address the action came from; instance administrators only. */
+      ip: string | null;
     };
     Invitation: {
       /** Format: uuid */
@@ -2541,6 +2612,16 @@ export interface components {
     NodeRef: string;
     AppSlug: components["schemas"]["AppSlug"];
     DeploymentNumber: number;
+    /** @description Only the actions of the person with this email address. */
+    AuditActor: string;
+    /** @description One action ("deployment.rollback") or an area, the part before the dot ("deployment"). */
+    AuditAction: string;
+    /** @description Only entries about the app with this slug, including a deleted app of that name. */
+    AuditApp: string;
+    /** @description Only entries at or after this time. */
+    AuditSince: string;
+    /** @description Only entries before this time. */
+    AuditUntil: string;
     /** @description The `next_cursor` of the previous page. */
     Cursor: string;
   };
@@ -3927,6 +4008,48 @@ export interface operations {
       404: components["responses"]["NotFound"];
     };
   };
+  listWorkspaceAuditLog: {
+    parameters: {
+      query?: {
+        limit?: components["parameters"]["Limit"];
+        /** @description The `next_cursor` of the previous page. */
+        cursor?: components["parameters"]["Cursor"];
+        /** @description Only the actions of the person with this email address. */
+        actor?: components["parameters"]["AuditActor"];
+        /** @description One action ("deployment.rollback") or an area, the part before the dot ("deployment"). */
+        action?: components["parameters"]["AuditAction"];
+        /** @description Only entries about the app with this slug, including a deleted app of that name. */
+        app?: components["parameters"]["AuditApp"];
+        /** @description Only entries at or after this time. */
+        since?: components["parameters"]["AuditSince"];
+        /** @description Only entries before this time. */
+        until?: components["parameters"]["AuditUntil"];
+      };
+      header?: never;
+      path: {
+        slug: components["parameters"]["Slug"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of entries. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page"] & {
+            items?: components["schemas"]["AuditEntry"][];
+          };
+        };
+      };
+      400: components["responses"]["Invalid"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
   getWorkspaceUsage: {
     parameters: {
       query?: never;
@@ -4838,6 +4961,47 @@ export interface operations {
           "application/json": components["schemas"]["AdminOverview"];
         };
       };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+    };
+  };
+  listAuditLog: {
+    parameters: {
+      query?: {
+        limit?: components["parameters"]["Limit"];
+        /** @description The `next_cursor` of the previous page. */
+        cursor?: components["parameters"]["Cursor"];
+        /** @description Only this workspace's entries (none if no workspace has this slug). */
+        workspace?: components["schemas"]["Slug"];
+        /** @description Only the actions of the person with this email address. */
+        actor?: components["parameters"]["AuditActor"];
+        /** @description One action ("deployment.rollback") or an area, the part before the dot ("deployment"). */
+        action?: components["parameters"]["AuditAction"];
+        /** @description Only entries about the app with this slug, including a deleted app of that name. */
+        app?: components["parameters"]["AuditApp"];
+        /** @description Only entries at or after this time. */
+        since?: components["parameters"]["AuditSince"];
+        /** @description Only entries before this time. */
+        until?: components["parameters"]["AuditUntil"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of entries. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page"] & {
+            items?: components["schemas"]["AuditEntry"][];
+          };
+        };
+      };
+      400: components["responses"]["Invalid"];
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
     };

@@ -39,6 +39,7 @@ export {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  ScrollText,
   Search,
   Server,
   Settings,

@@ -13,7 +13,7 @@ import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
-import { adminPages } from "../../lib/adminPages";
+import { visibleAdminPages } from "../../lib/adminPages";
 import { useApps, useWorkspaces } from "../../lib/queries";
 import { can } from "../../lib/roles";
 import { useRuntime } from "../../lib/runtime";
@@ -149,9 +149,11 @@ export function useCommands(
       page(`${base}/settings`, "Workspace settings", Settings),
       page("/account", "Account and API tokens", User, "profile"),
     );
-    if (me.user.is_instance_admin) {
-      list.push(...adminPages.map((p) => page(p.path, p.paletteLabel ?? p.label, p.icon, p.keywords)));
-    }
+    list.push(
+      ...visibleAdminPages(me.user.is_instance_admin, workspaces.items).map((p) =>
+        page(p.path, p.paletteLabel ?? p.label, p.icon, p.keywords),
+      ),
+    );
     for (const w of workspaces.items) {
       list.push({
         id: `ws:${w.slug}`,

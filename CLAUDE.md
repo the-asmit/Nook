@@ -141,7 +141,11 @@ service ports, only while it runs.
   map them to HTTP. Anything else becomes a logged 500 with no details.
 - **Audit**: every security-relevant change calls `audit.Record` inside the
   same `store.InTx` transaction. Action names are a contract: never rename.
-  Metadata never holds secrets.
+  Metadata never holds secrets. Reads go through `audit.List` (read-only, newest
+  first); a workspace's view goes through `workspace.Service.AuditLog`
+  (admins and owners) and leaves out IP addresses and other workspaces'
+  details (`instanceOnlyMetadata`). Every new action gets a label in
+  `frontend/dashboard/src/lib/audit.ts` (a test fails otherwise).
 - **Secrets we issue** (sessions, API tokens, device codes) are 256-bit
   random values, shown once, stored only as SHA-256 hashes, never logged.
 - **New API routes** must be added to `api/openapi.yaml`; a test fails
@@ -272,7 +276,9 @@ service ports, only while it runs.
   `GET /api/v1/me` (kept in memory) on every mutating request. Only UI
   preferences (theme, sidebar collapsed) live in the browser, and only
   through `src/lib/preferences.ts` (the theme also in the `nook_theme`
-  cookie that the server pages read and set, `web/theme.go`); never tokens
+  cookie, set by the server pages' theme link (`web/theme.go`) and stamped
+  by `ui.WithTheme` on those pages and the dashboard's own, so they paint
+  in it from the first frame); never tokens
   or user data, nothing in
   `sessionStorage`, nothing secret in URLs (lint rules enforce it). The CSP (`ui.CSP`) allows only this origin
   and Trusted Types: no inline scripts or styles, no `style` props or

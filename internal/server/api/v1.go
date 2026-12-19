@@ -137,6 +137,7 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 
 	ws.GET("/databases", h.listWorkspaceDatabases)
 	ws.GET("/usage", h.getWorkspaceUsage)
+	ws.GET("/audit", h.workspaceAuditLog)
 
 	appRoutes := ws.Group("/apps")
 	appRoutes.GET("", h.listApps)
@@ -196,6 +197,7 @@ func RegisterV1(r gin.IRouter, d *V1Deps) {
 	admin.DELETE("/admin/database/servers/:server", h.removeDatabaseServer)
 
 	admin.GET("/admin/overview", h.adminOverview)
+	admin.GET("/admin/audit", h.adminAuditLog)
 	admin.GET("/admin/workspaces", h.listWorkspaceUsage)
 	admin.GET("/admin/workspaces/:slug/quota", h.getQuota)
 	admin.PUT("/admin/workspaces/:slug/quota", h.setQuota)

@@ -101,6 +101,7 @@ const router = createBrowserRouter([
               { path: "nodes", lazy: async () => ({ Component: (await admin()).Nodes }) },
               { path: "join-tokens", lazy: async () => ({ Component: (await admin()).JoinTokens }) },
               { path: "users", lazy: async () => ({ Component: (await admin()).Users }) },
+              { path: "audit", lazy: async () => ({ Component: (await admin()).AuditLog }) },
               { path: "quotas", lazy: async () => ({ Component: (await admin()).Quotas }) },
               { path: "database", lazy: async () => ({ Component: (await admin()).AdminDatabase }) },
               { path: "settings", lazy: async () => ({ Component: (await admin()).AdminSettings }) },
