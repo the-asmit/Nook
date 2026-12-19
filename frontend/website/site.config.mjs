@@ -28,5 +28,13 @@ export const exampleDashboardDomain = "nook.example.com";
  */
 export const licenseURL = "https://polyformproject.org/licenses/shield/1.0.0";
 
+/** The author's pages, linked from the footer. */
+export const author = {
+  name: "Asmit Nayan",
+  portfolio: "https://asmitnayan.me",
+  github: "https://github.com/the-asmit",
+  linkedin: "https://www.linkedin.com/in/asmit-nayan/",
+};
+
 /** The one-line install command shown on the site. */
 export const installCommand = `curl -fsSL ${siteURL}/install.sh | sh`;
