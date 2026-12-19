@@ -7,6 +7,7 @@ import { Mark } from "@nook/ui";
 // from the start rather than re-wrapping when the fallback font is swapped.
 import geistLatin from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 
+import AuthorLinks from "../components/AuthorLinks.astro";
 import Rule from "../components/Rule.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { docs, install } from "../content/links";
@@ -102,6 +103,7 @@ const fullTitle = title === "Nook" ? title : `${title} · Nook`;
           <p class="mt-3 text-sm text-muted">
             License: <a class="text-fg hover:underline" href={licenseURL}>PolyForm Shield 1.0.0</a>
           </p>
+          <AuthorLinks />
         </div>
         <nav aria-label="Product">
           <p class="text-sm text-muted">Product</p>

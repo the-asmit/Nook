@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { exampleAppsDomain, exampleDashboardDomain, licenseURL, siteURL } from "../site.config.mjs";
+import { author, exampleAppsDomain, exampleDashboardDomain, licenseURL, siteURL } from "../site.config.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const configured = [
@@ -17,6 +17,7 @@ const configured = [
   exampleAppsDomain,
   exampleDashboardDomain,
   new URL(licenseURL).hostname,
+  ...[author.portfolio, author.github, author.linkedin].map((u) => new URL(u).hostname),
 ];
 const local = (host) => host === "localhost" || host.endsWith(".localhost") || /^\d+(\.\d+){3}$/.test(host);
 // The docs' examples of a reader's own hosts use names reserved for that
