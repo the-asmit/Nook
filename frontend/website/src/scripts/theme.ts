@@ -43,7 +43,11 @@ export function initThemeToggle() {
       else apply();
     });
   }
-  matchMedia(dark).addEventListener("change", () => {
+  const renderAll = () => {
     for (const b of document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")) render(b);
-  });
+  };
+  matchMedia(dark).addEventListener("change", renderAll);
+  // theme-init.js applied the stored theme again (another tab switched it,
+  // or the page came back from the back/forward cache).
+  document.addEventListener("nook-theme", renderAll);
 }
