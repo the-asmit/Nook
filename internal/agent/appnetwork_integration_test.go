@@ -81,7 +81,7 @@ func TestNetworkCreationIsNotCanceled(t *testing.T) {
 // testInstances is an instance manager on the local engine.
 func testInstances(t *testing.T) (*instances, *docker) {
 	t.Helper()
-	d, err := newDocker()
+	d, err := newDocker(testOwner(t))
 	if err != nil {
 		t.Fatal(err)
 	}

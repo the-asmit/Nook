@@ -57,6 +57,12 @@ func (a *Agent) prepare(ctx context.Context) error {
 	a.databases.ctx = ctx
 	a.databases.mu.Unlock()
 
+	// Helpers this agent left behind when it last stopped mid-run.
+	if n, err := a.docker.removeLeftoverHelpers(ctx); err != nil {
+		a.logger.WarnContext(ctx, "could not remove leftover helper containers", "removed", n, "error", err.Error())
+	} else if n > 0 {
+		a.logger.InfoContext(ctx, "removed leftover helper containers", "removed", n)
+	}
 	if err := os.RemoveAll(a.instances.puller.tmpDir); err != nil {
 		a.logger.WarnContext(ctx, "could not remove leftover image downloads", "error", err.Error())
 	}
@@ -165,7 +171,7 @@ func FirewallRules(ctx context.Context, cfg *Config) (string, error) {
 		return "", err
 	}
 	note := ""
-	d, err := newDocker()
+	d, err := newDocker(cfg.FirewallChain)
 	if err == nil {
 		defer func() { _ = d.close() }()
 		spec.Resolvers, err = d.resolvers(ctx, cfg.FirewallImage)
@@ -180,7 +186,7 @@ func FirewallRules(ctx context.Context, cfg *Config) (string, error) {
 // RemoveFirewall deletes the agent's egress rules from the node, for
 // `nook-agent firewall remove` when a node leaves Nook.
 func RemoveFirewall(ctx context.Context, cfg *Config, logger *slog.Logger) error {
-	d, err := newDocker()
+	d, err := newDocker(cfg.FirewallChain)
 	if err != nil {
 		return err
 	}
