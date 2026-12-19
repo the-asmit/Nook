@@ -1225,6 +1225,72 @@ func (q *Queries) GetDBServer(ctx context.Context, id uuid.UUID) (AppDbServer, e
 	return i, err
 }
 
+const getExpiredDBServerOnRemovedNode = `-- name: GetExpiredDBServerOnRemovedNode :one
+SELECT s.id, s.generation, s.state, s.mode, s.cause, s.cause_at, s.node_id, s.node_name, s.address, s.port, s.memory_mb, s.superuser_password, s.password_key_version, s.backup_key_version, s.start_sent_at, s.running_at, s.tls_expires_at, s.last_error, s.checked_at, s.archived_count, s.last_archived_wal, s.last_archived_at, s.archive_failed_count, s.last_failed_wal, s.last_failed_at, s.databases_size_bytes, s.connections, s.backup_started_at, s.last_backup_at, s.last_backup_name, s.last_backup_error, s.move_to_node_id, s.stop_requested_at, s.stop_sent_at, s.final_wal, s.stopped_at, s.fenced_at, s.removed_at, s.created_at, s.updated_at, s.backup_confirmed_at FROM app_db_servers s
+WHERE s.id = $1 AND s.state IN ('failed', 'fenced') AND s.running_at IS NOT NULL
+  AND (s.node_id IS NULL OR EXISTS (SELECT 1 FROM nodes n WHERE n.id = s.node_id AND n.status = 'removed'))
+  AND (SELECT min(r.cause_at) FROM app_db_servers r WHERE r.generation > s.generation) < $2
+  AND EXISTS (SELECT 1 FROM app_db_servers b WHERE b.generation > s.generation AND b.last_backup_at IS NOT NULL)
+`
+
+type GetExpiredDBServerOnRemovedNodeParams struct {
+	ID             uuid.UUID
+	ReplacedBefore time.Time
+}
+
+// A replaced or failed server that ran, on a node that was removed (so
+// no pass will ever reach it there), replaced before @replaced_before,
+// once a newer generation has a completed base backup: the retention rule
+// of ListExpiredDBServerVolumes for a volume another node reports.
+func (q *Queries) GetExpiredDBServerOnRemovedNode(ctx context.Context, arg GetExpiredDBServerOnRemovedNodeParams) (AppDbServer, error) {
+	row := q.db.QueryRow(ctx, getExpiredDBServerOnRemovedNode, arg.ID, arg.ReplacedBefore)
+	var i AppDbServer
+	err := row.Scan(
+		&i.ID,
+		&i.Generation,
+		&i.State,
+		&i.Mode,
+		&i.Cause,
+		&i.CauseAt,
+		&i.NodeID,
+		&i.NodeName,
+		&i.Address,
+		&i.Port,
+		&i.MemoryMb,
+		&i.SuperuserPassword,
+		&i.PasswordKeyVersion,
+		&i.BackupKeyVersion,
+		&i.StartSentAt,
+		&i.RunningAt,
+		&i.TlsExpiresAt,
+		&i.LastError,
+		&i.CheckedAt,
+		&i.ArchivedCount,
+		&i.LastArchivedWal,
+		&i.LastArchivedAt,
+		&i.ArchiveFailedCount,
+		&i.LastFailedWal,
+		&i.LastFailedAt,
+		&i.DatabasesSizeBytes,
+		&i.Connections,
+		&i.BackupStartedAt,
+		&i.LastBackupAt,
+		&i.LastBackupName,
+		&i.LastBackupError,
+		&i.MoveToNodeID,
+		&i.StopRequestedAt,
+		&i.StopSentAt,
+		&i.FinalWal,
+		&i.StoppedAt,
+		&i.FencedAt,
+		&i.RemovedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.BackupConfirmedAt,
+	)
+	return i, err
+}
+
 const getNodeDBInfo = `-- name: GetNodeDBInfo :one
 SELECT id, name, status, draining, db_address, db_publish_address, db_port, db_unavailable_reason
 FROM nodes WHERE id = $1

@@ -40,7 +40,7 @@ func volumesLabeled(t *testing.T, d *docker, label string) int {
 // their anonymous volumes with them; they used to pile up by the thousand.
 func TestHelperAndAppContainersLeaveNoVolumes(t *testing.T) {
 	ctx := context.Background()
-	d, err := newDocker()
+	d, err := newDocker(testOwner(t))
 	if err != nil {
 		t.Fatal(err)
 	}

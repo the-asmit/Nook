@@ -1,7 +1,13 @@
 // The docs name addresses only through placeholders, filled from
 // site.config.mjs at build time, so changing a domain stays one edit (and
 // scripts/check-domains.mjs can refuse any address written out).
-import { exampleAppsDomain, exampleDashboardDomain, installCommand, siteURL } from "../../site.config.mjs";
+import {
+  exampleAppsDomain,
+  exampleDashboardDomain,
+  installCommand,
+  licenseURL,
+  siteURL,
+} from "../../site.config.mjs";
 
 /** @type {Record<string, string>} */
 const values = {
@@ -9,6 +15,7 @@ const values = {
   install: installCommand,
   dashboard: exampleDashboardDomain,
   apps: exampleAppsDomain,
+  license: licenseURL,
 };
 
 const pattern = /\{\{([a-z]+)\}\}/g;

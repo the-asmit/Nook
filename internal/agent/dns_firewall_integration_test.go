@@ -42,7 +42,7 @@ const standInCmd = `echo "nook.test 10.9.8.7" > /tmp/dnsd.conf && mkdir -p /tmp/
 // difference is the firewall.
 func TestDNSReachesOnlyTheResolvers(t *testing.T) {
 	ctx := context.Background()
-	d, err := newDocker()
+	d, err := newDocker(testOwner(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestDNSReachesOnlyTheResolvers(t *testing.T) {
 // node's own.
 func TestResolversAreReadFromTheNode(t *testing.T) {
 	ctx := context.Background()
-	d, err := newDocker()
+	d, err := newDocker(testOwner(t))
 	if err != nil {
 		t.Fatal(err)
 	}

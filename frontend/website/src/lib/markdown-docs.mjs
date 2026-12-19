@@ -66,6 +66,18 @@ export function codeBlock(pre, code) {
   ]);
 }
 
+/**
+ * Fills the placeholders of a link target. Markdown percent-encodes the
+ * braces of `[text]({{license}})`, so the encoded form counts too.
+ *
+ * @param {string} href
+ * @returns {string}
+ */
+export function fillHref(href) {
+  const decoded = href.replace(/%7B%7B([a-z]+)%7D%7D/gi, "{{$1}}");
+  return decoded.includes("{{") ? fill(decoded) : href;
+}
+
 /** The plugin, for `satteri({ hastPlugins: [docsPlugin] })`. */
 export const docsPlugin = {
   name: "nook-docs",
@@ -77,7 +89,10 @@ export const docsPlugin = {
     visit(node, ctx) {
       if (node.tagName === "a") {
         const href = node.properties?.href;
-        if (typeof href === "string" && href.includes("{{")) ctx.setProperty(node, "href", fill(href));
+        if (typeof href === "string") {
+          const filled = fillHref(href);
+          if (filled !== href) ctx.setProperty(node, "href", filled);
+        }
       } else if (node.tagName === "pre") {
         const code = node.children.find((c) => c.type === "element" && c.tagName === "code");
         if (code) ctx.replaceNode(node, codeBlock(node, code));

@@ -76,7 +76,8 @@ func Join(ctx context.Context, opts *JoinOptions, logger *slog.Logger) (JoinResu
 	defer func() { _ = conn.Close() }()
 
 	// Docker is optional at join time; the version is reported once known.
-	d, dockerErr := newDocker()
+	// Joining runs no helper containers, so the client has no owner.
+	d, dockerErr := newDocker("")
 	if dockerErr == nil {
 		defer func() { _ = d.close() }()
 	} else {

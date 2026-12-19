@@ -28,6 +28,7 @@ export {
   Database,
   Ellipsis,
   Gauge,
+  Globe,
   HardDrive,
   KeyRound,
   LayoutGrid,

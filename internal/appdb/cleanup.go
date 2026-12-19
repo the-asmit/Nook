@@ -30,6 +30,9 @@ const cleanupBatch = 20
 const (
 	reasonNeverRan  = "never ran"
 	reasonRetention = "retention"
+	// reasonNodeRemoved: past its retention, on a node that was removed,
+	// reported by the node that now holds its volume.
+	reasonNodeRemoved = "retention, node removed"
 )
 
 // neverRan reports whether s is a server whose volume can only be empty:
@@ -42,8 +45,14 @@ func neverRan(s *store.AppDbServer) bool {
 // expired reports whether s is a replaced server that ran and is stopped
 // (the query checks its age and the newer backup).
 func expired(s *store.AppDbServer) bool {
-	return s.RunningAt != nil && s.StoppedAt != nil &&
-		(s.State == store.AppDbServerStateFailed || s.State == store.AppDbServerStateFenced)
+	return s.StoppedAt != nil && ranAndReplaced(s)
+}
+
+// ranAndReplaced reports whether s is a replaced or failed server that
+// ran. On a removed node it may never have been recorded as stopped: no
+// agent was left to stop it (its container is removed by force).
+func ranAndReplaced(s *store.AppDbServer) bool {
+	return s.RunningAt != nil && (s.State == store.AppDbServerStateFailed || s.State == store.AppDbServerStateFenced)
 }
 
 // removeVolume asks the node that holds the server's volume to delete it
@@ -55,6 +64,8 @@ func (c *Controller) removeVolume(ctx context.Context, nodeID uuid.UUID, srv *st
 		return errors.New("the server ran; its volume is kept")
 	case reason == reasonRetention && !expired(srv):
 		return errors.New("the server is not a stopped, replaced server that ran")
+	case reason == reasonNodeRemoved && !ranAndReplaced(srv):
+		return errors.New("the server is not a replaced server that ran")
 	}
 	cmd := &agentv1.Command{Kind: &agentv1.Command_StopDatabase{StopDatabase: &agentv1.StopDatabaseCommand{
 		ServerId: srv.ID.String(), Remove: true,
@@ -127,9 +138,11 @@ func (c *Controller) planNeverRan(ctx context.Context, q *store.Queries) ([]foll
 // volumesConnected handles the database volumes a (re)connected agent
 // reports: those of this installation's servers that never ran are
 // removed, whichever node the server was placed on (a node that rejoined
-// under a new identity keeps the old one's volumes). Volumes of servers
-// that ran, and of servers this installation does not know (another
-// installation on the same Docker engine), are left alone.
+// under a new identity keeps the old one's volumes), and so are those of
+// servers that ran on a node since removed, once past their retention
+// (the leader's pass only reaches nodes that are up). Other volumes of
+// servers that ran, and those of servers this installation does not know
+// (another installation on the same Docker engine), are left alone.
 func (c *Controller) volumesConnected(ctx context.Context, nodeID uuid.UUID, volumes []string) {
 	removed := 0
 	for _, v := range volumes {
@@ -144,16 +157,26 @@ func (c *Controller) volumesConnected(ctx context.Context, nodeID uuid.UUID, vol
 			}
 			continue
 		}
+		reason := reasonNeverRan
 		if !neverRan(&srv) {
-			continue
+			srv, err = c.Store.GetExpiredDBServerOnRemovedNode(ctx, store.GetExpiredDBServerOnRemovedNodeParams{
+				ID: id, ReplacedBefore: c.now().Add(-c.cfg.VolumeRetention),
+			})
+			if err != nil {
+				if !store.IsNotFound(err) {
+					c.Logger.WarnContext(ctx, "could not check a database volume's retention", "error", err.Error())
+				}
+				continue
+			}
+			reason = reasonNodeRemoved
 		}
-		if err := c.removeVolume(ctx, nodeID, &srv, reasonNeverRan); err != nil {
-			c.Logger.WarnContext(ctx, "could not remove the volume of a database server that never ran", "error", err.Error())
+		if err := c.removeVolume(ctx, nodeID, &srv, reason); err != nil {
+			c.Logger.WarnContext(ctx, "could not remove a database volume reported by a node", "reason", reason, "error", err.Error())
 			continue
 		}
 		removed++
 	}
 	if removed > 0 {
-		c.Logger.InfoContext(ctx, "removed empty database volumes reported by a node", "node", nodeID.String(), "volumes", removed)
+		c.Logger.InfoContext(ctx, "removed database volumes reported by a node", "node", nodeID.String(), "volumes", removed)
 	}
 }

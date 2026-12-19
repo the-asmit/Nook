@@ -42,7 +42,7 @@ const (
 // allows direct routing (nat-unprotected) and nothing is published.
 func TestAppPortsAcceptOnlyTheGateways(t *testing.T) {
 	ctx := context.Background()
-	d, err := newDocker()
+	d, err := newDocker(testOwner(t))
 	if err != nil {
 		t.Fatal(err)
 	}
