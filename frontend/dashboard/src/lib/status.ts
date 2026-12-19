@@ -42,14 +42,15 @@ interface LatestLike {
 }
 
 /**
- * The status shown for an app: "Deploying" while a newer deployment is on
- * its way (a built one counts while the app should run), "Failed" when the
- * newest deployment failed and nothing older is live, otherwise its
- * health. A running app whose newest deployment failed stays "Running":
- * the old version serves, and the deployment column shows the failure.
+ * The status shown for an app. An app that has never been live shows
+ * "Deploying" while its first deployment is on its way (a built one counts
+ * while the app should run) and "Failed" when it failed. Once a version is
+ * live, the status is its health: while a newer deployment builds or
+ * fails, the old version keeps serving, and only the deployment column
+ * shows the new one.
  */
 export function appStatus(app: AppLike, latest: LatestLike | null): Status {
-  if (latest && latest.number !== app.live_deployment) {
+  if (latest && app.live_deployment === null) {
     const building =
       inProgress.has(latest.status) || (latest.status === "built" && app.desired_state !== "stopped");
     if (building)
@@ -58,7 +59,7 @@ export function appStatus(app: AppLike, latest: LatestLike | null): Status {
         tone: "busy",
         detail: `Deployment #${latest.number} is ${latest.status}.`,
       };
-    if (latest.status === "failed" && app.live_deployment === null) {
+    if (latest.status === "failed") {
       return { label: "Failed", tone: "fail", detail: `Deployment #${latest.number} failed.` };
     }
   }

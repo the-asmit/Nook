@@ -1,0 +1,23 @@
+---
+/**
+ * A status as the dashboard shows it (StatusLabel): its dot and its label.
+ * Scenes change both through scripts/scene.ts (setStatus), so this keeps
+ * the label in a span of its own.
+ */
+import { StatusLamp, type Tone } from "@nook/ui";
+
+interface Props {
+  tone: Tone;
+  label: string;
+  /** The name a scene finds it by. */
+  part?: string | undefined;
+  class?: string | undefined;
+}
+
+const { tone, label, part, class: className = "" } = Astro.props;
+---
+
+<span class:list={["inline-flex items-center gap-2 whitespace-nowrap text-fg", className]} data-part={part}>
+  <StatusLamp tone={tone} />
+  <span data-label>{label}</span>
+</span>

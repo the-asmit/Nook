@@ -1,0 +1,81 @@
+---
+/**
+ * Private by default: a guest who is not a member gets "No access" until
+ * an admin grants their email; then the same address opens the app. The
+ * scene explains what an email grant does. Texts are the real ones
+ * (pages/app/Access.tsx, internal/gateway); the app's own page is the
+ * team's invoice tool.
+ */
+import { Icon, Lock } from "@nook/ui";
+
+import { exampleAppsDomain } from "../../../site.config.mjs";
+import UiPiece from "../UiPiece.astro";
+
+const host = ["invoice-review--team", exampleAppsDomain].join(".");
+const guest = "kim@auditors.example";
+const modes = [
+  { label: "Workspace", description: "Members of the workspace, plus the emails below" },
+  { label: "Restricted", description: "Workspace admins and owners, plus the emails below", checked: true },
+  { label: "Public", description: "Anyone with the link, without signing in" },
+];
+---
+
+<div class="site-scene" data-scene="access">
+  <div
+    class="grid gap-4 @lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
+    role="img"
+    aria-label={`The access settings of invoice-review: Restricted mode, and ${guest} granted access by email. That guest, who is not a member, can now open ${host}`}
+  >
+    <UiPiece title="invoice-review · Access">
+      <div class="grid gap-2.5 px-5 py-4">
+        {
+          modes.map((m) => (
+            <div class="flex gap-2.5">
+              <span class:list={["site-radio", m.checked && "is-checked"]} />
+              <span>
+                <span class="block text-fg">{m.label}</span>
+                <span class="block leading-5 text-muted">{m.description}</span>
+              </span>
+            </div>
+          ))
+        }
+      </div>
+      <div class="border-t border-line px-5 py-4">
+        <p class="font-medium text-fg">Email grants</p>
+        <div class="mt-2.5 flex gap-2">
+          <span class="site-fake-input" data-part="input"></span>
+          <span class="site-fake-button shrink-0" data-part="grant">Grant access</span>
+        </div>
+        <div class="mt-3 grid">
+          <p class="site-swap col-start-1 row-start-1 leading-5 text-muted is-hidden" data-part="empty">
+            No one has been granted access by email yet.
+          </p>
+          <p class="site-swap col-start-1 row-start-1 flex items-center justify-between gap-3 text-fg" data-part="row">
+            <span class="truncate font-mono" data-part="guest">{guest}</span>
+            <span class="shrink-0 text-muted">Just now</span>
+          </p>
+        </div>
+      </div>
+    </UiPiece>
+    <UiPiece class="flex flex-col">
+      <div class="site-fragment-bar">
+        <span class="inline-flex min-w-0 items-center gap-1.5 rounded-md bg-raised px-2 py-0.5 font-mono text-fg">
+          <Icon icon={Lock} className="size-3.5 text-muted" />
+          <span class="truncate">{host}</span>
+        </span>
+      </div>
+      <div class="grid min-h-40 flex-1 place-items-center">
+        <div class="site-swap is-hidden col-start-1 row-start-1 max-w-64 px-5 py-4 text-center" data-part="denied">
+          <p class="text-[15px] font-medium text-fg">No access</p>
+          <p class="mt-1 leading-5 text-secondary">
+            You ({guest}) are not allowed to open this app. Ask its owners for access.
+          </p>
+        </div>
+        <div class="site-swap col-start-1 row-start-1 max-w-64 px-5 py-4 text-center" data-part="app">
+          <p class="text-[15px] font-medium text-fg">Invoices to review</p>
+          <p class="mt-1 leading-5 text-secondary">4 waiting, the oldest from 2 days ago</p>
+        </div>
+      </div>
+    </UiPiece>
+  </div>
+</div>

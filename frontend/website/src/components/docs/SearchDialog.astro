@@ -1,0 +1,45 @@
+---
+import { Icon, Search } from "@nook/ui";
+---
+
+<!--
+  The docs search: the dashboard's command palette, over an index of every
+  section (/search.json, fetched the first time it opens). Arrow keys move
+  through the results, Enter opens one, Escape closes.
+-->
+<dialog
+  data-search
+  aria-label="Search the docs"
+  class="nook-layer nook-layer-palette nook-gloss nook-gloss-glow mx-auto mt-[12vh] w-[min(40rem,calc(100vw-2rem))] overflow-hidden overscroll-contain rounded-xl p-0 text-fg"
+>
+  <div class="flex items-center gap-3 border-b border-line px-4">
+    <Icon icon={Search} className="text-muted" />
+    <input
+      type="search"
+      role="combobox"
+      aria-expanded="true"
+      aria-controls="docs-search-results"
+      aria-autocomplete="list"
+      aria-label="Search the docs"
+      placeholder="Search the docs"
+      maxlength="100"
+      autocomplete="off"
+      spellcheck="false"
+      data-search-input
+      class="h-12 min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+    />
+    <kbd class="site-kbd">Esc</kbd>
+  </div>
+  <div
+    id="docs-search-results"
+    role="listbox"
+    aria-label="Results"
+    data-search-results
+    class="max-h-[min(28rem,60vh)] overflow-y-auto p-2"
+  >
+  </div>
+  <p data-search-note class="px-4 py-6 text-center text-base text-secondary">
+    Search the installation, concepts, guides and both references.
+  </p>
+  <span role="status" class="sr-only" data-search-status></span>
+</dialog>

@@ -52,6 +52,7 @@ export const keys = {
   dbStatus: ["admin", "database"] as const,
   overview: ["admin", "overview"] as const,
   usage: ["admin", "workspaces"] as const,
+  audit: (scope: string, filters: object) => ["audit", scope, filters] as const,
 };
 
 const pageSize = 100;

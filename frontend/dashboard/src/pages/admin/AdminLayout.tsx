@@ -1,11 +1,27 @@
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
 
+import { auditWorkspaces } from "../../lib/adminPages";
+import { useWorkspaces } from "../../lib/queries";
 import { useSession, useTitle } from "../../lib/session";
 
-/** Instance administration; other users get an explanation, not the pages. */
+/**
+ * Instance administration; other users get an explanation, not the pages.
+ * The audit log is the exception: workspace admins and owners read their
+ * workspaces' entries there.
+ */
 export function AdminLayout() {
   const me = useSession();
+  const { pathname } = useLocation();
+  const workspaces = useWorkspaces();
   useTitle("Admin");
+  const audit = pathname.replace(/\/$/, "") === "/admin/audit";
+  if (
+    audit &&
+    !me.user.is_instance_admin &&
+    (workspaces.isPending || auditWorkspaces(workspaces.items).length > 0)
+  ) {
+    return <Outlet />;
+  }
   if (!me.user.is_instance_admin) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">

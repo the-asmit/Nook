@@ -1,0 +1,40 @@
+---
+/** Security: environment variables, a secret one hidden (pages/app/Environment.tsx). */
+import { Tag } from "@nook/ui";
+
+import UiPiece from "../UiPiece.astro";
+---
+
+<div class="site-card-inset" role="img" aria-label="Environment variables: LOG_LEVEL is info; BANK_API_TOKEN and SMTP_PASSWORD are secrets and their values are hidden">
+  <UiPiece title="payroll-sync · Environment" class="h-full">
+    <table class="site-table">
+      <thead>
+        <tr><th>Key</th><th>Value</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="font-mono font-medium text-fg">LOG_LEVEL</td>
+          <td class="font-mono text-secondary">info</td>
+        </tr>
+        <tr>
+          <td class="font-mono font-medium text-fg">BANK_API_TOKEN</td>
+          <td>
+            <span class="inline-flex items-center gap-2">
+              <span class="hidden font-mono text-muted @xs:inline">••••••••</span>
+              <Tag>secret</Tag>
+            </span>
+          </td>
+        </tr>
+        <tr>
+          <td class="font-mono font-medium text-fg">SMTP_PASSWORD</td>
+          <td>
+            <span class="inline-flex items-center gap-2">
+              <span class="hidden font-mono text-muted @xs:inline">••••••••</span>
+              <Tag>secret</Tag>
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </UiPiece>
+</div>

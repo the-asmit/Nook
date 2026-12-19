@@ -1,0 +1,99 @@
+---
+import FlagTable, { type Flag } from "../../../components/docs/FlagTable.astro";
+import { docs } from "../../../content/links";
+import cli from "../../../generated/cli.json";
+import Docs from "../../../layouts/Docs.astro";
+import { commandId } from "../../../lib/reference";
+
+// Written from the Cobra commands by tools/docgen (make website-ref); CI
+// fails when it is out of date.
+interface Command {
+  path: string;
+  usage: string;
+  summary: string;
+  description?: string;
+  example?: string;
+  aliases?: string[];
+  flags?: Flag[];
+}
+interface Program {
+  name: string;
+  summary: string;
+  global_flags?: Flag[];
+  commands: Command[];
+}
+const programs = cli.programs as Program[];
+
+const depth = (c: Command) => c.path.split(" ").length;
+const headings = programs.flatMap((p) => [
+  { depth: 2, slug: p.name, text: p.name },
+  ...p.commands.filter((c) => depth(c) === 2).map((c) => ({ depth: 3, slug: commandId(c.path), text: c.path })),
+]);
+const paragraphs = (text: string | undefined) => (text ? text.split(/\n{2,}/) : []);
+---
+
+<Docs
+  title="CLI"
+  description="Every command and flag of the nook CLI and of nook-agent, written from the commands themselves."
+  headings={headings}
+  wide
+>
+  <p>
+    <code>nook</code> is the command line for people who deploy and run apps; <code>nook-agent</code> runs on each
+    worker node. Both print the same help with <code>--help</code> on any command. Start with{" "}
+    <a href={docs.quickstart}>the quickstart</a> for the usual order.
+  </p>
+  {
+    programs.map((program) => {
+      const root = program.commands.find((c) => depth(c) === 1);
+      const flags = [...(program.global_flags ?? []), ...(root?.flags ?? [])];
+      return (
+        <>
+          <h2 id={program.name}>{program.name}</h2>
+          <p>{program.summary}.</p>
+          {flags.length > 0 && (
+            <>
+              <p>
+                {program.global_flags?.length ? "Flags every command accepts:" : `Flags of ${program.name} itself:`}
+              </p>
+              <FlagTable flags={flags} />
+            </>
+          )}
+          {program.commands
+            .filter((c) => depth(c) > 1)
+            .map((c) => {
+              const Heading = depth(c) === 2 ? "h3" : "h4";
+              return (
+                <section class="site-ref-command">
+                  <Heading id={commandId(c.path)}>
+                    <code>{c.path}</code>
+                  </Heading>
+                  <p>{c.summary}.</p>
+                  <figure class="site-codeblock">
+                    <figcaption class="site-codeblock-bar">
+                      <span>Usage</span>
+                    </figcaption>
+                    <pre>{c.usage}</pre>
+                  </figure>
+                  {paragraphs(c.description).map((p) => (
+                    <p>{p}</p>
+                  ))}
+                  {c.aliases && c.aliases.length > 0 && <p>Also: {c.aliases.join(", ")}.</p>}
+                  {c.example && (
+                    <figure class="site-codeblock">
+                      <figcaption class="site-codeblock-bar">
+                        <span>Example</span>
+                      </figcaption>
+                      <pre>{c.example}</pre>
+                    </figure>
+                  )}
+                  {c.flags && c.flags.length > 0 && <FlagTable flags={c.flags} />}
+                </section>
+              );
+            })}
+        </>
+      );
+    })
+  }
+</Docs>
+

@@ -1,20 +1,17 @@
 package web
 
 import (
-	"bytes"
 	"net/http"
 	"net/url"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/the-asmit/nook/internal/auth"
+	"github.com/the-asmit/nook/internal/server/ui"
 )
 
-// ThemeCookie remembers the theme a viewer picked (light or dark) so the
-// server-rendered pages match the dashboard, which writes the same cookie
-// (frontend/dashboard/src/lib/preferences.ts). A UI preference, not a
-// secret: readable by the dashboard's scripts, never trusted for anything.
-const ThemeCookie = "nook_theme"
+// ThemeCookie is the cookie that remembers a picked theme (ui.ThemeCookie).
+const ThemeCookie = ui.ThemeCookie
 
 // themeTTL is how long a picked theme is remembered: a year.
 const themeTTL = 365 * 24 * 60 * 60
@@ -47,14 +44,4 @@ func refererPath(c *gin.Context) string {
 		return "/"
 	}
 	return auth.SafeReturnPath(u.RequestURI())
-}
-
-// withTheme marks a rendered page with the remembered theme (the pages
-// follow the system's otherwise).
-func withTheme(c *gin.Context, page []byte) []byte {
-	theme, err := c.Cookie(ThemeCookie)
-	if err != nil || (theme != "light" && theme != "dark") {
-		return page
-	}
-	return bytes.Replace(page, []byte(`<html lang="en">`), []byte(`<html lang="en" data-theme="`+theme+`">`), 1)
 }

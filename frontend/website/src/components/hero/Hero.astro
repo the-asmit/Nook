@@ -1,0 +1,60 @@
+---
+/**
+ * The hero's live dashboard: Nook's apps page for the "team" workspace,
+ * built from the dashboard's own components (so it stays sharp at any size
+ * and follows the page's theme), laid out at the dashboard's desktop width
+ * and scaled to the frame (scripts/hero.ts sets --hero-zoom). It is a
+ * picture: inert, named once for assistive technology. When it is on
+ * screen it runs a calm loop (a deploy, a copied address, an app waking
+ * and falling asleep again); it stops off screen and while the tab is
+ * hidden, and stays still under reduced motion, where the markup is the
+ * still picture.
+ */
+import { ChevronRight, Icon, Kbd, MenuIcon, Search } from "@nook/ui";
+
+import HeroApps from "./HeroApps.astro";
+import HeroLayer from "./HeroLayer.astro";
+import HeroSidebar from "./HeroSidebar.astro";
+---
+
+<div class="site-hero-stage">
+  <div class="site-hero-tilt">
+    <div
+      class="site-hero-frame"
+      data-hero
+      role="img"
+      aria-label="The Nook dashboard's apps list for the team workspace: leave-tracker and invoice-review running, room-booking asleep with its memory released. A new deployment of leave-tracker goes from queued through building and deploying to live while the old version keeps serving, and room-booking wakes when someone visits it."
+    >
+      <div class="site-hero-zoom" inert>
+        <div class="site-dash">
+          <HeroSidebar />
+          <div class="flex min-w-0 flex-1 flex-col">
+            <header class="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-canvas/80 px-4 lg:px-8">
+              <span
+                class="-ml-1 inline-flex size-8 items-center justify-center rounded-md text-secondary lg:hidden"
+              >
+                <Icon icon={MenuIcon} />
+              </span>
+              <ol class="flex min-w-0 items-center gap-1.5 text-sm">
+                <li class="text-secondary">team</li>
+                <li aria-hidden="true" class="text-muted"><Icon icon={ChevronRight} className="size-3.5" /></li>
+                <li class="text-fg">Apps</li>
+              </ol>
+              <span
+                class="ml-auto inline-flex h-8 shrink-0 items-center gap-2 rounded-md border border-line-strong bg-surface pr-1.5 pl-2.5 text-sm text-secondary shadow-card"
+              >
+                <Icon icon={Search} className="text-muted" />
+                <span>Search</span>
+                <span aria-hidden="true" class="inline-flex items-center gap-0.5"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
+              </span>
+            </header>
+            <main class="w-full flex-1 px-4 py-8 lg:px-8">
+              <HeroApps />
+            </main>
+          </div>
+        </div>
+        <HeroLayer />
+      </div>
+    </div>
+  </div>
+</div>

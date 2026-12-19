@@ -1,0 +1,99 @@
+---
+/**
+ * A feature's illustration in depth: the dashboard's own shell as a window
+ * behind (its sidebar collapsed to icons, the way the product draws it,
+ * with the markup, icons and tokens of Sidebar.tsx; the breadcrumb along
+ * the top), the scene's panel in front over the page area, and the pair at
+ * a slight angle where it stands beside its text. The panel covers the
+ * whole page area and only icons sit beside it, so it never cuts through
+ * text. The back window is decoration, hidden from assistive technology;
+ * the scene in front carries the meaning.
+ */
+import {
+  Activity,
+  AppWindow,
+  ChevronRight,
+  Database,
+  Gauge,
+  HardDrive,
+  Icon,
+  KeyRound,
+  type LucideIcon,
+  Mark,
+  Server,
+  Settings,
+  Ticket,
+  UserCog,
+  Users,
+} from "@nook/ui";
+
+interface Props {
+  /** The sidebar item the page is under. */
+  active: string;
+  /** The breadcrumb, last item the current page. */
+  crumbs: string[];
+  /** Lean the other way, for a picture on the left. */
+  flip?: boolean;
+}
+
+const { active, crumbs, flip = false } = Astro.props;
+
+// Both groups, as an instance admin sees them: the workspace's pages, then
+// the admin pages, in the dashboard's order.
+const groups: { label: string; icon: LucideIcon }[][] = [
+  [
+    { label: "Apps", icon: AppWindow },
+    { label: "Databases", icon: Database },
+    { label: "Members", icon: Users },
+    { label: "Settings", icon: Settings },
+  ],
+  [
+    { label: "Overview", icon: Activity },
+    { label: "Nodes", icon: Server },
+    { label: "Join tokens", icon: Ticket },
+    { label: "Users", icon: UserCog },
+    { label: "Quotas", icon: Gauge },
+    { label: "App database server", icon: HardDrive },
+    { label: "Sign-in settings", icon: KeyRound },
+  ],
+];
+---
+
+<div class="site-depth">
+  <div class:list={["site-layered", flip && "is-flipped"]}>
+    <div class="site-desk" aria-hidden="true">
+      <div class="site-desk-side">
+        <span class="mb-2 inline-flex size-9 items-center justify-center"><Mark /></span>
+        <span
+          class="mb-4 flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-xs font-medium text-fg"
+          >T</span
+        >
+        {
+          groups.map((items, g) => (
+            <>
+              {g > 0 ? <span class="my-2 h-px w-6 shrink-0 bg-line" /> : null}
+              {items.map((i) => (
+                <span class:list={["site-desk-item", i.label === active && "nook-corner is-active"]}>
+                  <Icon icon={i.icon} className={i.label === active ? "text-accent" : "text-muted"} />
+                </span>
+              ))}
+            </>
+          ))
+        }
+      </div>
+      <div class="site-desk-top">
+        {
+          crumbs.map((c, i) => (
+            <>
+              {i > 0 ? <Icon icon={ChevronRight} className="size-3.5 shrink-0 text-muted" /> : null}
+              <span class:list={["shrink-0", i === crumbs.length - 1 ? "text-fg" : "text-secondary"]}>{c}</span>
+            </>
+          ))
+        }
+      </div>
+    </div>
+    <div class="site-layered-front">
+      <slot />
+    </div>
+  </div>
+</div>

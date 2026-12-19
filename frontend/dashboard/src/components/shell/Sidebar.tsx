@@ -15,7 +15,7 @@ import {
 import type { ReactNode } from "react";
 import { NavLink, useParams } from "react-router";
 
-import { adminPages } from "../../lib/adminPages";
+import { auditWorkspaces, visibleAdminPages } from "../../lib/adminPages";
 import { loadAdminPages } from "../../lib/lazyPages";
 import { useWorkspaces } from "../../lib/queries";
 import { useSession } from "../../lib/session";
@@ -169,16 +169,10 @@ const workspaceNav = (slug: string): NavEntry[] => [
   { to: `/w/${slug}/settings`, label: "Settings", icon: Settings, end: true },
 ];
 
-const adminNav: NavEntry[] = adminPages.map((p) => ({
-  to: p.path,
-  label: p.label,
-  icon: p.icon,
-  end: p.path === "/admin",
-}));
-
 /**
- * The navigation: workspace switcher, the workspace's pages, the instance
- * admin pages (admins only), and the account menu at the
+ * The navigation: workspace switcher, the workspace's pages, the admin
+ * pages (all for instance admins, the audit log for workspace admins), and
+ * the account menu at the
  * bottom.
  */
 export function Sidebar({
@@ -202,6 +196,18 @@ export function Sidebar({
   const { ws } = useParams();
   const workspaces = useWorkspaces();
   const slug = ws ?? workspaces.items.find((w) => w.personal)?.slug ?? workspaces.items[0]?.slug;
+  // Workspace admins see the audit log only, opened on the workspace they
+  // are in when they administer it.
+  const current = auditWorkspaces(workspaces.items).find((w) => w.slug === slug);
+  const adminNav: NavEntry[] = visibleAdminPages(me.user.is_instance_admin, workspaces.items).map((p) => ({
+    to:
+      p.path === "/admin/audit" && !me.user.is_instance_admin && current
+        ? `${p.path}?workspace=${encodeURIComponent(current.slug)}`
+        : p.path,
+    label: p.label,
+    icon: p.icon,
+    end: p.path === "/admin",
+  }));
   return (
     <div className="flex h-full flex-col bg-sidebar">
       <div className={`flex h-14 shrink-0 items-center gap-2 ${collapsed ? "justify-center px-2" : "px-4"}`}>
@@ -237,7 +243,7 @@ export function Sidebar({
             ))}
           </NavSection>
         ) : null}
-        {me.user.is_instance_admin ? (
+        {adminNav.length > 0 ? (
           <NavSection label="Admin" collapsed={collapsed}>
             {adminNav.map((n) => (
               <NavItem

@@ -1,0 +1,29 @@
+---
+/**
+ * How it works, step one: the two files an app needs, for the Node.js app
+ * the other two steps deploy and open (expense-export). The fields are
+ * nook.toml's real ones; the Dockerfile runs as the image's unprivileged
+ * "node" user, as Nook requires.
+ */
+---
+
+<div
+  class="site-card-inset"
+  role="img"
+  aria-label="expense-export's two files: a nook.toml with its name, port, health check path and memory, and a Dockerfile that installs it with npm and runs it as the unprivileged node user"
+>
+  <div class="site-fragment site-code-pair flex h-full flex-col">
+    <div class="site-fragment-bar"><span class="text-fg">nook.toml</span></div>
+    <pre class="site-code">app = <span class="text-fg">"expense-export"</span>
+port = <span class="text-fg">3000</span>
+health_check_path = <span class="text-fg">"/healthz"</span>
+memory_mb = <span class="text-fg">128</span></pre>
+    <div class="site-fragment-bar border-t border-line"><span class="text-fg">Dockerfile</span></div>
+    <pre class="site-code">FROM node:24-alpine
+WORKDIR /app
+COPY . .
+RUN npm ci --omit=dev
+<span class="text-fg">USER node</span>
+CMD ["node", "server.js"]</pre>
+  </div>
+</div>

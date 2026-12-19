@@ -24,6 +24,7 @@ import (
 	"github.com/the-asmit/nook/internal/device"
 	"github.com/the-asmit/nook/internal/identity"
 	"github.com/the-asmit/nook/internal/ratelimit"
+	"github.com/the-asmit/nook/internal/server/ui"
 	"github.com/the-asmit/nook/internal/store"
 )
 
@@ -126,7 +127,7 @@ func (h *Handlers) render(c *gin.Context, status int, page string, data any) {
 		return
 	}
 	c.Header("Content-Security-Policy", pageCSP)
-	c.Data(status, "text/html; charset=utf-8", withTheme(c, buf.Bytes()))
+	c.Data(status, "text/html; charset=utf-8", ui.WithTheme(c.Request, buf.Bytes()))
 }
 
 // messagePage is the data for the generic message template.

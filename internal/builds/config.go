@@ -17,8 +17,9 @@ import (
 type Config struct {
 	// Timeout is the longest a build may run; the agent kills it after.
 	Timeout time.Duration `env:"NOOK_BUILD_TIMEOUT" envDefault:"15m"`
-	// MemoryMB and CPUMillicores limit each build container.
-	MemoryMB      int64 `env:"NOOK_BUILD_MEMORY_MB" envDefault:"2048"`
+	// MemoryMB limits each build container's memory, in MB.
+	MemoryMB int64 `env:"NOOK_BUILD_MEMORY_MB" envDefault:"2048"`
+	// CPUMillicores limits each build container's CPU (1000 = one CPU).
 	CPUMillicores int64 `env:"NOOK_BUILD_CPU_MILLICORES" envDefault:"2000"`
 	// MaxLogBytes caps a build's log; output beyond it is dropped.
 	MaxLogBytes int64 `env:"NOOK_BUILD_MAX_LOG_BYTES" envDefault:"5242880"`

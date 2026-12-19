@@ -13,7 +13,7 @@ import (
 type DatabaseConfig struct {
 	// Addr is where app containers (on every node) reach the server:
 	// default NOOK_AGENT_ADVERTISE_ADDR. "host-gateway" uses Docker's host
-	// gateway, for development where the advertise address is loopback.
+	// gateway, for a single machine whose advertise address is loopback.
 	Addr string `env:"NOOK_AGENT_DB_ADDR"`
 	// PublishAddr is where the server's port is bound: default the address
 	// app ports are bound to (NOOK_AGENT_PUBLISH_ADDR or the advertise

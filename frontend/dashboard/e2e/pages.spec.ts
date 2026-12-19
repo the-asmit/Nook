@@ -8,7 +8,7 @@ const everyPage = [
   ),
   ...["databases", "members", "settings"].map((p) => `/w/${workspace}/${p}`),
   "/account",
-  ...["", "/nodes", "/join-tokens", "/users", "/quotas", "/database"].map((p) => `/admin${p}`),
+  ...["", "/nodes", "/join-tokens", "/users", "/audit", "/quotas", "/database"].map((p) => `/admin${p}`),
 ];
 
 test.use({ storageState: stateOf("alice") });
@@ -79,6 +79,47 @@ test("admin overview: nodes, apps and memory at a glance", async ({ page }) => {
   await expect(page.getByText(/became ready/).first()).toBeVisible();
   await checkAccessibility(page);
   await screenshot(page, "admin-overview");
+});
+
+test("audit log: every workspace's changes, newest first, narrowed by app, action and workspace", async ({
+  page,
+}) => {
+  await page.goto("/admin/audit");
+  await expect(page.getByRole("heading", { level: 1, name: "Audit log" })).toBeVisible();
+  const table = page.getByRole("table", { name: "Audit log" });
+  await expect(table.getByRole("columnheader", { name: "Workspace" })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Address" })).toBeVisible();
+  await expect(table.getByText("App created").first()).toBeVisible();
+
+  // The app filter applies on Enter and keeps only that app's entries.
+  await page.getByLabel("App").fill(app);
+  await page.getByLabel("App").press("Enter");
+  await expect(page).toHaveURL(new RegExp(`[?&]app=${app}`));
+  await expect(table.getByText("App created")).toHaveCount(1);
+  for (const cell of await table.locator("tbody tr td:nth-child(4)").all())
+    await expect(cell).toHaveText(app);
+
+  // One action, then an area.
+  await page.getByLabel("Action").selectOption("app.create");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await page.getByLabel("Action").selectOption("deployment");
+  for (const code of await table.locator("tbody tr td:nth-child(3) .font-mono").all())
+    await expect(code).toHaveText(/^deployment\./);
+
+  // Nothing matches: the empty state offers to clear the filters.
+  await page.getByLabel("Person").fill("nobody@nook.test");
+  await page.getByLabel("Person").press("Enter");
+  await expect(page.getByText("Nothing matches these filters")).toBeVisible();
+  await page.getByRole("button", { name: "Clear the filters" }).click();
+  await expect(table.getByText("App created").first()).toBeVisible();
+
+  // One workspace: its column goes, the addresses stay.
+  await page.getByLabel("Workspace").fill(workspace);
+  await page.getByLabel("Workspace").press("Enter");
+  await expect(table.getByRole("columnheader", { name: "Workspace" })).toHaveCount(0);
+  await expect(table.getByRole("columnheader", { name: "Address" })).toBeVisible();
+  await checkAccessibility(page);
+  await screenshot(page, "audit-log");
 });
 
 test("quotas: every workspace's usage, edited in place", async ({ page }) => {

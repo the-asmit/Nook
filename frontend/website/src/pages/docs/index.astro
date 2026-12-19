@@ -1,0 +1,45 @@
+---
+import { ChevronRight, Icon } from "@nook/ui";
+
+import { docs, install } from "../../content/links";
+import Docs from "../../layouts/Docs.astro";
+import { pages } from "../../lib/docs";
+
+const { sections } = await pages();
+const rest = sections.map((s) => ({ ...s, pages: s.pages.filter((p) => p.href !== docs.home) }));
+---
+
+<Docs
+  title="Nook documentation"
+  description="How to install Nook on your own servers, deploy your first app, and run internal tools for your team."
+>
+  <p>
+    Nook is a private cloud for a team's internal tools. You run it on your own servers; people deploy a folder with a
+    Dockerfile using <code>nook deploy</code>, and the app appears at its own address, open only to the people it is
+    meant for. These pages cover everything from the first install to the full list of settings.
+  </p>
+  <p>
+    New here? Read <a href={docs.installation}>Installation</a>, then deploy something with the{" "}
+    <a href={docs.quickstart}>quickstart</a>. The <a href={install}>install page</a> sums up what a server needs.
+  </p>
+  {
+    rest.map((section) => (
+      <>
+        <h2>{section.title}</h2>
+        <ul class="site-docs-cards">
+          {section.pages.map((page) => (
+            <li>
+              <a href={page.href} class="site-pager h-full">
+                <span class="flex items-center justify-between gap-2 font-medium text-fg">
+                  {page.title}
+                  <Icon icon={ChevronRight} className="text-muted" />
+                </span>
+                <span class="mt-1 block text-sm leading-6 text-secondary">{page.description}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </>
+    ))
+  }
+</Docs>
