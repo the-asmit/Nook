@@ -36,3 +36,7 @@ playwright-report/
 .impeccable/
 PRODUCT.md
 DESIGN.md
+# Local working notes for the author's tools; never committed.
+CLAUDE.md
+.claude/
+THREAT-MODEL.md
