@@ -26,11 +26,21 @@ func (h *handler) rewriteApp(pr *httputil.ProxyRequest) {
 	}
 }
 
-// forwardHeaders removes X-Nook-* headers a client may have sent and sets
-// X-Forwarded-For, -Proto, -Host and the request ID.
+// reservedHeader reports whether a request header names one the gateway
+// sets (X-Nook-*, X-Forwarded-*, the request ID). Underscores count as
+// hyphens: servers that map headers to CGI-style variables (Rack, PHP,
+// WSGI) read X_Nook_Email as X-Nook-Email.
+func reservedHeader(name string) bool {
+	n := strings.ReplaceAll(strings.ToLower(name), "_", "-")
+	return strings.HasPrefix(n, "x-nook-") || strings.HasPrefix(n, "x-forwarded-") || n == "x-request-id"
+}
+
+// forwardHeaders removes the reserved headers a client may have sent (so
+// only the gateway's values reach the app) and sets X-Forwarded-For,
+// -Proto, -Host and the request ID.
 func (h *handler) forwardHeaders(pr *httputil.ProxyRequest) {
 	for name := range pr.Out.Header {
-		if strings.HasPrefix(strings.ToLower(name), "x-nook-") {
+		if reservedHeader(name) {
 			pr.Out.Header.Del(name)
 		}
 	}

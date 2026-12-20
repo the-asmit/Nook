@@ -141,7 +141,7 @@ type Registry struct {
 
 // RegistryOptions configure StartRegistry.
 type RegistryOptions struct {
-	// CertDir holds tls.crt, tls.key and ca.crt (pki.WriteServerFiles).
+	// CertDir holds tls.crt, tls.key, ca.crt and token-ca.crt (pki.WriteServerFiles).
 	CertDir string
 	// Bucket is the MinIO bucket for image data.
 	Bucket string
@@ -153,7 +153,7 @@ func StartRegistry(ctx context.Context, nw *Network, m *MinIO, o RegistryOptions
 	ctx, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
 	var files []testcontainers.ContainerFile
-	for _, name := range []string{"tls.crt", "tls.key", "ca.crt"} {
+	for _, name := range []string{"tls.crt", "tls.key", "ca.crt", "token-ca.crt"} {
 		// Inside the throwaway test container the key only needs to be
 		// readable by the registry's non-root user.
 		files = append(files, testcontainers.ContainerFile{

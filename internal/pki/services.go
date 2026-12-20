@@ -35,9 +35,14 @@ type Signer struct {
 }
 
 // IssueSigner issues a certificate for a fresh ECDSA P-256 key that may
-// only sign (no TLS usage), named commonName. The registry trusts tokens
-// whose signing certificate chains to the CA.
+// only sign (no TLS usage), named commonName. It comes from the registry
+// token CA, the only authority the registry trusts for tokens
+// (tokenca.go).
 func (ca *CA) IssueSigner(commonName string, ttl time.Duration) (*Signer, error) {
+	authority, err := ca.registryTokenCA()
+	if err != nil {
+		return nil, err
+	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("generate signing key: %w", err)
@@ -54,7 +59,7 @@ func (ca *CA) IssueSigner(commonName string, ttl time.Duration) (*Signer, error)
 		NotAfter:     now.Add(ttl),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
 	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.cert, &key.PublicKey, ca.key)
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, authority.cert, &key.PublicKey, authority.key)
 	if err != nil {
 		return nil, fmt.Errorf("sign signing certificate: %w", err)
 	}
@@ -66,8 +71,9 @@ func (ca *CA) IssueSigner(commonName string, ttl time.Duration) (*Signer, error)
 }
 
 // WriteServerFiles writes a server certificate as dir/tls.crt (leaf and
-// chain), dir/tls.key (mode 0600) and the CA certificate as dir/ca.crt,
-// the layout the registry container mounts.
+// chain), dir/tls.key (mode 0600), the CA certificate as dir/ca.crt and
+// the registry token CA certificate as dir/token-ca.crt (the registry's
+// auth.token.rootcertbundle), the layout the registry container mounts.
 func (ca *CA) WriteServerFiles(dir string, cert *tls.Certificate) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create %s: %w", dir, err)
@@ -94,7 +100,7 @@ func (ca *CA) WriteServerFiles(dir string, cert *tls.Certificate) error {
 			return err
 		}
 	}
-	return nil
+	return ca.WriteRegistryTokenCA(dir)
 }
 
 // CertificatePEM returns the CA certificate in PEM form.

@@ -45,6 +45,15 @@ func peerIP(ctx context.Context) *netip.Addr {
 	return &addr
 }
 
+// joinLimitKey is the bucket of the join rate limit: the peer's IP, not
+// its address with the port, which changes with every connection.
+func joinLimitKey(ctx context.Context) string {
+	if ip := peerIP(ctx); ip != nil {
+		return ip.String()
+	}
+	return "unknown"
+}
+
 // toStatus maps an error to a gRPC status. Classified errors keep their
 // message; anything else is logged and reported as a bare internal error,
 // so no internal detail ever reaches an agent.
@@ -112,7 +121,7 @@ func serialOf(c *x509.Certificate) string { return c.SerialNumber.Text(16) }
 func (s *Server) Join(ctx context.Context, req *agentv1.JoinRequest) (*agentv1.JoinResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, rpcTimeout)
 	defer cancel()
-	res, err := s.limiter.Allow(ctx, joinRule, peerAddr(ctx))
+	res, err := s.limiter.Allow(ctx, joinRule, joinLimitKey(ctx))
 	if err != nil {
 		return nil, s.toStatus(ctx, err)
 	}

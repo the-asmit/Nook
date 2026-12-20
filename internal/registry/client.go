@@ -263,9 +263,11 @@ type indexEntry struct {
 	Annotations map[string]string `json:"annotations"`
 }
 
-// runnable picks the index entry of an image (BuildKit adds attestation
-// manifests with the platform unknown/unknown next to it).
-func runnable(entries []indexEntry) (string, bool) {
+// runnable lists the index entries of an image that a node may run
+// (BuildKit adds attestation manifests with the platform unknown/unknown
+// next to them).
+func runnable(entries []indexEntry) []string {
+	var out []string
 	for _, m := range entries {
 		if m.Annotations["vnd.docker.reference.type"] == "attestation-manifest" {
 			continue
@@ -274,30 +276,56 @@ func runnable(entries []indexEntry) (string, bool) {
 			continue
 		}
 		if ValidDigest(m.Digest) {
-			return m.Digest, true
+			out = append(out, m.Digest)
 		}
 	}
-	return "", false
+	return out
 }
 
-// ImageUser returns the user an image's containers run as by default (its
-// config's User, "" when the image does not set one).
-func (c *Client) ImageUser(ctx context.Context, repo, digest string) (string, error) {
+// maxIndexEntries bounds how many platform images ImageUsers reads.
+const maxIndexEntries = 16
+
+// ImageUsers returns the users an image's containers run as by default
+// (its config's User, "" when the image does not set one): one for a plain
+// image, one per platform for an image index, since a node runs the entry
+// of its own platform.
+func (c *Client) ImageUsers(ctx context.Context, repo, digest string) ([]string, error) {
 	access := RepositoryAccess(repo, ActionPull)
 	var m imageManifest
 	if err := c.getJSON(ctx, "/v2/"+repo+"/manifests/"+digest, &m, access); err != nil {
-		return "", err
+		return nil, err
 	}
-	if m.Config == nil {
-		d, ok := runnable(m.Manifests)
-		if !ok {
-			return "", fmt.Errorf("image %s@%s has no runnable manifest", repo, digest)
+	if m.Config != nil {
+		user, err := c.configUser(ctx, repo, digest, &m, access)
+		if err != nil {
+			return nil, err
 		}
-		m = imageManifest{}
-		if err := c.getJSON(ctx, "/v2/"+repo+"/manifests/"+d, &m, access); err != nil {
-			return "", err
-		}
+		return []string{user}, nil
 	}
+	entries := runnable(m.Manifests)
+	if len(entries) == 0 {
+		return nil, fmt.Errorf("image %s@%s has no runnable manifest", repo, digest)
+	}
+	if len(entries) > maxIndexEntries {
+		return nil, fmt.Errorf("image %s@%s has %d platform images, more than %d", repo, digest, len(entries), maxIndexEntries)
+	}
+	users := make([]string, 0, len(entries))
+	for _, d := range entries {
+		var pm imageManifest
+		if err := c.getJSON(ctx, "/v2/"+repo+"/manifests/"+d, &pm, access); err != nil {
+			return nil, err
+		}
+		user, err := c.configUser(ctx, repo, d, &pm, access)
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, user)
+	}
+	return users, nil
+}
+
+// configUser reads the User of an image manifest's config.
+func (c *Client) configUser(ctx context.Context, repo, digest string, m *imageManifest, access Access) (string, error) {
 	if m.Config == nil || !ValidDigest(m.Config.Digest) {
 		return "", fmt.Errorf("image %s@%s has no config", repo, digest)
 	}

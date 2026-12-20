@@ -137,6 +137,13 @@ func newFakeCP(t *testing.T) *fakeCP {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The auth host's pages answer with the visitor's address the
+		// gateway reported.
+		if strings.HasPrefix(r.URL.Path, "/_visitor/") && r.Header.Get(gatewaySecretHeader) == testSecret {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = io.WriteString(w, r.Header.Get(clientIPHeader)) //nolint:gosec // G705: a test server echoing a header as plain text.
+			return
+		}
 		if r.Header.Get("Authorization") != "Bearer "+testSecret {
 			w.WriteHeader(http.StatusNotFound)
 			return

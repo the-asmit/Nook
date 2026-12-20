@@ -154,6 +154,28 @@ func TestInfoIsSanitized(t *testing.T) {
 	}
 }
 
+// The advertise address becomes the gateway's proxy target: an agent must
+// not be able to point the gateway at a wildcard, multicast or link-local
+// address (the cloud metadata service).
+func TestAdvertiseAddressIsSanitized(t *testing.T) {
+	for addr, want := range map[string]string{
+		"10.0.0.4":               "10.0.0.4",
+		"::ffff:10.0.0.4":        "10.0.0.4",
+		"127.0.0.1":              "127.0.0.1", // a single-machine installation
+		"0.0.0.0":                "",
+		"::":                     "",
+		"224.0.0.1":              "",
+		"169.254.169.254":        "",
+		"::ffff:169.254.169.254": "",
+		"fe80::1":                "",
+		"not-an-address":         "",
+	} {
+		if got := (&Info{AdvertiseAddress: addr}).sanitized().AdvertiseAddress; got != want {
+			t.Errorf("advertise %q kept as %q, want %q", addr, got, want)
+		}
+	}
+}
+
 func TestDatabaseInfoIsSanitized(t *testing.T) {
 	ok := Info{DatabaseAddress: "10.0.0.7", DatabasePublishAddress: "::ffff:10.0.0.7", DatabasePort: 5433}
 	if out := ok.sanitized(); out.DatabaseAddress != "10.0.0.7" || out.DatabasePublishAddress != "10.0.0.7" || out.DatabasePort != 5433 {
@@ -163,6 +185,7 @@ func TestDatabaseInfoIsSanitized(t *testing.T) {
 		{DatabaseAddress: "0.0.0.0", DatabasePublishAddress: "10.0.0.7", DatabasePort: 5433},
 		{DatabaseAddress: "10.0.0.7", DatabasePublishAddress: "nope", DatabasePort: 5433},
 		{DatabaseAddress: "10.0.0.7", DatabasePublishAddress: "10.0.0.7", DatabasePort: 70000},
+		{DatabaseAddress: "169.254.169.254", DatabasePublishAddress: "10.0.0.7", DatabasePort: 5433},
 	} {
 		if out := bad.sanitized(); out.DatabaseAddress != "" || out.DatabasePort != 0 {
 			t.Errorf("%+v kept as %+v", bad, out)

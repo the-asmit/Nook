@@ -203,3 +203,46 @@ func TestDeviceApprovalNeedsSignInAndCSRF(t *testing.T) {
 		t.Fatalf("request was approved anyway: %s", r.body)
 	}
 }
+
+// An approval is collected before the code expires and only while the
+// account that approved it can sign in.
+func TestDeviceApprovalLapses(t *testing.T) {
+	e := startEnv(t)
+	b := e.browser()
+	b.signIn(testinfra.DexAlice)
+	approve := func(d deviceStartResp) {
+		t.Helper()
+		if r := b.postForm("/device/decision", url.Values{"user_code": {d.UserCode}, "decision": {"approve"}}, true); !strings.Contains(r.body, "Device approved") {
+			t.Fatalf("approve: %d %.300s", r.status, r.body)
+		}
+	}
+
+	late := e.startDevice(t)
+	approve(late)
+	e.exec("UPDATE device_authorizations SET expires_at = now() - interval '1 second' WHERE status = 'approved'")
+	if r := e.poll(late.DeviceCode); r.errorCode(t) != "expired_token" {
+		t.Fatalf("poll after the code expired: %d %s", r.status, r.body)
+	}
+
+	full := e.startDevice(t)
+	approve(full)
+	e.exec(`INSERT INTO api_tokens (user_id, name, token_hash, prefix, expires_at)
+		SELECT u.id, 'filler ' || g, sha256(convert_to('filler ' || g, 'UTF8')), 'nook_pat_' || g, NULL
+		FROM users u, generate_series(1, 100) g WHERE u.email = $1`, testinfra.DexAlice)
+	e.allowNextPoll()
+	if r := e.poll(full.DeviceCode); r.errorCode(t) != "access_denied" {
+		t.Fatalf("poll at the token limit: %d %s", r.status, r.body)
+	}
+	e.exec("DELETE FROM api_tokens")
+
+	disabled := e.startDevice(t)
+	approve(disabled)
+	e.exec("UPDATE users SET disabled_at = now() WHERE email = $1", testinfra.DexAlice)
+	e.allowNextPoll()
+	if r := e.poll(disabled.DeviceCode); r.errorCode(t) != "access_denied" {
+		t.Fatalf("poll after the account was disabled: %d %s", r.status, r.body)
+	}
+	if n := e.count("SELECT count(*) FROM api_tokens"); n != 0 {
+		t.Fatalf("%d tokens issued", n)
+	}
+}

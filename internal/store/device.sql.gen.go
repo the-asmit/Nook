@@ -163,9 +163,10 @@ func (q *Queries) GetPendingDeviceAuthorization(ctx context.Context, userCode st
 }
 
 const markDeviceAuthorizationExpired = `-- name: MarkDeviceAuthorizationExpired :exec
-UPDATE device_authorizations SET status = 'expired' WHERE id = $1 AND status = 'pending'
+UPDATE device_authorizations SET status = 'expired' WHERE id = $1 AND status IN ('pending', 'approved')
 `
 
+// An approval not collected before the code expires lapses too.
 func (q *Queries) MarkDeviceAuthorizationExpired(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, markDeviceAuthorizationExpired, id)
 	return err

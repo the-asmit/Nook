@@ -268,7 +268,7 @@ func (r *runner) followDeployment(ctx context.Context, c *client, ws, app string
 				Text string `json:"text"`
 			}
 			if json.Unmarshal(data, &l) == nil && r.output != outputJSON {
-				r.printf("%s\n", l.Text)
+				r.printf("%s\n", terminalSafe(l.Text))
 			}
 		case "status":
 			var st struct {
@@ -414,7 +414,7 @@ func (r *runner) buildLogsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			_, err = io.WriteString(r.app.Stdout, text)
+			_, err = io.WriteString(r.app.Stdout, terminalSafe(text))
 			return err
 		},
 	}

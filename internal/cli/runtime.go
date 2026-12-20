@@ -439,7 +439,7 @@ func (r *runner) logsCommand() *cobra.Command {
 					if l.Stream == "stderr" {
 						w = r.app.Stderr
 					}
-					_, _ = fmt.Fprintln(w, l.Text)
+					_, _ = fmt.Fprintln(w, terminalSafe(l.Text))
 				case "end":
 					var e struct {
 						Reason string `json:"reason"`

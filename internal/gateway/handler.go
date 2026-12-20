@@ -31,6 +31,11 @@ const (
 // pages of the control plane (web.GatewayHeader).
 const gatewaySecretHeader = "X-Nook-Gateway-Secret" //nolint:gosec // G101: a header name, not a credential.
 
+// clientIPHeader tells the auth host the visitor's address as the gateway
+// determined it (web.ClientIPHeader), so its rate limits and backoffs key
+// on visitors rather than on the gateway.
+const clientIPHeader = "X-Nook-Client-IP"
+
 // sessionCookie is the visitor's session on one app host.
 const sessionCookie = "nook_visitor"
 
@@ -118,6 +123,7 @@ func newHandler(cfg *Config, tbl *table, cp *controlPlane, m *metrics, conns *co
 			pr.Out.URL.RawPath = ""
 			h.forwardHeaders(pr)
 			pr.Out.Header.Set(gatewaySecretHeader, cfg.Secret.Reveal())
+			pr.Out.Header.Set(clientIPHeader, h.clientIP(pr.In))
 		},
 		Transport:    &http.Transport{ResponseHeaderTimeout: 30 * time.Second, IdleConnTimeout: 90 * time.Second},
 		ErrorHandler: h.upstreamError,
@@ -196,7 +202,7 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			"path", truncate(r.URL.Path, 256), "status", status, "bytes", w.bytes, "app", label,
 			"client_ip", h.clientIP(r), "duration_ms", time.Since(start).Milliseconds(), "upgraded", w.upgraded)
 	}()
-	if !h.ipLimit.allow(h.clientIP(r)) {
+	if !h.ipLimit.allow(ipLimitKey(h.clientIP(r))) {
 		h.m.limited.WithLabelValues("ip").Inc()
 		w.Header().Set("Retry-After", "1")
 		page(w, r, http.StatusTooManyRequests, "Too many requests", "Slow down and try again in a moment.", nil)
@@ -213,13 +219,6 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	label = route.Workspace + "/" + route.App
-	h.touch(route.AppID)
-	if !h.appLimit.allow(route.AppID.String()) {
-		h.m.limited.WithLabelValues("app").Inc()
-		w.Header().Set("Retry-After", "1")
-		page(w, r, http.StatusTooManyRequests, "Too many requests", "This app is receiving too many requests. Try again in a moment.", nil)
-		return
-	}
 	r.Body = http.MaxBytesReader(w, r.Body, h.cfg.MaxBodyBytes)
 	if strings.HasPrefix(r.URL.Path, "/_nook/") || r.URL.Path == "/_nook" {
 		h.serveReserved(w, r, &route)
@@ -232,6 +231,16 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		if stop {
 			return
 		}
+	}
+	// Only requests that may reach the app count as its activity and
+	// against its rate limit: anonymous traffic to a private app must not
+	// keep it awake or use up its visitors' share.
+	h.touch(route.AppID)
+	if !h.appLimit.allow(route.AppID.String()) {
+		h.m.limited.WithLabelValues("app").Inc()
+		w.Header().Set("Retry-After", "1")
+		page(w, r, http.StatusTooManyRequests, "Too many requests", "This app is receiving too many requests. Try again in a moment.", nil)
+		return
 	}
 	if routes.Wakeable(route.State) {
 		// Only visitors allowed in (above) wake an app. A browser loading a

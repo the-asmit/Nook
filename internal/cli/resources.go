@@ -175,13 +175,17 @@ func (r *runner) tokenCommand() *cobra.Command {
 			}
 			return r.emit(created, func() {
 				r.printf("%s\n", created.Token)
-				_, _ = fmt.Fprintf(r.app.Stderr, "Token %q created (id %s). Copy it now: it will not be shown again.\n",
-					created.Metadata.Name, created.Metadata.ID)
+				expiry := "never expires"
+				if e := created.Metadata.ExpiresAt; e != nil {
+					expiry = "expires " + e.Local().Format(time.DateTime)
+				}
+				_, _ = fmt.Fprintf(r.app.Stderr, "Token %q created (id %s, %s). Copy it now: it will not be shown again.\n",
+					created.Metadata.Name, created.Metadata.ID, expiry)
 			})
 		},
 	}
 	create.Flags().StringVar(&name, "name", "", "token name, e.g. \"github-actions\" (required)")
-	create.Flags().IntVar(&days, "expires-in-days", 0, "expire after this many days (1-366; default: never)")
+	create.Flags().IntVar(&days, "expires-in-days", 0, "expire after this many days (1-366; default: never, or when the CLI's own token expires)")
 
 	revoke := &cobra.Command{
 		Use: "revoke <token-id>", Short: "Revoke one of your API tokens", Args: cobra.ExactArgs(1),

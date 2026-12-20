@@ -156,12 +156,10 @@ func (i *Info) sanitized() Info {
 	}
 	db, errDB := netip.ParseAddr(i.DatabaseAddress)
 	pub, errPub := netip.ParseAddr(i.DatabasePublishAddress)
-	if errDB == nil && errPub == nil && !db.IsUnspecified() && !pub.IsUnspecified() && i.DatabasePort > 0 && i.DatabasePort <= 65535 {
+	if errDB == nil && errPub == nil && reachableAddr(db) && reachableAddr(pub) && i.DatabasePort > 0 && i.DatabasePort <= 65535 {
 		out.DatabaseAddress, out.DatabasePublishAddress, out.DatabasePort = db.Unmap().String(), pub.Unmap().String(), i.DatabasePort
 	}
-	// Only a specific unicast address can publish apps: never a wildcard
-	// (0.0.0.0 would expose apps on every interface of the node).
-	if addr, err := netip.ParseAddr(i.AdvertiseAddress); err == nil && !addr.IsUnspecified() && !addr.IsMulticast() {
+	if addr, err := netip.ParseAddr(i.AdvertiseAddress); err == nil && reachableAddr(addr) {
 		out.AdvertiseAddress = addr.Unmap().String()
 	}
 	for _, a := range i.Addresses {
@@ -170,6 +168,17 @@ func (i *Info) sanitized() Info {
 		}
 	}
 	return out
+}
+
+// reachableAddr reports whether an address an agent reports may become a
+// target the gateway or the control plane connects to: a specific unicast
+// address, never a wildcard (0.0.0.0 would expose apps on every interface
+// of the node), multicast or link-local (169.254.169.254 is the cloud
+// metadata service of the machine that connects). Loopback stays allowed:
+// a single-machine installation publishes apps on 127.0.0.1.
+func reachableAddr(a netip.Addr) bool {
+	a = a.Unmap()
+	return a.IsValid() && !a.IsUnspecified() && !a.IsMulticast() && !a.IsLinkLocalUnicast()
 }
 
 func clean(s string, n int) string {

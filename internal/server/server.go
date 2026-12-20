@@ -57,7 +57,7 @@ type Server struct {
 	// accounts finish work started after an answer before Close.
 	accounts *identity.Accounts
 
-	// Worker-node link (stage 3).
+	// Worker-node link.
 	instance string
 	ca       *pki.CA
 	hub      *agentlink.Hub
@@ -65,7 +65,7 @@ type Server struct {
 	elector  *leader.Elector
 	detector *nodes.Detector
 
-	// Builds (stage 4).
+	// Builds and running apps.
 	objects    *objstore.Client
 	apps       *apps.Service
 	logs       *builds.Logs
@@ -77,7 +77,7 @@ type Server struct {
 	routes     *routes.Publisher
 	visitors   *visitor.Service
 
-	// App databases (stage 8).
+	// App databases.
 	databases *appdb.Controller
 }
 

@@ -121,6 +121,43 @@ func (q *Queries) GetTwoFactor(ctx context.Context, userID uuid.UUID) (UserTwoFa
 	return i, err
 }
 
+const listTwoFactorNotOnVersion = `-- name: ListTwoFactorNotOnVersion :many
+SELECT user_id, secret, key_version FROM user_two_factor
+WHERE key_version <> $1 ORDER BY user_id LIMIT $2
+`
+
+type ListTwoFactorNotOnVersionParams struct {
+	Version  int32
+	RowLimit int32
+}
+
+type ListTwoFactorNotOnVersionRow struct {
+	UserID     uuid.UUID
+	Secret     []byte
+	KeyVersion int32
+}
+
+// TOTP secrets sealed with another master key version (rotation).
+func (q *Queries) ListTwoFactorNotOnVersion(ctx context.Context, arg ListTwoFactorNotOnVersionParams) ([]ListTwoFactorNotOnVersionRow, error) {
+	rows, err := q.db.Query(ctx, listTwoFactorNotOnVersion, arg.Version, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTwoFactorNotOnVersionRow{}
+	for rows.Next() {
+		var i ListTwoFactorNotOnVersionRow
+		if err := rows.Scan(&i.UserID, &i.Secret, &i.KeyVersion); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTwoFactorUsers = `-- name: ListTwoFactorUsers :many
 SELECT user_id FROM user_two_factor WHERE user_id = ANY($1::uuid[]) AND enabled_at IS NOT NULL
 `
@@ -144,6 +181,35 @@ func (q *Queries) ListTwoFactorUsers(ctx context.Context, ids []uuid.UUID) ([]uu
 		return nil, err
 	}
 	return items, nil
+}
+
+const reencryptTwoFactor = `-- name: ReencryptTwoFactor :execrows
+UPDATE user_two_factor SET secret = $1, key_version = $2
+WHERE user_id = $3 AND key_version = $4 AND secret = $5
+`
+
+type ReencryptTwoFactorParams struct {
+	NewSecret  []byte
+	NewVersion int32
+	UserID     uuid.UUID
+	OldVersion int32
+	OldSecret  []byte
+}
+
+// Matches the old ciphertext too: a setup started again meanwhile keeps
+// its new secret.
+func (q *Queries) ReencryptTwoFactor(ctx context.Context, arg ReencryptTwoFactorParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reencryptTwoFactor,
+		arg.NewSecret,
+		arg.NewVersion,
+		arg.UserID,
+		arg.OldVersion,
+		arg.OldSecret,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const useRecoveryCode = `-- name: UseRecoveryCode :execrows

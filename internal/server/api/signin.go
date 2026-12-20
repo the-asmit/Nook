@@ -157,7 +157,7 @@ func (h *V1) unlinkMethod(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
-	if err := h.SignIn.Unlink(c.Request.Context(), principal(c).User.ID, id, clientIP(c)); err != nil {
+	if err := h.SignIn.Unlink(c.Request.Context(), principal(c).User.ID, id, principal(c).CredentialID, clientIP(c)); err != nil {
 		writeError(c, h.Logger, err)
 		return
 	}

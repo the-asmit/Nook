@@ -21,7 +21,14 @@ func urlQueryEscape(s string) string {
 	return url.QueryEscape(s)
 }
 
+// clientIP is the caller's address: the visitor's as the gateway reported
+// it on the auth host, the connection's (or trusted proxies') otherwise.
 func clientIP(c *gin.Context) *netip.Addr {
+	if v, ok := c.Get(forwardedIPKey); ok {
+		if addr, ok := v.(netip.Addr); ok {
+			return &addr
+		}
+	}
 	addr, err := netip.ParseAddr(c.ClientIP())
 	if err != nil {
 		return nil

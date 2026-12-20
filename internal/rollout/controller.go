@@ -43,9 +43,9 @@ type Quotas interface {
 	MemoryQuotaMB(ctx context.Context, q *store.Queries, workspaceID uuid.UUID) (int64, error)
 }
 
-// Images reads an image's default user from the registry (registry.Client).
+// Images reads an image's default users from the registry (registry.Client).
 type Images interface {
-	ImageUser(ctx context.Context, repo, digest string) (string, error)
+	ImageUsers(ctx context.Context, repo, digest string) ([]string, error)
 }
 
 // Deps are the controller's collaborators.

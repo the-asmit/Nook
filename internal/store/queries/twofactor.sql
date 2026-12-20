@@ -38,3 +38,14 @@ SELECT count(*) FROM user_recovery_codes WHERE user_id = @user_id AND used_at IS
 -- name: ListTwoFactorUsers :many
 -- Which of the given users have two-factor on, for the admin's user list.
 SELECT user_id FROM user_two_factor WHERE user_id = ANY(@ids::uuid[]) AND enabled_at IS NOT NULL;
+
+-- name: ListTwoFactorNotOnVersion :many
+-- TOTP secrets sealed with another master key version (rotation).
+SELECT user_id, secret, key_version FROM user_two_factor
+WHERE key_version <> @version ORDER BY user_id LIMIT @row_limit;
+
+-- name: ReencryptTwoFactor :execrows
+-- Matches the old ciphertext too: a setup started again meanwhile keeps
+-- its new secret.
+UPDATE user_two_factor SET secret = @new_secret, key_version = @new_version
+WHERE user_id = @user_id AND key_version = @old_version AND secret = @old_secret;

@@ -5,7 +5,8 @@
 # Credentials and endpoints come from the environment:
 #   REGISTRY_STORAGE_S3_ACCESSKEY, REGISTRY_STORAGE_S3_SECRETKEY,
 #   REGISTRY_STORAGE_S3_REGIONENDPOINT, REGISTRY_STORAGE_S3_BUCKET
-# See docs/decisions for why the registry uses token authentication.
+# Token authentication: the control plane signs short-lived tokens scoped
+# to one repository, so a build can push and pull only its own app's images.
 version: 0.1
 log:
   level: info
@@ -49,7 +50,9 @@ auth:
     realm: https://nook.invalid/registry/token
     service: nook-registry
     issuer: nook
-    rootcertbundle: /certs/ca.crt
+    # Only the registry token CA: no other certificate of Nook's CA (a
+    # node's, say) may sign a token.
+    rootcertbundle: /certs/token-ca.crt
 health:
   storagedriver:
     enabled: true

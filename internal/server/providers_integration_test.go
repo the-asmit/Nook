@@ -237,6 +237,13 @@ func TestLinkAndUnlinkSignInMethods(t *testing.T) {
 		if r := e.browser().providerSignIn("google"); landedOnDashboard(r) {
 			t.Fatal("the unlinked Google account still signs in to Jo's account")
 		}
+		// The session Google opened ends with it; the caller's stays.
+		if r := other.api(http.MethodGet, "/api/v1/me", nil, nil); r.status != http.StatusUnauthorized {
+			t.Fatalf("a session opened with the unlinked Google account still works: %d", r.status)
+		}
+		if me := b.me(); me.User.Email != jo {
+			t.Fatalf("the caller's own session ended: %+v", me)
+		}
 		if r := b.write(http.MethodDelete, "/api/v1/me/password", nil); r.status != http.StatusConflict || r.errorCode(t) != "last_sign_in_method" {
 			t.Fatalf("removed the last method: %d %s", r.status, r.body)
 		}
@@ -258,13 +265,17 @@ func TestLinkAndUnlinkSignInMethods(t *testing.T) {
 		if r := g.write(http.MethodPost, "/api/v1/me/password", map[string]string{"password": testPassword}); r.status != http.StatusConflict {
 			t.Fatalf("second password: %d", r.status)
 		}
-		if r := e.browser().passwordSignIn(lee, testPassword); !landedOnDashboard(r) {
+		withPassword := e.browser()
+		if r := withPassword.passwordSignIn(lee, testPassword); !landedOnDashboard(r) {
 			t.Fatalf("the added password does not sign in: %d", r.status)
 		}
 		// A reset link from before the removal must not bring the password back.
 		e.browser().postForm("/forgot", url.Values{"email": {lee}}, false)
 		reset := mailLink(t, shared.mailpit.WaitFor(t, lee, "Reset your Nook password").Text, "/reset?token=")
 		mustStatus(t, g.write(http.MethodDelete, "/api/v1/me/password", nil), http.StatusNoContent, "remove password")
+		if r := withPassword.api(http.MethodGet, "/api/v1/me", nil, nil); r.status != http.StatusUnauthorized {
+			t.Fatalf("a session opened with the removed password still works: %d", r.status)
+		}
 		if r := e.browser().get(reset); r.status != http.StatusBadRequest {
 			t.Fatalf("a reset link works after the password was removed: %d", r.status)
 		}

@@ -15,7 +15,8 @@ WHERE d.device_code_hash = @device_code_hash
 FOR UPDATE;
 
 -- name: MarkDeviceAuthorizationExpired :exec
-UPDATE device_authorizations SET status = 'expired' WHERE id = @id AND status = 'pending';
+-- An approval not collected before the code expires lapses too.
+UPDATE device_authorizations SET status = 'expired' WHERE id = @id AND status IN ('pending', 'approved');
 
 -- name: RecordDevicePoll :exec
 UPDATE device_authorizations

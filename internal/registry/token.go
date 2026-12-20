@@ -4,10 +4,11 @@
 // stored images.
 //
 // The registry runs with token authentication. It trusts tokens signed by
-// a key whose certificate chains to Nook's internal CA; the certificate
-// travels in the token header (x5c). Only the control plane holds such a
-// key, and it hands tokens only to authenticated agents (over mTLS) for
-// the one repository a build pushes to.
+// a key whose certificate chains to the registry token CA, which is
+// derived from Nook's internal CA and signs nothing else (pki.IssueSigner);
+// the certificate travels in the token header (x5c). Only the control
+// plane holds such a key, and it hands tokens only to authenticated agents
+// (over mTLS) for the one repository a build pushes to.
 package registry
 
 import (

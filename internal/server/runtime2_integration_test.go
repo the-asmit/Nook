@@ -4,6 +4,7 @@ package server
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -390,7 +391,7 @@ func TestRuntimeEndpointsAreTenantScoped(t *testing.T) {
 
 // TestMasterKeyChecksAndRotation: a server refuses to start with the wrong
 // key or without a version stored values need; rotation re-encrypts every
-// value, after which the old key can be dropped.
+// value (TOTP secrets included), after which the old key can be dropped.
 func TestMasterKeyChecksAndRotation(t *testing.T) {
 	e := startEnv(t)
 	alice := e.adminAlice()
@@ -401,27 +402,38 @@ func TestMasterKeyChecksAndRotation(t *testing.T) {
 		map[string]any{"vars": map[string]string{"PLAIN": "visible"}}), 200, "set plain")
 	e.exec("INSERT INTO env_snapshots (id, app_id) SELECT $1, app_id FROM app_env LIMIT 1", uuid.NewV7())
 	e.exec("INSERT INTO env_snapshot_vars SELECT s.id, v.key, v.value, v.key_version, v.is_secret FROM env_snapshots s, app_env v")
+	// A TOTP secret is sealed with the master key too.
+	ringV1, err := secrets.ParseKeyring(testSecretsKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	totp := []byte("twenty-byte-totp-key")
+	sealedTOTP, v1, err := ringV1.Seal(secrets.TwoFactorAAD(alice.id), totp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.exec("INSERT INTO user_two_factor (user_id, secret, key_version, enabled_at) VALUES ($1, $2, $3, now())", alice.id, sealedTOTP, v1)
 
 	start := func(key string) error {
 		environ := baseEnviron(e.dbURL)
 		environ["NOOK_SECRETS_KEY"] = key
-		cfg, err := config.Load[Config](environ)
-		if err != nil {
-			return err
+		cfg, lerr := config.Load[Config](environ)
+		if lerr != nil {
+			return lerr
 		}
-		srv, err := New(context.Background(), &cfg, quietLogger)
-		if err == nil {
+		srv, serr := New(context.Background(), &cfg, quietLogger)
+		if serr == nil {
 			srv.Close()
 		}
-		return err
+		return serr
 	}
 	other, _ := secrets.NewKeyLine(1)
-	if err := start(other); err == nil || !strings.Contains(err.Error(), "key version 1 is not the key") {
-		t.Fatalf("wrong key: %v", err)
+	if serr := start(other); serr == nil || !strings.Contains(serr.Error(), "key version 1 is not the key") {
+		t.Fatalf("wrong key: %v", serr)
 	}
 	onlyV2, _ := secrets.NewKeyLine(2)
-	if err := start(onlyV2); err == nil || !strings.Contains(err.Error(), "which the keyring lacks") {
-		t.Fatalf("missing version: %v", err)
+	if serr := start(onlyV2); serr == nil || !strings.Contains(serr.Error(), "which the keyring lacks") {
+		t.Fatalf("missing version: %v", serr)
 	}
 
 	ring, err := secrets.ParseKeyring(testSecretsKey + "\n" + onlyV2)
@@ -429,11 +441,19 @@ func TestMasterKeyChecksAndRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	n, err := secrets.Rotate(context.Background(), store.NewStore(e.db), ring)
-	if err != nil || n != 4 {
+	if err != nil || n != 5 {
 		t.Fatalf("rotate: %d %v", n, err)
 	}
 	if left := e.count("SELECT count(*) FROM app_env WHERE key_version <> 2") + e.count("SELECT count(*) FROM env_snapshot_vars WHERE key_version <> 2"); left != 0 {
 		t.Fatalf("%d values still on the old key", left)
+	}
+	var resealed []byte
+	var version int32
+	if err := e.db.QueryRow(context.Background(), "SELECT secret, key_version FROM user_two_factor WHERE user_id = $1", alice.id).Scan(&resealed, &version); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ring.Open(int(version), secrets.TwoFactorAAD(alice.id), resealed); version != 2 || err != nil || !bytes.Equal(got, totp) {
+		t.Fatalf("TOTP secret after rotation: version %d, %v", version, err)
 	}
 	if n, err := secrets.Rotate(context.Background(), store.NewStore(e.db), ring); err != nil || n != 0 {
 		t.Fatalf("second rotation: %d %v", n, err)

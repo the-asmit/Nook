@@ -59,5 +59,5 @@ func (t *APITokens) Authenticate(ctx context.Context, raw string) (*Principal, e
 			return nil, fmt.Errorf("touch api token: %w", err)
 		}
 	}
-	return &Principal{User: row.User, Method: MethodToken, CredentialID: row.ApiToken.ID}, nil
+	return &Principal{User: row.User, Method: MethodToken, CredentialID: row.ApiToken.ID, CredentialExpiresAt: row.ApiToken.ExpiresAt}, nil
 }

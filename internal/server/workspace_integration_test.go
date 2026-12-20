@@ -344,6 +344,40 @@ func TestAPITokenLifecycle(t *testing.T) {
 	}
 }
 
+// A token cannot outlive itself by creating another: what it creates
+// expires no later than it does.
+func TestTokenCreatedWithATokenExpiresWithIt(t *testing.T) {
+	e := startEnv(t)
+	u := e.newUser("tokcap@nook.test")
+	type tokenCreated struct {
+		Token    string `json:"token"`
+		Metadata struct {
+			ExpiresAt *time.Time `json:"expires_at"`
+		} `json:"metadata"`
+	}
+	create := func(r response) tokenCreated {
+		t.Helper()
+		var c tokenCreated
+		r.json(t, &c)
+		if r.status != 201 {
+			t.Fatalf("create: %d %s", r.status, r.body)
+		}
+		return c
+	}
+	parent := create(e.as(u, http.MethodPost, "/api/v1/tokens", map[string]any{"name": "parent", "expires_in_days": 30}))
+	limit := *parent.Metadata.ExpiresAt
+	for _, body := range []map[string]any{{"name": "forever"}, {"name": "longer", "expires_in_days": 300}} {
+		child := create(e.bearer(parent.Token, http.MethodPost, "/api/v1/tokens", body))
+		if child.Metadata.ExpiresAt == nil || child.Metadata.ExpiresAt.After(limit) {
+			t.Fatalf("%v: child expires %v, after its parent (%v)", body["name"], child.Metadata.ExpiresAt, limit)
+		}
+	}
+	short := create(e.bearer(parent.Token, http.MethodPost, "/api/v1/tokens", map[string]any{"name": "short", "expires_in_days": 1}))
+	if short.Metadata.ExpiresAt == nil || time.Until(*short.Metadata.ExpiresAt) > 25*time.Hour {
+		t.Fatalf("a shorter expiry is kept: %v", short.Metadata.ExpiresAt)
+	}
+}
+
 func TestAuditLogIsAppendOnly(t *testing.T) {
 	e := startEnv(t)
 	e.newUser("audit@nook.test")

@@ -223,9 +223,10 @@ func TestDeleteAndGarbageCollect(t *testing.T) {
 	}
 }
 
-// TestImageUser reads the default user of a plain image, of an image that
-// sets none, and of an image index with an attestation manifest first.
-func TestImageUser(t *testing.T) {
+// TestImageUsers reads the default user of a plain image, of an image that
+// sets none, of an image index with an attestation manifest first, and of
+// every platform of a multi-platform index.
+func TestImageUsers(t *testing.T) {
 	f := newFixture(t)
 	repo := "ws1/app1"
 	token, err := f.issuer.Token("test", time.Minute, RepositoryAccess(repo, ActionPush, ActionPull))
@@ -259,15 +260,37 @@ func TestImageUser(t *testing.T) {
 	if resp := f.call(t, token, http.MethodPut, "/v2/"+repo+"/manifests/b-3", "application/vnd.oci.image.index.v1+json", index); resp.StatusCode != http.StatusCreated {
 		t.Fatalf("push index: HTTP %d", resp.StatusCode)
 	}
-	for name, c := range map[string]struct{ digest, want string }{
-		"plain": {nonRoot, "65532:65532"}, "unset": {unset, ""}, "index": {digestOf(index), "65532:65532"},
+	// A safe image for amd64 first and a root one for arm64.
+	mixed, _ := json.Marshal(map[string]any{
+		"schemaVersion": 2,
+		"mediaType":     "application/vnd.oci.image.index.v1+json",
+		"manifests": []any{
+			map[string]any{
+				"mediaType": "application/vnd.oci.image.manifest.v1+json", "digest": nonRoot, "size": 1,
+				"platform": map[string]string{"os": "linux", "architecture": "amd64"},
+			},
+			map[string]any{
+				"mediaType": "application/vnd.oci.image.manifest.v1+json", "digest": unset, "size": 1,
+				"platform": map[string]string{"os": "linux", "architecture": "arm64"},
+			},
+		},
+	})
+	if resp := f.call(t, token, http.MethodPut, "/v2/"+repo+"/manifests/b-4", "application/vnd.oci.image.index.v1+json", mixed); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("push the multi-platform index: HTTP %d", resp.StatusCode)
+	}
+	for name, c := range map[string]struct {
+		digest string
+		want   []string
+	}{
+		"plain": {nonRoot, []string{"65532:65532"}}, "unset": {unset, []string{""}},
+		"index": {digestOf(index), []string{"65532:65532"}}, "multi-platform": {digestOf(mixed), []string{"65532:65532", ""}},
 	} {
-		got, err := f.client.ImageUser(ctx, repo, c.digest)
-		if err != nil || got != c.want {
-			t.Errorf("%s: ImageUser = %q, %v; want %q", name, got, err, c.want)
+		got, err := f.client.ImageUsers(ctx, repo, c.digest)
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: ImageUsers = %q, %v; want %q", name, got, err, c.want)
 		}
 	}
-	if _, err := f.client.ImageUser(ctx, repo, digestOf([]byte("missing"))); err == nil {
-		t.Error("ImageUser of a missing image succeeded")
+	if _, err := f.client.ImageUsers(ctx, repo, digestOf([]byte("missing"))); err == nil {
+		t.Error("ImageUsers of a missing image succeeded")
 	}
 }

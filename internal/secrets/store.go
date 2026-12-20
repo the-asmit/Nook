@@ -53,8 +53,9 @@ func Verify(ctx context.Context, st *store.Store, k *Keyring) error {
 // rotateBatch bounds the rows re-encrypted per transaction.
 const rotateBatch = 500
 
-// Rotate re-encrypts every stored value (current variables and deployment
-// snapshots) that is not under the active key version, and returns how
+// Rotate re-encrypts every stored value (variables, deployment snapshots,
+// gateway certificates, database passwords, TOTP secrets) that is not
+// under the active key version, and returns how
 // many it rewrote. Each value is decrypted and sealed again with the same
 // binding; a value whose old version is missing from the keyring stops
 // the rotation with an error. It is safe to run again after a failure and
@@ -65,7 +66,7 @@ func Rotate(ctx context.Context, st *store.Store, k *Keyring) (int, error) {
 		return 0, err
 	}
 	total := 0
-	for _, batch := range []func(context.Context, *store.Store, *Keyring) (int, int, error){rotateEnv, rotateSnapshots, rotateCerts, rotateDBPasswords, rotateDBServers} {
+	for _, batch := range []func(context.Context, *store.Store, *Keyring) (int, int, error){rotateEnv, rotateSnapshots, rotateCerts, rotateDBPasswords, rotateDBServers, rotateTwoFactor} {
 		for {
 			seen, n, err := batch(ctx, st, k)
 			total += n
@@ -281,6 +282,36 @@ func rotateDBServers(ctx context.Context, st *store.Store, k *Keyring) (seen, n 
 
 // reseal opens a value sealed with version v and stores it sealed with the
 // active version through save.
+// rotateTwoFactor re-encrypts users' TOTP secrets.
+func rotateTwoFactor(ctx context.Context, st *store.Store, k *Keyring) (seen, n int, err error) {
+	err = st.InTx(ctx, func(q *store.Queries) error {
+		rows, listErr := q.ListTwoFactorNotOnVersion(ctx, store.ListTwoFactorNotOnVersionParams{Version: int32(k.active), RowLimit: rotateBatch}) //nolint:gosec // G115: versions are at most 1e6.
+		if listErr != nil {
+			return fmt.Errorf("list two-factor secrets: %w", listErr)
+		}
+		if len(rows) == 0 {
+			return errNothing
+		}
+		seen = len(rows)
+		for _, r := range rows {
+			c, rerr := reseal(k, TwoFactorAAD(r.UserID), int(r.KeyVersion), r.Secret, func(sealed []byte, v int) (int64, error) {
+				return q.ReencryptTwoFactor(ctx, store.ReencryptTwoFactorParams{
+					UserID: r.UserID, NewSecret: sealed, NewVersion: int32(v), OldVersion: r.KeyVersion, OldSecret: r.Secret, //nolint:gosec // G115: versions are at most 1e6.
+				})
+			})
+			if rerr != nil {
+				return fmt.Errorf("two-factor secret of user %s: %w", r.UserID, rerr)
+			}
+			n += int(c)
+		}
+		return nil
+	})
+	if errors.Is(err, errNothing) {
+		return 0, 0, nil
+	}
+	return seen, n, err
+}
+
 func reseal(k *Keyring, aad []byte, v int, sealed []byte, save func([]byte, int) (int64, error)) (int64, error) {
 	plain, err := k.Open(v, aad, sealed)
 	if err != nil {

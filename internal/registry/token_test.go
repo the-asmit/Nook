@@ -15,9 +15,10 @@ import (
 	"github.com/the-asmit/nook/internal/pki"
 )
 
-// TestTokenIsVerifiableWithTheCA checks a token the way the registry
-// does: the x5c certificate chains to the CA and signs the token.
-func TestTokenIsVerifiableWithTheCA(t *testing.T) {
+// TestTokenIsVerifiableWithTheTokenCA checks a token the way the registry
+// does: the x5c certificate chains to the registry token CA (its
+// rootcertbundle) and signs the token.
+func TestTokenIsVerifiableWithTheTokenCA(t *testing.T) {
 	ca, _, err := pki.LoadOrCreateCA(filepath.Join(t.TempDir(), "ca.pem"))
 	if err != nil {
 		t.Fatal(err)
@@ -64,8 +65,16 @@ func TestTokenIsVerifiableWithTheCA(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cert.Verify(x509.VerifyOptions{Roots: ca.Pool(), KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}}); err != nil {
-		t.Fatalf("signer does not chain to the CA: %v", err)
+	tokenCA, err := ca.RegistryTokenCAPEM()
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(tokenCA) {
+		t.Fatal("token CA PEM")
+	}
+	if _, err := cert.Verify(x509.VerifyOptions{Roots: roots, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}}); err != nil {
+		t.Fatalf("signer does not chain to the registry token CA: %v", err)
 	}
 	sig, _ := base64.RawURLEncoding.DecodeString(parts[2])
 	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))

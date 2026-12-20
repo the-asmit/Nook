@@ -1148,30 +1148,6 @@ func (q *Queries) GetDBDump(ctx context.Context, arg GetDBDumpParams) (AppDbDump
 	return i, err
 }
 
-const getDBDumpByID = `-- name: GetDBDumpByID :one
-SELECT id, app_id, workspace_id, state, object_key, size_bytes, sha256, error, created_by, created_at, finished_at, expires_at FROM app_db_dumps WHERE id = $1
-`
-
-func (q *Queries) GetDBDumpByID(ctx context.Context, id uuid.UUID) (AppDbDump, error) {
-	row := q.db.QueryRow(ctx, getDBDumpByID, id)
-	var i AppDbDump
-	err := row.Scan(
-		&i.ID,
-		&i.AppID,
-		&i.WorkspaceID,
-		&i.State,
-		&i.ObjectKey,
-		&i.SizeBytes,
-		&i.Sha256,
-		&i.Error,
-		&i.CreatedBy,
-		&i.CreatedAt,
-		&i.FinishedAt,
-		&i.ExpiresAt,
-	)
-	return i, err
-}
-
 const getDBServer = `-- name: GetDBServer :one
 SELECT id, generation, state, mode, cause, cause_at, node_id, node_name, address, port, memory_mb, superuser_password, password_key_version, backup_key_version, start_sent_at, running_at, tls_expires_at, last_error, checked_at, archived_count, last_archived_wal, last_archived_at, archive_failed_count, last_failed_wal, last_failed_at, databases_size_bytes, connections, backup_started_at, last_backup_at, last_backup_name, last_backup_error, move_to_node_id, stop_requested_at, stop_sent_at, final_wal, stopped_at, fenced_at, removed_at, created_at, updated_at, backup_confirmed_at FROM app_db_servers WHERE id = $1
 `

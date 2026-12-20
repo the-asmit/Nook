@@ -20,6 +20,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
@@ -38,6 +39,11 @@ type CA struct {
 	cert *x509.Certificate
 	key  crypto.Signer
 	pool *x509.CertPool
+
+	// The registry token authority, derived on first use (tokenca.go).
+	tokenOnce sync.Once
+	token     *tokenCA
+	tokenErr  error
 }
 
 // LoadOrCreateCA loads the CA bundle (certificate and private key in one

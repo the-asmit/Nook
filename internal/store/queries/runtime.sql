@@ -62,9 +62,6 @@ SELECT EXISTS (
 -- name: LatestBuiltDeployment :one
 SELECT * FROM deployments WHERE app_id = @app_id AND status = 'built' ORDER BY number DESC LIMIT 1;
 
--- name: GetLiveDeployment :one
-SELECT * FROM deployments WHERE app_id = @app_id AND status = 'live';
-
 -- name: DefaultRollbackTarget :one
 -- The newest earlier deployment that was live once and still has its image.
 SELECT * FROM deployments
@@ -277,6 +274,8 @@ UNION
 SELECT password_key_version FROM app_databases
 UNION
 SELECT password_key_version FROM app_db_servers
+UNION
+SELECT key_version FROM user_two_factor
 UNION
 -- App database backups are encrypted with a key derived from this
 -- version; it must stay as long as any server or its backups exist.

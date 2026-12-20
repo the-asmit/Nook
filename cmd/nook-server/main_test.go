@@ -89,7 +89,7 @@ func TestRegistryCert(t *testing.T) {
 	if code := run([]string{"registry-cert", "--out", out, "--names", "registry,127.0.0.1"}, environ, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
-	for name, mode := range map[string]os.FileMode{"tls.crt": 0o644, "tls.key": 0o600, "ca.crt": 0o644} {
+	for name, mode := range map[string]os.FileMode{"tls.crt": 0o644, "tls.key": 0o600, "ca.crt": 0o644, "token-ca.crt": 0o644} {
 		info, err := os.Stat(filepath.Join(out, name))
 		if err != nil || info.Mode().Perm() != mode {
 			t.Fatalf("%s: %v %v", name, info, err)

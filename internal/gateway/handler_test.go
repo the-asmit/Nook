@@ -8,8 +8,10 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/the-asmit/nook/internal/routes"
 )
@@ -37,6 +39,11 @@ func TestPublicAppIsProxiedWithSanitizedHeaders(t *testing.T) {
 	hdr := http.Header{
 		"X-Nook-Email":    {"spoofed@evil.test"},
 		"X-Nook-Anything": {"x"},
+		// Servers that map headers to CGI-style variables read these as
+		// X-Nook-Email and X-Forwarded-For.
+		"X_Nook_Email":    {"spoofed@evil.test"},
+		"X_Forwarded_For": {"203.0.113.9"},
+		"X_Request_Id":    {"client-chosen"},
 		"X-Forwarded-For": {"203.0.113.9"},
 		"X-Request-Id":    {"client-chosen"},
 		"Cookie":          {"app=1; nook_visitor=stolen; __Host-nook_visitor=x; nook_session=y; other=2"},
@@ -49,9 +56,10 @@ func TestPublicAppIsProxiedWithSanitizedHeaders(t *testing.T) {
 	if got.Host != r.Host || got.Path != "/path?q=1" || got.Body != "hello" {
 		t.Fatalf("upstream got host=%q path=%q body=%q", got.Host, got.Path, got.Body)
 	}
-	for name := range got.Headers {
-		if strings.HasPrefix(strings.ToLower(name), "x-nook-") {
-			t.Errorf("a client's %s header reached the app", name)
+	for name, v := range got.Headers {
+		folded := strings.ReplaceAll(strings.ToLower(name), "_", "-")
+		if strings.HasPrefix(folded, "x-nook-") || (strings.Contains(name, "_") && reservedHeader(name)) {
+			t.Errorf("a client's %s header (%q) reached the app", name, v)
 		}
 	}
 	if c := strings.Join(got.Headers["Cookie"], "; "); c != "app=1; other=2" {
@@ -346,5 +354,46 @@ func TestReturnPathsStayOnTheHost(t *testing.T) {
 	resp := f.do(http.MethodGet, r.Host, "/_nook/callback?code=c", nil, nil)
 	if loc := resp.header.Get("Location"); loc != "/" {
 		t.Fatalf("Location = %q, want / for a protocol-relative return path", loc)
+	}
+}
+
+// Anonymous requests to a private app are turned away before they count:
+// they neither use up the app's rate limit nor keep it awake.
+func TestAnonymousTrafficDoesNotCountForPrivateApps(t *testing.T) {
+	f := newFixture(t, func(c *Config) { c.RatePerApp, c.BurstPerApp = 0.001, 2 })
+	var touched atomic.Int32
+	f.h.touch = func(uuid.UUID) { touched.Add(1) }
+	up := newEchoUpstream(t)
+	r := f.addApp("private", routes.AccessWorkspace, routes.StateRunning, hostOf(up))
+	for i := range 5 {
+		if resp := f.do(http.MethodGet, r.Host, "/", nil, nil); resp.status == http.StatusTooManyRequests {
+			t.Fatalf("anonymous request %d was rate limited: the app's share is used up", i)
+		}
+	}
+	if n := touched.Load(); n != 0 {
+		t.Fatalf("anonymous requests recorded %d activity", n)
+	}
+
+	pub := f.addApp("site", routes.AccessPublic, routes.StateRunning, hostOf(up))
+	for range 2 {
+		if resp := f.do(http.MethodGet, pub.Host, "/", nil, nil); resp.status != http.StatusOK {
+			t.Fatalf("public app: %d", resp.status)
+		}
+	}
+	if resp := f.do(http.MethodGet, pub.Host, "/", nil, nil); resp.status != http.StatusTooManyRequests {
+		t.Fatalf("the public app's limit does not apply: %d", resp.status)
+	}
+	if n := touched.Load(); n != 3 {
+		t.Fatalf("public requests recorded %d activity, want 3", n)
+	}
+}
+
+// The auth host learns the visitor's address from the gateway, never from
+// a header the visitor sent.
+func TestAuthHostGetsTheVisitorsAddress(t *testing.T) {
+	f := newFixture(t, nil)
+	resp := f.do(http.MethodGet, f.h.authHost, "/signin", http.Header{"X-Nook-Client-IP": {"198.51.100.66"}}, nil)
+	if resp.status != http.StatusOK || resp.body != "127.0.0.1" {
+		t.Fatalf("auth host saw %d %q, want the peer 127.0.0.1", resp.status, resp.body)
 	}
 }
