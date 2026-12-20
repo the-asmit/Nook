@@ -113,7 +113,7 @@ linters:
       check-exported: false
 
   exclusions:
-    # Generated code (sqlc, protobuf) arrives in later stages.
+    # Generated code (sqlc, protobuf) is not linted.
     generated: strict
     rules:
       # Tests deliberately construct what production code must not: throwaway

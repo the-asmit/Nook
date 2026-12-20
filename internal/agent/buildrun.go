@@ -230,7 +230,7 @@ func cacheArgs(cmd *agentv1.BuildCommand) []string {
 // Its seccomp profile is Docker's default plus the system calls that
 // creating the user namespace needs, and it runs without Docker's AppArmor
 // profile and path masks, which stop rootless BuildKit's mounts (see
-// confineBuild and the build-isolation ADR).
+// confineBuild).
 func (b *builder) containerSpec(cmd *agentv1.BuildCommand, proxy proxyConfig) client.ContainerCreateOptions {
 	// Validated at startup.
 	pairs, _ := parseBuildHosts(b.cfg.BuildHosts)

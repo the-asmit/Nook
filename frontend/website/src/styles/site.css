@@ -360,7 +360,7 @@
   }
 
   /* Works-with tiles: app icons in each project's own colors, with a
-     single-hue sheen. The one place brand colors appear (DESIGN.md); their
+     single-hue sheen. The one place brand colors appear; their
      edge and shadow follow the theme. */
   .site-tiles {
     @apply mx-auto grid max-w-4xl grid-cols-3 gap-x-4 gap-y-8 sm:grid-cols-5 lg:grid-cols-9;

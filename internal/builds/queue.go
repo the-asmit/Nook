@@ -11,7 +11,7 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 )
 
-// Redis keys and channels of the build pipeline (see docs/architecture.md).
+// Redis keys and channels of the build pipeline.
 const (
 	// queueStream holds one entry per build job (field "d": deployment ID).
 	queueStream = "nook:builds:queue"

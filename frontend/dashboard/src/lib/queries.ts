@@ -25,8 +25,6 @@ export function usePaged<T>(
   return { ...query, items };
 }
 
-export type PagedQuery = ReturnType<typeof usePaged>;
-
 export const keys = {
   me: ["me"] as const,
   workspaces: ["workspaces"] as const,
@@ -117,15 +115,6 @@ export function useApps(ws: string) {
     { refetchInterval: poll.steady },
   );
   return query;
-}
-
-/** Whether an app is in a state that changes on its own soon. */
-export function appChanging(app: Schemas["AppListItem"] | undefined): boolean {
-  if (!app) return false;
-  return (
-    changingHealth.has(app.health) ||
-    (app.latest_deployment !== null && deploymentChanging(app.latest_deployment, app))
-  );
 }
 
 export function useApp(ws: string, app: string) {

@@ -5,7 +5,7 @@
 // and the license's page from licenseURL ({{license}});
 // nothing else may name a domain (scripts/check-domains.mjs fails if
 // something does). nook.example is a placeholder until
-// the real domain is chosen; the installer it names arrives with stage 13.
+// the real domain is chosen.
 
 /** Where the website (and the installer script) is served. */
 export const siteURL = "https://nook.example";

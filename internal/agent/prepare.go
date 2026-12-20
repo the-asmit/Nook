@@ -17,7 +17,7 @@ import (
 // calls rootless BuildKit needs to create its user and mount namespaces
 // (clone and unshare with namespace flags, setns, mount, umount2,
 // pivot_root, keyctl, sethostname). Everything else Docker's default
-// forbids stays forbidden. See the build-isolation ADR.
+// forbids stays forbidden.
 //
 //go:embed seccomp_build.json
 var buildSeccompProfile string

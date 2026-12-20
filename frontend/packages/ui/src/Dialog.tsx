@@ -1,6 +1,6 @@
 import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
 
-import { Button } from "./Button";
+import { Button, IconButton } from "./Button";
 import { Icon, X } from "./Icon";
 import { Modal } from "./Modal";
 import { InlineError } from "./States";
@@ -42,14 +42,9 @@ export function Dialog({
             </div>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="-mt-1 -mr-2 inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors duration-150 hover:bg-hover hover:text-fg"
-          aria-label="Close"
-        >
+        <IconButton label="Close" onClick={onClose} className="-mt-1 -mr-2">
           <Icon icon={X} />
-        </button>
+        </IconButton>
       </div>
       {children ? <div className="space-y-4 px-6 pb-5">{children}</div> : null}
       {footer ? (

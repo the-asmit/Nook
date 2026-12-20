@@ -100,18 +100,6 @@ func (m *Mailpit) WaitFor(tb testing.TB, address, subject string) Mail {
 	}
 }
 
-// Count returns how many messages to address have arrived.
-func (m *Mailpit) Count(tb testing.TB, address string) int {
-	tb.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	var res searchResult
-	if err := m.get(ctx, "/api/v1/search?query="+url.QueryEscape("to:"+strconv.Quote(address)), &res); err != nil {
-		tb.Fatalf("search mailpit: %v", err)
-	}
-	return res.MessagesCount
-}
-
 type searchResult struct {
 	MessagesCount int `json:"messages_count"`
 	Messages      []struct {

@@ -943,7 +943,7 @@ paths:
     post:
       tags: [admin]
       operationId: failOverDatabaseServer
-      summary: Move the app database server to another node (planned)
+      summary: Move the app database server to another node
       description: |
         Shuts the server down cleanly, archives the WAL not yet archived,
         restores it on the target node from the backups (losing nothing)
