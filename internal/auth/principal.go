@@ -42,7 +42,7 @@ type Principal struct {
 }
 
 // RecentSignIn is how long after signing in a session may link or unlink
-// sign-in methods and turn off two-factor.
+// sign-in methods, turn off two-factor and approve a device's sign-in.
 const RecentSignIn = 10 * time.Minute
 
 // SignedInRecently reports whether the caller signed in within

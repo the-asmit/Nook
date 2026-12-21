@@ -511,9 +511,15 @@ var formAction = regexp.MustCompile(`<form[^>]+action="([^"]+)"`)
 
 // openDexForm starts a sign-in and returns the Dex login form's URL.
 func (b *browser) openDexForm() *url.URL {
+	b.e.t.Helper()
+	return b.openDexFormAt("/auth/login?return_to=/")
+}
+
+// openDexFormAt starts a sign-in at one of Nook's own login links.
+func (b *browser) openDexFormAt(path string) *url.URL {
 	t := b.e.t
 	t.Helper()
-	r := send(t, b.c, newRequest(t, http.MethodGet, b.e.base+"/auth/login?return_to=/", http.NoBody))
+	r := send(t, b.c, newRequest(t, http.MethodGet, b.e.base+path, http.NoBody))
 	m := formAction.FindStringSubmatch(r.body)
 	if r.status != http.StatusOK || m == nil {
 		t.Fatalf("no Dex login form (status %d at %s): %.300s", r.status, r.url, r.body)
