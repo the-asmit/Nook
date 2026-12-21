@@ -73,6 +73,9 @@ type handler struct {
 	// wakePageAfter is how long a browser's page load is held before it
 	// gets the waking page instead (wakePageAfter in wake.go).
 	wakePageAfter time.Duration
+	// recheckEvery is how often an open request's access is checked
+	// again (watchAccess).
+	recheckEvery time.Duration
 	// touch records a request for an app (activity, for sleeping idle
 	// apps); a no-op until the gateway sets its recorder.
 	touch func(app uuid.UUID)
@@ -102,6 +105,10 @@ func newHandler(cfg *Config, tbl *table, cp *controlPlane, m *metrics, conns *co
 	}
 	h.waker = newWaker(cp.wake, tbl, cfg.WakeTimeout, cfg.WakeMaxHeld, m)
 	h.wakePageAfter = wakePageAfter
+	h.recheckEvery = cfg.AccessCacheTTL
+	if h.recheckEvery <= 0 {
+		h.recheckEvery = defaultRecheck
+	}
 	transport := &http.Transport{
 		DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		MaxIdleConns:          1000,
@@ -277,10 +284,12 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		page(w, r, http.StatusServiceUnavailable, "App unavailable", routes.Describe(route.State), nil)
 		return
 	}
-	ctx := context.WithValue(r.Context(), ctxRoute{}, route)
+	ctx, end := context.WithCancel(context.WithValue(r.Context(), ctxRoute{}, route))
+	defer end()
 	if who != nil {
 		ctx = context.WithValue(ctx, ctxIdentity{}, *who)
 	}
+	h.watchAccess(ctx, end, r, route.Host)
 	h.appProxy.ServeHTTP(w, r.WithContext(ctx))
 }
 

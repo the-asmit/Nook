@@ -217,6 +217,14 @@ func (s *Server) Connect(stream agentv1.NodeService_ConnectServer) error {
 		s.registry.Forget(id.NodeID)
 		s.logger.InfoContext(ctx, "agent disconnected", "node", id.Name)
 	}()
+	// Authenticate again now that the session is registered. A node
+	// removed (or a certificate revoked) between the first check and the
+	// registration was disconnected before this session existed and would
+	// otherwise stay connected; a removal from here on finds this session
+	// and ends it.
+	if _, err = s.authenticate(ctx); err != nil {
+		return err
+	}
 
 	known, err := s.runtime.KnownInstances(ctx, id.NodeID)
 	if err != nil {

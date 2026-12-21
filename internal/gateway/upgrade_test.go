@@ -58,13 +58,20 @@ func (c *upgradedConn) Read(p []byte) (int, error) { return c.r.Read(p) }
 // dialUpgrade opens an upgraded connection to host through the gateway.
 func dialUpgrade(t *testing.T, addr, host string) *upgradedConn {
 	t.Helper()
+	return dialUpgradeWith(t, addr, host, "")
+}
+
+// dialUpgradeWith is dialUpgrade with extra header lines (each ending in
+// CRLF), such as a session cookie.
+func dialUpgradeWith(t *testing.T, addr, host, extra string) *upgradedConn {
+	t.Helper()
 	conn, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(t.Context(), "tcp", addr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
 	req := "GET /ws HTTP/1.1\r\nHost: " + host + "\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
-		"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+		"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" + extra + "\r\n"
 	if _, werr := io.WriteString(conn, req); werr != nil {
 		t.Fatal(werr)
 	}

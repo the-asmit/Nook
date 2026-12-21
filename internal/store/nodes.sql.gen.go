@@ -19,11 +19,17 @@ WHERE token_hash = $1
   AND revoked_at IS NULL
   AND expires_at > now()
   AND uses < max_uses
+  AND EXISTS (
+    SELECT 1 FROM users u
+    WHERE u.id = join_tokens.created_by AND u.is_instance_admin AND u.disabled_at IS NULL
+  )
 RETURNING id
 `
 
 // Atomically uses one of the token's uses; no row means the token is
-// unknown, expired, revoked or used up, which callers must not distinguish.
+// unknown, expired, revoked or used up, or its creator is no longer an
+// enabled instance admin (a token is only as good as the authority that
+// made it), which callers must not distinguish.
 func (q *Queries) ConsumeJoinToken(ctx context.Context, tokenHash []byte) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, consumeJoinToken, tokenHash)
 	var id uuid.UUID
