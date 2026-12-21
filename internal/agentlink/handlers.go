@@ -45,6 +45,15 @@ func peerIP(ctx context.Context) *netip.Addr {
 	return &addr
 }
 
+// joinLimitKey is the bucket of the join rate limit: the peer's IP, not
+// its address with the port, which changes with every connection.
+func joinLimitKey(ctx context.Context) string {
+	if ip := peerIP(ctx); ip != nil {
+		return ip.String()
+	}
+	return "unknown"
+}
+
 // toStatus maps an error to a gRPC status. Classified errors keep their
 // message; anything else is logged and reported as a bare internal error,
 // so no internal detail ever reaches an agent.
@@ -112,7 +121,7 @@ func serialOf(c *x509.Certificate) string { return c.SerialNumber.Text(16) }
 func (s *Server) Join(ctx context.Context, req *agentv1.JoinRequest) (*agentv1.JoinResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, rpcTimeout)
 	defer cancel()
-	res, err := s.limiter.Allow(ctx, joinRule, peerAddr(ctx))
+	res, err := s.limiter.Allow(ctx, joinRule, joinLimitKey(ctx))
 	if err != nil {
 		return nil, s.toStatus(ctx, err)
 	}
@@ -208,6 +217,14 @@ func (s *Server) Connect(stream agentv1.NodeService_ConnectServer) error {
 		s.registry.Forget(id.NodeID)
 		s.logger.InfoContext(ctx, "agent disconnected", "node", id.Name)
 	}()
+	// Authenticate again now that the session is registered. A node
+	// removed (or a certificate revoked) between the first check and the
+	// registration was disconnected before this session existed and would
+	// otherwise stay connected; a removal from here on finds this session
+	// and ends it.
+	if _, err = s.authenticate(ctx); err != nil {
+		return err
+	}
 
 	known, err := s.runtime.KnownInstances(ctx, id.NodeID)
 	if err != nil {

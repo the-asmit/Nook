@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"time"
 
@@ -28,6 +29,15 @@ const VisitorPrefix = "/_visitor"
 
 // GatewayHeader carries the gateway secret on forwarded requests.
 const GatewayHeader = "X-Nook-Gateway-Secret"
+
+// ClientIPHeader carries the visitor's address on forwarded requests. The
+// control plane sees only the gateway's address, and the gateway strips
+// any X-Nook-* header a client sends, so the value is the gateway's own.
+const ClientIPHeader = "X-Nook-Client-IP"
+
+// forwardedIPKey holds the visitor's address from ClientIPHeader in the
+// request context, set only once the gateway secret checked out.
+const forwardedIPKey = "nook.forwarded_ip"
 
 // visitorSessionCookie is the auth host's own session.
 const visitorSessionCookie = "nook_visitor_auth"
@@ -90,6 +100,9 @@ func (v *visitorPages) requireGateway(c *gin.Context) {
 	if subtle.ConstantTimeCompare([]byte(got), []byte(v.GatewaySecret.Reveal())) != 1 {
 		c.AbortWithStatus(http.StatusNotFound)
 		return
+	}
+	if addr, err := netip.ParseAddr(c.GetHeader(ClientIPHeader)); err == nil {
+		c.Set(forwardedIPKey, addr.Unmap())
 	}
 	c.Next()
 }

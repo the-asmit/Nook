@@ -19,13 +19,13 @@ import (
 
 // runRegistryCert implements `nook-server registry-cert`: it issues the
 // image registry's TLS certificate from Nook's internal CA (creating the CA
-// if it does not exist yet) and writes tls.crt, tls.key and ca.crt, the
-// files the registry container mounts. An existing certificate that stays
+// if it does not exist yet) and writes tls.crt, tls.key, ca.crt and
+// token-ca.crt, the files the registry container mounts. An existing certificate that stays
 // valid for longer than --renew-before is kept.
 func runRegistryCert(args []string, environ map[string]string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("registry-cert", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	out := flags.String("out", "", "directory to write tls.crt, tls.key and ca.crt to (required)")
+	out := flags.String("out", "", "directory to write tls.crt, tls.key, ca.crt and token-ca.crt to (required)")
 	names := flags.String("names", "", "comma-separated DNS names and IP addresses the certificate covers (required)")
 	validFor := flags.Duration("valid-for", 365*24*time.Hour, "certificate lifetime")
 	renewBefore := flags.Duration("renew-before", 30*24*time.Hour, "reissue when the existing certificate expires sooner than this")
@@ -47,14 +47,21 @@ func runRegistryCert(args []string, environ map[string]string, stdout, stderr io
 		_, _ = fmt.Fprintf(stderr, "registry-cert: invalid configuration: %v\n", err)
 		return 2
 	}
-	if expiry, expErr := existingExpiry(filepath.Join(*out, "tls.crt")); expErr == nil && time.Until(expiry) > *renewBefore {
-		_, _ = fmt.Fprintf(stdout, "registry certificate in %s is valid until %s; keeping it\n", *out, expiry.Format(time.RFC3339))
-		return 0
-	}
 	ca, created, err := pki.LoadOrCreateCA(cfg.CAPath)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "registry-cert: %v\n", err)
 		return 1
+	}
+	if expiry, expErr := existingExpiry(filepath.Join(*out, "tls.crt")); expErr == nil && time.Until(expiry) > *renewBefore {
+		// The token CA file may predate this directory's certificate
+		// (installations from before it existed); it never changes for a
+		// given CA, so writing it again is harmless.
+		if werr := ca.WriteRegistryTokenCA(*out); werr != nil {
+			_, _ = fmt.Fprintf(stderr, "registry-cert: %v\n", werr)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "registry certificate in %s is valid until %s; keeping it\n", *out, expiry.Format(time.RFC3339))
+		return 0
 	}
 	cert, err := ca.IssueServerCertificate(list, *validFor)
 	if err == nil {

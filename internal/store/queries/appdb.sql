@@ -297,9 +297,6 @@ RETURNING *;
 -- name: GetDBDump :one
 SELECT * FROM app_db_dumps WHERE id = @id AND app_id = @app_id;
 
--- name: GetDBDumpByID :one
-SELECT * FROM app_db_dumps WHERE id = @id;
-
 -- name: DBDumpDumped :one
 UPDATE app_db_dumps SET state = 'uploading', size_bytes = @size_bytes, sha256 = @sha256
 WHERE id = @id AND state = 'dumping'

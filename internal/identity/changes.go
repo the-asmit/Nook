@@ -49,16 +49,28 @@ func (a *Accounts) ChangePassword(ctx context.Context, p *auth.Principal, curren
 	return nil
 }
 
+// endOtherSessions ends every session of the user but keep (zero: all of
+// them) and every visitor session, after a change to how the account
+// signs in.
+func endOtherSessions(ctx context.Context, q *store.Queries, userID, keep uuid.UUID) error {
+	if _, err := q.RevokeOtherUserSessions(ctx, store.RevokeOtherUserSessionsParams{UserID: userID, Keep: keep}); err != nil {
+		return fmt.Errorf("end sessions: %w", err)
+	}
+	// A CLI login approved from one of those sessions but not collected
+	// yet would still turn into an API token.
+	if err := q.ExpireUserDeviceApprovals(ctx, &userID); err != nil {
+		return fmt.Errorf("expire device approvals: %w", err)
+	}
+	return revokeVisitorSessions(ctx, q, userID)
+}
+
 // replacePassword stores hash and ends every session but keep (zero:
 // all of them).
 func (a *Accounts) replacePassword(ctx context.Context, q *store.Queries, userID uuid.UUID, hash string, keep uuid.UUID, action string, ip *netip.Addr) error {
 	if err := q.SetPassword(ctx, store.SetPasswordParams{UserID: userID, Hash: hash}); err != nil {
 		return fmt.Errorf("store the password: %w", err)
 	}
-	if _, err := q.RevokeOtherUserSessions(ctx, store.RevokeOtherUserSessionsParams{UserID: userID, Keep: keep}); err != nil {
-		return fmt.Errorf("end sessions: %w", err)
-	}
-	if err := revokeVisitorSessions(ctx, q, userID); err != nil {
+	if err := endOtherSessions(ctx, q, userID, keep); err != nil {
 		return err
 	}
 	user, err := q.GetUser(ctx, userID)
@@ -126,6 +138,10 @@ func (a *Accounts) RemovePassword(ctx context.Context, p *auth.Principal, ip *ne
 			return fmt.Errorf("remove the password: %w", err)
 		}
 		if err := removeTwoFactor(ctx, q, p.User.ID); err != nil {
+			return err
+		}
+		// Sessions signed in with the password must not outlive it.
+		if err := endOtherSessions(ctx, q, p.User.ID, p.CredentialID); err != nil {
 			return err
 		}
 		// A reset link sent earlier must not bring the password back.

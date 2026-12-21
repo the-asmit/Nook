@@ -25,6 +25,9 @@ type Principal struct {
 	// CredentialID is the session ID or API token ID that authenticated
 	// the request, so logout can revoke exactly that credential.
 	CredentialID uuid.UUID
+	// CredentialExpiresAt is when the API token that authenticated the
+	// request expires (nil for sessions and tokens that never expire).
+	CredentialExpiresAt *time.Time
 	// CSRFToken is set for session-authenticated requests; state-changing
 	// requests must echo it back.
 	CSRFToken string

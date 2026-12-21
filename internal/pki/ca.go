@@ -38,6 +38,10 @@ type CA struct {
 	cert *x509.Certificate
 	key  crypto.Signer
 	pool *x509.CertPool
+
+	// Authorities with a narrower purpose (tokenca.go, databaseca.go).
+	token    derivedAuthority
+	database derivedAuthority
 }
 
 // LoadOrCreateCA loads the CA bundle (certificate and private key in one

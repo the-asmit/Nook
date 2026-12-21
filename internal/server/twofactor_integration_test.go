@@ -115,6 +115,21 @@ func TestTwoFactorSignIn(t *testing.T) {
 		}
 	})
 
+	t.Run("a step started before the password changed cannot finish", func(t *testing.T) {
+		b := e.browser()
+		b.atTwoFactorStep(hal)
+		// What a change, reset or removal of the password does to the row.
+		e.exec("UPDATE user_passwords SET updated_at = now() + interval '1 second'")
+		if r := b.twoFactorStep(codes.RecoveryCodes[2]); landedOnDashboard(r) {
+			t.Fatalf("finished after the password changed: %d at %s", r.status, r.url)
+		}
+		again := e.browser()
+		again.atTwoFactorStep(hal)
+		if r := again.twoFactorStep(codes.RecoveryCodes[2]); !landedOnDashboard(r) {
+			t.Fatalf("a step started afterwards: %d %.300s", r.status, r.body)
+		}
+	})
+
 	t.Run("turning it off needs a recent sign-in", func(t *testing.T) {
 		e.exec("UPDATE sessions SET created_at = now() - interval '11 minutes'")
 		if r := owner.write(http.MethodDelete, "/api/v1/me/two-factor", nil); r.status != http.StatusForbidden || r.errorCode(t) != "recent_sign_in_required" {

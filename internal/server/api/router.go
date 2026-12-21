@@ -78,6 +78,9 @@ func NewRouter(d *Deps) (*gin.Engine, error) {
 	if err := r.SetTrustedProxies(d.HTTP.TrustedProxies); err != nil {
 		return nil, fmt.Errorf("set trusted proxies: %w", err)
 	}
+	// Gin also falls back to X-Real-IP, which a proxy that sets only
+	// X-Forwarded-For may pass on from the client.
+	r.RemoteIPHeaders = []string{"X-Forwarded-For"}
 	r.HandleMethodNotAllowed = true
 
 	// Order matters. The request ID comes first so every later log line

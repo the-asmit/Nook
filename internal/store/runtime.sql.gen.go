@@ -356,49 +356,6 @@ func (q *Queries) GetInstance(ctx context.Context, id uuid.UUID) (AppInstance, e
 	return i, err
 }
 
-const getLiveDeployment = `-- name: GetLiveDeployment :one
-SELECT id, app_id, number, status, source_key, source_sha256, source_size, upload_expires_at, image_digest, created_by, failure_reason, cancel_requested_at, enqueued_at, created_at, uploading_at, queued_at, building_at, built_at, failed_at, cancelled_at, source_deleted_at, image_deleted_at, kind, image_of_deployment_id, rollback_to, env_snapshot_id, deploying_at, live_at, superseded_at, rolled_back_at, nook_cause FROM deployments WHERE app_id = $1 AND status = 'live'
-`
-
-func (q *Queries) GetLiveDeployment(ctx context.Context, appID uuid.UUID) (Deployment, error) {
-	row := q.db.QueryRow(ctx, getLiveDeployment, appID)
-	var i Deployment
-	err := row.Scan(
-		&i.ID,
-		&i.AppID,
-		&i.Number,
-		&i.Status,
-		&i.SourceKey,
-		&i.SourceSha256,
-		&i.SourceSize,
-		&i.UploadExpiresAt,
-		&i.ImageDigest,
-		&i.CreatedBy,
-		&i.FailureReason,
-		&i.CancelRequestedAt,
-		&i.EnqueuedAt,
-		&i.CreatedAt,
-		&i.UploadingAt,
-		&i.QueuedAt,
-		&i.BuildingAt,
-		&i.BuiltAt,
-		&i.FailedAt,
-		&i.CancelledAt,
-		&i.SourceDeletedAt,
-		&i.ImageDeletedAt,
-		&i.Kind,
-		&i.ImageOfDeploymentID,
-		&i.RollbackTo,
-		&i.EnvSnapshotID,
-		&i.DeployingAt,
-		&i.LiveAt,
-		&i.SupersededAt,
-		&i.RolledBackAt,
-		&i.NookCause,
-	)
-	return i, err
-}
-
 const insertSecretKeyCheck = `-- name: InsertSecretKeyCheck :exec
 INSERT INTO secret_key_checks (version, check_value) VALUES ($1, $2)
 ON CONFLICT (version) DO NOTHING
@@ -659,6 +616,8 @@ UNION
 SELECT password_key_version FROM app_databases
 UNION
 SELECT password_key_version FROM app_db_servers
+UNION
+SELECT key_version FROM user_two_factor
 UNION
 SELECT backup_key_version FROM app_db_servers
 ORDER BY 1

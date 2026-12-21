@@ -682,7 +682,7 @@
               "name": "expires-in-days",
               "type": "int",
               "default": "0",
-              "usage": "expire after this many days (1-366; default: never)"
+              "usage": "expire after this many days (1-366; default: never, or when the CLI's own token expires)"
             },
             {
               "name": "name",

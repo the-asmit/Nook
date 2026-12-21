@@ -114,7 +114,7 @@ run-gateway: build env ## Run nook-gateway against the dev control plane (apps a
 	set -a; source ./.env; set +a; exec $(BIN_DIR)/nook-gateway
 
 .PHONY: run-agent
-run-agent: build env ## Run nook-agent for this machine against the dev stack (join it first; see README)
+run-agent: build env ## Run nook-agent for this machine against the dev stack (join it first; see DEVELOPMENT.md)
 	set -a; source ./.env; set +a; exec $(BIN_DIR)/nook-agent run
 
 .PHONY: run-server

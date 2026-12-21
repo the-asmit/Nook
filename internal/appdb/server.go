@@ -249,7 +249,7 @@ func (c *Controller) serverCertificate(_ *store.AppDbServer, addrs ...string) (c
 			names = append(names, a)
 		}
 	}
-	cert, err := c.CA.IssueServerCertificate(names, tlsTTL)
+	cert, err := c.CA.IssueDatabaseCertificate(names, tlsTTL)
 	if err != nil {
 		return "", "", time.Time{}, fmt.Errorf("issue the server certificate: %w", err)
 	}

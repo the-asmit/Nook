@@ -58,7 +58,7 @@ func (h *V1) createToken(c *gin.Context) {
 		d := time.Duration(*req.ExpiresInDays) * 24 * time.Hour
 		lifetime = &d
 	}
-	raw, tok, err := h.Tokens.CreateForUser(c.Request.Context(), principal(c).User.ID, clientIP(c), req.Name, lifetime)
+	raw, tok, err := h.Tokens.CreateForUser(c.Request.Context(), principal(c).User.ID, clientIP(c), req.Name, lifetime, principal(c).CredentialExpiresAt)
 	if err != nil {
 		writeError(c, h.Logger, err)
 		return

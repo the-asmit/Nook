@@ -5,6 +5,12 @@ SELECT * FROM user_passwords WHERE user_id = @user_id;
 INSERT INTO user_passwords (user_id, hash) VALUES (@user_id, @hash)
 ON CONFLICT (user_id) DO UPDATE SET hash = excluded.hash, updated_at = now();
 
+-- name: UpgradePasswordHash :execrows
+-- Replaces a hash with a stronger one of the same password, only if the
+-- password has not changed meanwhile. updated_at stays: it records changes
+-- of the password, which pending second-factor steps compare against.
+UPDATE user_passwords SET hash = @new_hash WHERE user_id = @user_id AND hash = @old_hash;
+
 -- name: DeletePassword :execrows
 DELETE FROM user_passwords WHERE user_id = @user_id;
 

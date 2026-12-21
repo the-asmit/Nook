@@ -148,6 +148,27 @@ func (q *Queries) TouchPassword(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const upgradePasswordHash = `-- name: UpgradePasswordHash :execrows
+UPDATE user_passwords SET hash = $1 WHERE user_id = $2 AND hash = $3
+`
+
+type UpgradePasswordHashParams struct {
+	NewHash string
+	UserID  uuid.UUID
+	OldHash string
+}
+
+// Replaces a hash with a stronger one of the same password, only if the
+// password has not changed meanwhile. updated_at stays: it records changes
+// of the password, which pending second-factor steps compare against.
+func (q *Queries) UpgradePasswordHash(ctx context.Context, arg UpgradePasswordHashParams) (int64, error) {
+	result, err := q.db.Exec(ctx, upgradePasswordHash, arg.NewHash, arg.UserID, arg.OldHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const useEmailToken = `-- name: UseEmailToken :one
 UPDATE email_tokens SET used_at = now()
 WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now()

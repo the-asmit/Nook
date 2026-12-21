@@ -69,8 +69,9 @@ func (r *Registry) Events(ctx context.Context, nodeID uuid.UUID, limit int32) ([
 	return evs, nil
 }
 
-// SetDraining marks a node as draining (the scheduler of a later stage
-// moves work off it and places nothing new on it) or undoes that. Health
+// SetDraining marks a node as draining (the leader's relocation pass moves
+// its instances to other nodes and the scheduler places nothing new on it)
+// or undoes that. Health
 // still applies: a draining node that stops heartbeating becomes suspect
 // and dead, and returns to draining when it recovers.
 func (r *Registry) SetDraining(ctx context.Context, actor audit.Actor, ref string, draining bool) (store.Node, error) {

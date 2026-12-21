@@ -34,7 +34,7 @@ func (c RedisClock) Now(ctx context.Context) (time.Time, error) {
 	return t, nil
 }
 
-// Redis keys. See docs/architecture.md for the full list.
+// Redis keys of node heartbeats.
 const (
 	// lastSeenKey is a sorted set: member = node ID, score = Unix
 	// milliseconds of the latest heartbeat.

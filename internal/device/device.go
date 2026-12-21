@@ -165,7 +165,7 @@ func (s *Service) Poll(ctx context.Context, deviceCode string) (Issued, error) {
 		case d.Status == store.DeviceStatusExpired:
 			outcome = ErrExpiredToken
 			return nil
-		case row.IsExpired && d.Status == store.DeviceStatusPending:
+		case row.IsExpired && (d.Status == store.DeviceStatusPending || d.Status == store.DeviceStatusApproved):
 			outcome = ErrExpiredToken
 			err = q.MarkDeviceAuthorizationExpired(ctx, d.ID)
 			if err != nil {
@@ -208,7 +208,15 @@ func (s *Service) Poll(ctx context.Context, deviceCode string) (Issued, error) {
 }
 
 // issue mints the API token for an approved request and marks it consumed.
+// An account disabled since the approval, or one at its token limit, gets
+// nothing.
 func (s *Service) issue(ctx context.Context, q *store.Queries, d *store.DeviceAuthorization) (Issued, error) {
+	if err := auth.ReserveToken(ctx, q, *d.UserID); err != nil {
+		if _, refused := apperr.As(err); refused {
+			return Issued{}, ErrAccessDenied
+		}
+		return Issued{}, err
+	}
 	expires := time.Now().Add(s.cfg.TokenTTL)
 	name := "CLI: " + d.ClientName
 	if utf8.RuneCountInString(name) > 100 {

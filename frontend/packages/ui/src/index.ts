@@ -1,5 +1,5 @@
 // Nook's design layer. Pages build from these components and the tokens in
-// styles.css (see DESIGN.md at the repository root).
+// styles.css.
 export * from "./Art";
 export * from "./Bar";
 export * from "./Brand";

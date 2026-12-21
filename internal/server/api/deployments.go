@@ -17,6 +17,7 @@ import (
 	"github.com/the-asmit/nook/internal/builds"
 	"github.com/the-asmit/nook/internal/objstore"
 	"github.com/the-asmit/nook/internal/store"
+	"github.com/the-asmit/nook/internal/workspace"
 )
 
 // BuildView is one build attempt.
@@ -309,7 +310,12 @@ func (h *V1) buildLog(c *gin.Context) {
 // output, "status" events when the deployment's status changes and a
 // final "end" event. The route is exempt from the request timeout.
 func (h *V1) followLog(c *gin.Context, detail *apps.Detail) {
-	ctx := c.Request.Context()
+	slug, appSlug, number := c.Param("slug"), c.Param("app"), detail.Deployment.Number
+	ctx, endAccess := h.whileAllowed(c, func(ctx context.Context, a workspace.Actor) error {
+		_, gerr := h.Apps.GetDeployment(ctx, a, slug, appSlug, number)
+		return gerr
+	})
+	defer endAccess()
 	write, stop := startSSE(c)
 	defer stop()
 	deadline := time.Now().Add(maxFollow)

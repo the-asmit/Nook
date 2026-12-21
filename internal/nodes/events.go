@@ -15,7 +15,8 @@ import (
 // Redis Pub/Sub channels. Names follow nook:<kind>:<subject>.
 const (
 	// EventsChannel carries every node state transition as an Event in
-	// JSON. The scheduler of a later stage subscribes to it.
+	// JSON, for anything that follows transitions live; node_events stays
+	// the record.
 	EventsChannel = "nook:events:nodes"
 	// ControlChannel tells every control-plane instance to act on a node,
 	// e.g. to disconnect a removed node's agent.

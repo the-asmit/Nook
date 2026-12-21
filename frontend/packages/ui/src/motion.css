@@ -1,5 +1,5 @@
 /*
- * Nook's motion and surface effects (DESIGN.md). Motion shows a change of
+ * Nook's motion and surface effects. Motion shows a change of
  * state, never decoration: enter with ease-out, leave faster with ease-in,
  * 150, 200 or 300 ms, transform and opacity only. Glow and gloss are used
  * sparingly: behind the page header, on focused panels, on floating layers

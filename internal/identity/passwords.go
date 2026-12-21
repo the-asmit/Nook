@@ -141,7 +141,7 @@ func (a *Accounts) checkPassword(ctx context.Context, email, pw string) (*store.
 		// The sign-in succeeds either way; the upgrade is tried again next time.
 		h, hashErr := password.Hash(pw)
 		if hashErr == nil {
-			hashErr = a.store.SetPassword(ctx, store.SetPasswordParams{UserID: user.ID, Hash: h})
+			_, hashErr = a.store.UpgradePasswordHash(ctx, store.UpgradePasswordHashParams{UserID: user.ID, NewHash: h, OldHash: stored.Hash})
 		}
 		if hashErr != nil {
 			a.logger.WarnContext(ctx, "upgrade a password hash", "user_id", user.ID.String(), "error", hashErr.Error())

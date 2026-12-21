@@ -3,6 +3,7 @@ import {
   ChevronsUpDown,
   Database,
   Icon,
+  IconButton,
   Mark,
   type LucideIcon,
   Menu,
@@ -216,15 +217,9 @@ export function Sidebar({
           <span className="flex-1 text-base font-semibold tracking-heading text-fg">Nook</span>
         )}
         {onToggle && !collapsed ? (
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-label="Collapse the sidebar"
-            title="Collapse the sidebar"
-            className="inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors duration-150 hover:bg-hover hover:text-fg"
-          >
+          <IconButton label="Collapse the sidebar" onClick={onToggle}>
             <Icon icon={PanelLeftClose} />
-          </button>
+          </IconButton>
         ) : null}
       </div>
       <div className={collapsed ? "px-2.5" : "px-3"}>

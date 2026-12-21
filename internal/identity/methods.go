@@ -91,9 +91,10 @@ func (s *Service) Link(ctx context.Context, userID uuid.UUID, ident *Identity, i
 }
 
 // Unlink removes one of a user's identities, unless it is their last
-// sign-in method. The user row is locked so two unlinks at once cannot
-// both pass the check.
-func (s *Service) Unlink(ctx context.Context, userID, identityID uuid.UUID, ip *netip.Addr) error {
+// sign-in method, and ends the user's other sessions (keep is the
+// caller's), so none opened with that identity outlives it. The user row
+// is locked so two unlinks at once cannot both pass the check.
+func (s *Service) Unlink(ctx context.Context, userID, identityID, keep uuid.UUID, ip *netip.Addr) error {
 	return s.store.InTx(ctx, func(q *store.Queries) error {
 		if _, err := q.LockUser(ctx, userID); err != nil {
 			return fmt.Errorf("lock the user: %w", err)
@@ -119,6 +120,9 @@ func (s *Service) Unlink(ctx context.Context, userID, identityID uuid.UUID, ip *
 		removed, err := q.DeleteUserIdentity(ctx, store.DeleteUserIdentityParams{ID: identityID, UserID: userID})
 		if err != nil {
 			return fmt.Errorf("unlink the identity: %w", err)
+		}
+		if err := endOtherSessions(ctx, q, userID, keep); err != nil {
+			return err
 		}
 		return audit.Record(ctx, q, &audit.Entry{
 			ActorID: &userID, IP: ip, Action: audit.ActionIdentityUnlink, TargetType: audit.TargetIdentity, TargetID: removed.ID.String(),

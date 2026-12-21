@@ -37,8 +37,10 @@ func NormalizeTokenName(name string) (string, error) {
 }
 
 // CreateForUser issues a named token for scripts and CI. A nil lifetime
-// means the token never expires.
-func (t *APITokens) CreateForUser(ctx context.Context, userID uuid.UUID, ip *netip.Addr, name string, lifetime *time.Duration) (string, store.ApiToken, error) {
+// means the token never expires. A non-nil notAfter caps the expiry: a
+// token created with an expiring token expires no later than it, so a
+// credential cannot extend itself.
+func (t *APITokens) CreateForUser(ctx context.Context, userID uuid.UUID, ip *netip.Addr, name string, lifetime *time.Duration, notAfter *time.Time) (string, store.ApiToken, error) {
 	name, err := NormalizeTokenName(name)
 	if err != nil {
 		return "", store.ApiToken{}, err
@@ -51,21 +53,16 @@ func (t *APITokens) CreateForUser(ctx context.Context, userID uuid.UUID, ip *net
 		e := time.Now().Add(*lifetime)
 		expires = &e
 	}
+	if notAfter != nil && (expires == nil || expires.After(*notAfter)) {
+		expires = notAfter
+	}
 	var (
 		raw string
 		tok store.ApiToken
 	)
 	err = t.store.InTx(ctx, func(q *store.Queries) error {
-		// The user row lock makes concurrent creates count one another.
-		if _, lockErr := q.LockUser(ctx, userID); lockErr != nil {
-			return fmt.Errorf("lock user: %w", lockErr)
-		}
-		n, countErr := q.CountActiveAPITokens(ctx, userID)
-		if countErr != nil {
-			return fmt.Errorf("count api tokens: %w", countErr)
-		}
-		if n >= MaxActiveTokens {
-			return apperr.Conflict("too_many_tokens", "you already have %d active tokens; revoke one first", MaxActiveTokens)
+		if slotErr := ReserveToken(ctx, q, userID); slotErr != nil {
+			return slotErr
 		}
 		raw, tok, err = t.Create(ctx, q, userID, name, expires)
 		if err != nil {
@@ -128,4 +125,26 @@ func Logout(ctx context.Context, s *store.Store, p *Principal, ip *netip.Addr) e
 			Metadata: map[string]any{"method": p.Method},
 		})
 	})
+}
+
+// ReserveToken locks the user's row for a new API token in q's
+// transaction and refuses one for a disabled account or past
+// MaxActiveTokens. The lock makes concurrent creates count one another and
+// orders them against a disable, which revokes tokens under the same lock.
+func ReserveToken(ctx context.Context, q *store.Queries, userID uuid.UUID) error {
+	user, err := q.LockUser(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("lock user: %w", err)
+	}
+	if user.DisabledAt != nil {
+		return apperr.ForbiddenCode("user_disabled", "this account is disabled")
+	}
+	n, err := q.CountActiveAPITokens(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("count api tokens: %w", err)
+	}
+	if n >= MaxActiveTokens {
+		return apperr.Conflict("too_many_tokens", "you already have %d active tokens; revoke one first", MaxActiveTokens)
+	}
+	return nil
 }

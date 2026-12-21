@@ -41,6 +41,9 @@ type pending struct {
 	// Purpose keeps an auth-host step from completing a Nook sign-in, and
 	// the other way round.
 	Purpose string `json:"purpose"`
+	// PasswordAt is when the password was last set: a step started with a
+	// password that has since been changed, reset or removed cannot finish.
+	PasswordAt time.Time `json:"password_at"`
 }
 
 func pendingKey(id string) string { return "nook:2fa:" + hex.EncodeToString(auth.Hash(id)) }
@@ -48,8 +51,13 @@ func pendingKey(id string) string { return "nook:2fa:" + hex.EncodeToString(auth
 // beginPending records a correct password and returns the ID for the
 // cookie; no session exists until the second factor is right.
 func (a *Accounts) beginPending(ctx context.Context, userID uuid.UUID, returnTo, purpose string) (string, error) {
+	stored, err := a.store.GetPassword(ctx, userID)
+	if err != nil {
+		return "", fmt.Errorf("read the password: %w", err)
+	}
 	id := auth.NewSecret()
-	data, err := json.Marshal(pending{UserID: userID.String(), ReturnTo: auth.SafeReturnPath(returnTo), Purpose: purpose})
+	data, err := json.Marshal(pending{UserID: userID.String(), ReturnTo: auth.SafeReturnPath(returnTo), Purpose: purpose,
+		PasswordAt: stored.UpdatedAt})
 	if err != nil {
 		return "", fmt.Errorf("encode the pending sign-in: %w", err)
 	}
@@ -114,6 +122,13 @@ func (a *Accounts) secondFactor(ctx context.Context, pendingID, code, purpose st
 	p, userID, err := a.loadPending(ctx, pendingID, purpose)
 	if err != nil {
 		return nil, pending{}, err
+	}
+	stored, err := a.store.GetPassword(ctx, userID)
+	if store.IsNotFound(err) || (err == nil && !stored.UpdatedAt.Equal(p.PasswordAt)) {
+		return nil, pending{}, ErrPendingNotFound
+	}
+	if err != nil {
+		return nil, pending{}, fmt.Errorf("read the password: %w", err)
 	}
 	key := userKey(userID)
 	if waitErr := a.attempt(ctx, backoffCode, key); waitErr != nil {

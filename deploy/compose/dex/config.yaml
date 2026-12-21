@@ -4,7 +4,7 @@
   It signs in three static users whose passwords come from .env (as
   bcrypt hashes, via hashFromEnv). Never use this configuration, or these
   users, outside a developer machine or CI. Production uses a real
-  provider such as Google (see docs/learn/01-identity.md).
+  provider such as Google.
 
   The Dex image renders this file with gomplate before starting, so the
   issuer and Nook's redirect URI come from the environment. The same file

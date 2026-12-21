@@ -101,14 +101,6 @@ func (s *Sessions) Authenticate(ctx context.Context, raw string) (*Principal, er
 	}, nil
 }
 
-// Revoke ends a session by ID. Revoking an already revoked session is a no-op.
-func (s *Sessions) Revoke(ctx context.Context, q *store.Queries, id uuid.UUID) error {
-	if _, err := q.RevokeSession(ctx, id); err != nil {
-		return fmt.Errorf("revoke session: %w", err)
-	}
-	return nil
-}
-
 // RevokeRaw ends the session identified by a raw token, if it exists. It
 // is used at sign-in to retire whatever session the browser had before.
 func (s *Sessions) RevokeRaw(ctx context.Context, q *store.Queries, raw string) error {

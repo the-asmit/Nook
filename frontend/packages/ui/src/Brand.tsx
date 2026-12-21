@@ -26,13 +26,3 @@ export function Mark({ size = 20, className = "" }: { size?: 20 | 24 | 28; class
     </svg>
   );
 }
-
-/** The mark with the name set beside it, tracked tight. */
-export function Wordmark({ className = "" }: { className?: string }) {
-  return (
-    <span className={`inline-flex items-center gap-2 ${className}`}>
-      <Mark />
-      <span className="text-base font-semibold tracking-heading text-fg">Nook</span>
-    </span>
-  );
-}

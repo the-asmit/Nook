@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -40,13 +41,16 @@ func (c *Controller) refuseRoot(ctx context.Context, dep *store.Deployment, app 
 	if dep.ImageDigest == nil {
 		return false, errors.New("built deployment without an image")
 	}
-	user, err := c.Images.ImageUser(ctx, apps.RepositoryName(app.WorkspaceID, app.ID), *dep.ImageDigest)
+	users, err := c.Images.ImageUsers(ctx, apps.RepositoryName(app.WorkspaceID, app.ID), *dep.ImageDigest)
 	if err != nil {
 		return false, fmt.Errorf("read the image's user: %w", err)
 	}
-	if !RunsAsRoot(user) {
+	// Any platform's image counts: the node runs the one of its own.
+	i := slices.IndexFunc(users, RunsAsRoot)
+	if i < 0 {
 		return false, nil
 	}
+	user := users[i]
 	if _, err := c.Store.FailBuilt(ctx, store.FailBuiltParams{ID: dep.ID, Reason: rootImageReason}); err != nil {
 		if store.IsNotFound(err) {
 			return true, nil // the status changed meanwhile

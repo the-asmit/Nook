@@ -74,13 +74,13 @@ NOOK_PKI_CA_PATH=/var/lib/nook-server/pki/ca.pem \
   bin/nook-server registry-cert --out /etc/nook/registry-tls --names registry.internal
 ```
 
-Mount the three files it writes (`tls.crt`, `tls.key`, `ca.crt`) into the registry container. Run the command
+Mount the four files it writes (`tls.crt`, `tls.key`, `ca.crt`, `token-ca.crt`) into the registry container. Run the command
 again before the certificate expires; it renews only when renewal is due.
 
 #### Its configuration
 
 Nook's registry is CNCF Distribution with its images in your object storage. Nook signs a short-lived token for
-every pull and push, scoped to one app's repository, so the registry only has to trust Nook's CA. The settings that
+every pull and push, scoped to one app's repository, so the registry only has to trust Nook's token CA (`token-ca.crt`), which signs nothing but those tokens. The settings that
 matter:
 
 ```yaml title="registry config.yml"
@@ -103,10 +103,10 @@ auth:
     realm: https://nook.invalid/registry/token # required, but unused: Nook hands out the tokens
     service: nook-registry # NOOK_REGISTRY_SERVICE
     issuer: nook # NOOK_REGISTRY_TOKEN_ISSUER
-    rootcertbundle: /certs/ca.crt
+    rootcertbundle: /certs/token-ca.crt
 ```
 
-Pass the storage keys as `REGISTRY_STORAGE_S3_ACCESSKEY` and `REGISTRY_STORAGE_S3_SECRETKEY`, and mount the three
+Pass the storage keys as `REGISTRY_STORAGE_S3_ACCESSKEY` and `REGISTRY_STORAGE_S3_SECRETKEY`, and mount the four
 files above at `/certs`.
 
 ### 4. The configuration

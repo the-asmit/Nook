@@ -658,7 +658,7 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Move the app database server to another node (planned)
+     * Move the app database server to another node
      * @description Shuts the server down cleanly, archives the WAL not yet archived,
      *     restores it on the target node from the backups (losing nothing)
      *     and re-points the apps. Apps cannot reach their databases meanwhile.

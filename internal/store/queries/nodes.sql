@@ -5,13 +5,19 @@ RETURNING *;
 
 -- name: ConsumeJoinToken :one
 -- Atomically uses one of the token's uses; no row means the token is
--- unknown, expired, revoked or used up, which callers must not distinguish.
+-- unknown, expired, revoked or used up, or its creator is no longer an
+-- enabled instance admin (a token is only as good as the authority that
+-- made it), which callers must not distinguish.
 UPDATE join_tokens
 SET uses = uses + 1, last_used_at = now()
 WHERE token_hash = @token_hash
   AND revoked_at IS NULL
   AND expires_at > now()
   AND uses < max_uses
+  AND EXISTS (
+    SELECT 1 FROM users u
+    WHERE u.id = join_tokens.created_by AND u.is_instance_admin AND u.disabled_at IS NULL
+  )
 RETURNING id;
 
 -- name: ListJoinTokens :many

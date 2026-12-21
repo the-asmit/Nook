@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/the-asmit/nook/internal/apps"
 	"github.com/the-asmit/nook/internal/ratelimit"
 	"github.com/the-asmit/nook/internal/rollout"
+	"github.com/the-asmit/nook/internal/workspace"
 )
 
 // RouteAppLogs streams app logs; it is exempt from the request timeout.
@@ -187,13 +189,21 @@ func (h *V1) appLogs(c *gin.Context) {
 		writeError(c, h.Logger, err)
 		return
 	}
+	slug, appSlug := c.Param("slug"), c.Param("app")
+	ctx, endAccess := h.whileAllowed(c, func(ctx context.Context, a workspace.Actor) error {
+		_, gerr := h.Apps.Get(ctx, a, slug, appSlug)
+		return gerr
+	})
+	defer endAccess()
 	write, stop := startSSE(c)
 	defer stop()
-	err = h.AppLogs.Stream(c.Request.Context(), &inst, opts, func(l rollout.LogLine) error {
+	err = h.AppLogs.Stream(ctx, &inst, opts, func(l rollout.LogLine) error {
 		return write("line", l)
 	})
 	end := map[string]string{"reason": "end of output"}
-	if err != nil {
+	if streamEnded(ctx) {
+		end["reason"] = "access to this app ended"
+	} else if err != nil {
 		var ae *apperr.Error
 		if errors.As(err, &ae) {
 			end["reason"] = ae.Message

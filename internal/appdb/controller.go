@@ -392,7 +392,11 @@ func (c *Controller) connect(ctx context.Context, s *store.AppDbServer) (*admin,
 	if err != nil {
 		return nil, fmt.Errorf("decrypt the server's password: %w", err)
 	}
-	return connectAdmin(ctx, c.adminHost(s), s.Port, string(pw), c.CA.Pool())
+	roots, err := c.CA.DatabasePool()
+	if err != nil {
+		return nil, err
+	}
+	return connectAdmin(ctx, c.adminHost(s), s.Port, string(pw), roots)
 }
 
 func validAddr(a string) bool {
