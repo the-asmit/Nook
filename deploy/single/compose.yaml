@@ -1,0 +1,170 @@
+# The services Nook needs on a single server: PostgreSQL, Redis, S3 storage
+# (MinIO) and the image registry with its garbage collection. setup.sh runs
+# this file; its values come from /etc/nook/services.env (generated secrets
+# and addresses), never from here.
+#
+# Nothing is reachable from outside: every port is published on loopback,
+# or, for the registry, on Docker's own bridge address, where build
+# containers reach it. The gateway serves the storage's buckets over HTTPS.
+# Images are pinned to a tag and its multi-arch digest.
+
+name: nook
+
+x-hardened: &hardened
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  postgres:
+    <<: *hardened
+    image: postgres:18.7-trixie@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+    environment:
+      POSTGRES_USER: nook
+      POSTGRES_DB: nook
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    ports: ["127.0.0.1:15432:5432"]
+    volumes:
+      # PostgreSQL 18 keeps its data in a version-specific subdirectory.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username=nook", "--dbname=nook", "--host=127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  redis:
+    <<: *hardened
+    image: redis:8.10.3-alpine3.23@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    # The password arrives in the environment and is written to a file in
+    # memory, so it is on no command line. Append-only persistence keeps
+    # queued work across restarts.
+    entrypoint: ["sh", "-c", 'umask 077; printf "requirepass %s\nappendonly yes\ndir /data\n" "$$REDISCLI_AUTH" > /tmp/redis.conf; exec docker-entrypoint.sh redis-server /tmp/redis.conf']
+    user: redis
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    ports: ["127.0.0.1:16379:6379"]
+    volumes: ["redis-data:/data"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  storage:
+    <<: *hardened
+    # Upstream MinIO no longer publishes images; this is Chainguard's build,
+    # which only has a moving tag, so the digest is the pin.
+    image: cgr.dev/chainguard/minio:latest@sha256:bd92a45b821c0d85772c607ed7b49693efe78b3ffffae301b5d1b0981660de22
+    command: ["server", "/data", "--certs-dir", "/certs"]
+    environment:
+      MINIO_ROOT_USER: nook-admin
+      MINIO_ROOT_PASSWORD: ${STORAGE_ADMIN_PASSWORD:?}
+      MINIO_BROWSER: "off"
+      SSL_CERT_DIR: /ca
+      # Only `mc ready`, which sends no credentials.
+      MC_HOST_local: https://127.0.0.1:9000
+    ports: ["127.0.0.1:19000:9000"]
+    volumes:
+      - storage-data:/data
+      - /etc/nook/storage-tls:/certs:ro
+      - /etc/nook/ca:/ca:ro
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # Run by setup.sh (docker compose run) to create buckets and accounts.
+  storage-admin:
+    image: cgr.dev/chainguard/minio:latest@sha256:bd92a45b821c0d85772c607ed7b49693efe78b3ffffae301b5d1b0981660de22
+    profiles: [setup]
+    entrypoint: ["mc", "--config-dir", "/tmp/mc", "--quiet"]
+    environment:
+      MC_HOST_nook: https://nook-admin:${STORAGE_ADMIN_PASSWORD:?}@storage:9000
+      SSL_CERT_DIR: /ca
+    volumes:
+      - ./storage:/policies:ro
+      - /etc/nook/ca:/ca:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  registry:
+    <<: *hardened
+    # Only its own certificate directory is mounted, readable by the user
+    # nook-server's certificates belong to.
+    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    user: ${REGISTRY_USER:?}
+    environment: &registry-environment
+      REGISTRY_STORAGE_S3_REGIONENDPOINT: https://storage:9000
+      REGISTRY_STORAGE_S3_ACCESSKEY: nook-registry
+      REGISTRY_STORAGE_S3_SECRETKEY: ${STORAGE_REGISTRY_SECRET:?}
+      SSL_CERT_FILE: /certs/ca.crt
+    ports: ["${DOCKER_ADDRESS:?}:15000:5000"]
+    volumes:
+      - ./registry/config.yml:/etc/distribution/config.yml:ro
+      - /etc/nook/registry-tls:/certs:ro
+    networks:
+      default:
+        ipv4_address: ${REGISTRY_ADDRESS:?}
+    depends_on:
+      storage: { condition: service_healthy }
+    read_only: true
+    # The image declares its data directory a volume; the images are in the
+    # storage, so it stays empty.
+    tmpfs: [/tmp, /var/lib/registry]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5001/debug/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  registry-gc:
+    <<: *hardened
+    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    user: ${REGISTRY_USER:?}
+    entrypoint: ["sh", "/etc/distribution/gc.sh"]
+    # As PID 1 the script's shell would ignore a stop.
+    init: true
+    # nook-server listens on the machine's loopback only.
+    network_mode: host
+    environment:
+      <<: *registry-environment
+      REGISTRY_STORAGE_S3_REGIONENDPOINT: https://127.0.0.1:19000
+      NOOK_REGISTRY_GC_SECRET: ${REGISTRY_GC_SECRET:?}
+      NOOK_CONTROL_PLANE_URL: https://127.0.0.1:3002
+      NOOK_REGISTRY_GC_INTERVAL: "3600"
+    volumes:
+      - ./registry/config.yml:/etc/distribution/config.yml:ro
+      - ./registry/gc.sh:/etc/distribution/gc.sh:ro
+      - /etc/nook/registry-tls:/certs:ro
+    depends_on:
+      registry: { condition: service_healthy }
+    read_only: true
+    tmpfs: [/tmp, /var/lib/registry]
+    cap_drop: [ALL]
+
+networks:
+  default:
+    name: nook-services
+    # A fixed subnet gives the registry a fixed address, the one private
+    # address the agent's firewall lets builds reach.
+    ipam:
+      config:
+        - subnet: ${SERVICES_SUBNET:?}
+
+volumes:
+  postgres-data:
+  redis-data:
+  storage-data:

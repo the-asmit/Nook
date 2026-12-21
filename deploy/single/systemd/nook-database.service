@@ -1,0 +1,20 @@
+# Installed by Nook's installer. Docker stops all containers at once, so when
+# the server shuts down the app database server could no longer archive its
+# last changes to the storage, and would wait two minutes before it is
+# killed. This stops it first, while the storage and the gateway in front of
+# it still run. The agent starts it again.
+[Unit]
+Description=Nook app databases (stops them cleanly before Docker and the storage)
+After=docker.service nook-server.service nook-gateway.service
+Before=nook-agent.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/bin/sh -c 'docker ps --quiet --filter label=nook.database | xargs -r docker stop --time 90'
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target
