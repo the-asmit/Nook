@@ -67,7 +67,7 @@ func TestReconciliationAfterAgentRestart(t *testing.T) {
 	}
 
 	cfg := agentConfigWith(t, r.agentState, nil)
-	runConfiguredAgent(t, &cfg, quietLogger)
+	runConfiguredAgent(t, &cfg, agentLogger(t, "restarted"))
 	eventually(t, time.Minute, "the stray container to be removed", func() bool {
 		_, err := d.ContainerInspect(ctx, stray.ID, client.ContainerInspectOptions{})
 		return err != nil

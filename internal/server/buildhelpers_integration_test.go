@@ -67,8 +67,8 @@ func (b *buildEnv) joinBuilder(name, grpcAddr string) *runningAgent {
 		b.agentState = state
 	}
 	cfg := agentConfigWith(b.t, state, b.agentOverrides)
-	a := runConfiguredAgent(b.t, &cfg, quietLogger)
-	eventually(b.t, 30*time.Second, name+" ready", func() bool { return b.nodeStatus(b.alice, name) == "ready" })
+	a := runConfiguredAgent(b.t, &cfg, agentLogger(b.t, name))
+	eventually(b.t, nodeReadyWithin, name+" ready", func() bool { return b.nodeStatus(b.alice, name) == "ready" })
 	return a
 }
 

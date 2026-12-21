@@ -129,7 +129,7 @@ func TestNodeDeathMovesAppsAndFencesTheOldOne(t *testing.T) {
 	// The node comes back: reconciliation removes the stale container and
 	// the route stays where it is.
 	cfg := agentConfigWith(t, r.agentState, r.agentOverrides)
-	runConfiguredAgent(t, &cfg, quietLogger)
+	runConfiguredAgent(t, &cfg, agentLogger(t, "restarted"))
 	eventually(t, time.Minute, "the stale container to be removed", func() bool {
 		return containerState(t, old.ContainerID) == "" && r.instance(old.ID).State == "stopped"
 	})

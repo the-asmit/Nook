@@ -473,7 +473,7 @@ func TestRestartCountSurvivesAgentRestarts(t *testing.T) {
 		t.Fatal("agent did not stop")
 	}
 	cfg := agentConfigWith(t, r.agentState, map[string]string{"NOOK_AGENT_RESTART_BACKOFF_MIN": "200ms", "NOOK_AGENT_RESTART_BACKOFF_MAX": "1s"})
-	r.agent = runConfiguredAgent(t, &cfg, quietLogger)
-	eventually(t, 30*time.Second, "the agent to reconnect", func() bool { return r.agent.Connected() })
+	r.agent = runConfiguredAgent(t, &cfg, agentLogger(t, "restarted"))
+	eventually(t, nodeReadyWithin, "the agent to reconnect", func() bool { return r.agent.Connected() })
 	crashAndWait(2)
 }

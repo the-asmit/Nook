@@ -116,7 +116,7 @@ func TestExpiredNodeJoinsAgainAsItself(t *testing.T) {
 		t.Fatal("rejoin not audited")
 	}
 	runAgent(t, state)
-	eventually(t, 30*time.Second, "the rejoined node ready", func() bool { return e.nodeStatus(alice, "expiring") == "ready" })
+	eventually(t, nodeReadyWithin, "the rejoined node ready", func() bool { return e.nodeStatus(alice, "expiring") == "ready" })
 
 	// The expired certificate's key cannot rejoin again (it was revoked),
 	// and the refused attempt leaves the token unused.

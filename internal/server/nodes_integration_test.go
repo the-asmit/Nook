@@ -41,7 +41,7 @@ func TestAgentJoinsConnectsAndIsInspected(t *testing.T) {
 		t.Fatalf("after join: %s", s)
 	}
 	a := runAgent(t, state)
-	eventually(t, 15*time.Second, "node ready", func() bool { return e.nodeStatus(alice, "worker-1") == "ready" })
+	eventually(t, nodeReadyWithin, "node ready", func() bool { return e.nodeStatus(alice, "worker-1") == "ready" })
 	if !a.Connected() {
 		t.Fatal("agent not connected")
 	}
@@ -305,7 +305,7 @@ func TestRemovedNodeIsCutOff(t *testing.T) {
 	token, caHash := e.joinToken(alice, nil)
 	state := joinAgent(t, e.primary.grpc, token, caHash, "doomed")
 	a := runAgent(t, state)
-	eventually(t, 15*time.Second, "agent connected", a.Connected)
+	eventually(t, nodeReadyWithin, "agent connected", a.Connected)
 
 	expectStatus(t, e.as(alice, http.MethodDelete, "/api/v1/nodes/doomed", nil), 204, "remove")
 	ok, err := a.exited(10 * time.Second)
