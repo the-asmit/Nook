@@ -22,7 +22,7 @@
 </p>
 
 Every team builds small tools: a leave tracker, an on-call rota, a dashboard over a database. They deserve
-better than a laptop under a desk and worse than a full platform team. Nook is the middle: one command turns a
+better than a laptop under a desk, but rarely justify a platform team. Nook sits in between: one command turns a
 folder into an app at a private address such as `https://leave-tracker--acme.apps.example.com`, which only the
 people you choose can open.
 
