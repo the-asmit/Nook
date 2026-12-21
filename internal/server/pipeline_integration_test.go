@@ -220,7 +220,7 @@ func TestSecretsStayOutOfLogs(t *testing.T) {
 	token, caHash := b.joinToken(b.alice, nil)
 	state := joinAgent(t, b.primary.grpc, token, caHash, "builder-1")
 	runAgentWith(t, state, slog.New(slog.NewJSONHandler(&agentLogs, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	eventually(t, 30*time.Second, "node ready", func() bool { return b.nodeStatus(b.alice, "builder-1") == "ready" })
+	eventually(t, nodeReadyWithin, "node ready", func() bool { return b.nodeStatus(b.alice, "builder-1") == "ready" })
 	b.createApp(b.alice, b.ws, "web")
 	n := b.deploy(b.alice, b.ws, "web", project(t, helloDockerfile("secret")))
 	b.waitStatus(b.alice, b.ws, "web", n, 3*time.Minute, "built")

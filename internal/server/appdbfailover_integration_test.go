@@ -131,7 +131,7 @@ func TestAppDatabaseFailoverAfterNodeDeath(t *testing.T) {
 
 	// The node returns: the old server is stopped (fenced), its volume kept.
 	cfg := agentConfigWith(t, d.agentState, d.agentOverrides)
-	runConfiguredAgent(t, &cfg, quietLogger)
+	runConfiguredAgent(t, &cfg, agentLogger(t, "restarted"))
 	eventually(t, time.Minute, "the old server to be stopped", func() bool {
 		s := d.servers()[0]
 		return s.State == "fenced" && s.StoppedAt != nil && containerState(t, "nook-db-"+gen1.ID.String()) != "running"

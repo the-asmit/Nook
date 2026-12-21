@@ -72,7 +72,7 @@ func TestDatabaseStartThatNeverRanLeavesNoVolume(t *testing.T) {
 		t.Fatal("the agent did not stop")
 	}
 	cfg := agentConfigWith(t, d.agentState, d.agentOverrides)
-	runConfiguredAgent(t, &cfg, quietLogger)
+	runConfiguredAgent(t, &cfg, agentLogger(t, "restarted"))
 	eventually(t, time.Minute, "the reconnected agent's leftover volume to be removed", func() bool {
 		return !volumeExists(t, leftover)
 	})

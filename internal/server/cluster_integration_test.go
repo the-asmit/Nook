@@ -85,7 +85,7 @@ func TestLeaderFailover(t *testing.T) {
 	alice := e.adminAlice()
 	token, caHash := e.joinToken(alice, nil)
 	ag := runAgent(t, joinAgent(t, b.grpc, token, caHash, "on-b"))
-	eventually(t, 15*time.Second, "agent connected to B", ag.Connected)
+	eventually(t, nodeReadyWithin, "agent connected to B", ag.Connected)
 	// Only the leader (A) runs the failure detector, so "ready" proves A
 	// sees heartbeats that arrived at B.
 	eventually(t, 10*time.Second, "A marks the node ready", func() bool { return e.nodeStatus(alice, "on-b") == "ready" })
@@ -134,7 +134,7 @@ func TestAgentReconnectsAfterRestart(t *testing.T) {
 	token, caHash := e.joinToken(alice, nil)
 	addr := e.primary.grpc
 	ag := runAgent(t, joinAgent(t, addr, token, caHash, "phoenix"))
-	eventually(t, 15*time.Second, "agent connected", ag.Connected)
+	eventually(t, nodeReadyWithin, "agent connected", ag.Connected)
 
 	e.primary.stop()
 	eventually(t, 10*time.Second, "agent notices the restart", func() bool { return !ag.Connected() })
@@ -322,7 +322,7 @@ func TestDrainAndUndrain(t *testing.T) {
 	alice := e.adminAlice()
 	token, caHash := e.joinToken(alice, nil)
 	runAgent(t, joinAgent(t, e.primary.grpc, token, caHash, "busy"))
-	eventually(t, 15*time.Second, "node ready", func() bool { return e.nodeStatus(alice, "busy") == "ready" })
+	eventually(t, nodeReadyWithin, "node ready", func() bool { return e.nodeStatus(alice, "busy") == "ready" })
 
 	expectStatus(t, e.as(alice, http.MethodPost, "/api/v1/nodes/busy/drain", nil), 200, "drain")
 	if s := e.nodeStatus(alice, "busy"); s != "draining" {

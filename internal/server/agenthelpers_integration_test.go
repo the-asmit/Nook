@@ -58,6 +58,39 @@ func (e *env) joinToken(admin user, body map[string]any) (token, caHash string) 
 
 var quietLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
 
+// nodeReadyWithin bounds how long a started agent may take to connect and
+// its node to become ready. Starting runs several helper containers (DNS
+// resolvers, firewall, the build check): seconds on an idle engine, much
+// longer on a CI runner whose engine is also building images or starting a
+// database server. The tests that wait are not about that speed.
+const nodeReadyWithin = 2 * time.Minute
+
+// agentLogger records an agent's log and prints it if the test fails: a
+// node that is not ready in time says nothing else about why.
+func agentLogger(t *testing.T, name string) *slog.Logger {
+	t.Helper()
+	rec := &syncBuffer{}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("log of agent %s:\n%s", name, rec.String())
+		}
+	})
+	return slog.New(slog.NewTextHandler(rec, nil))
+}
+
+// ensureAgentImages pulls the images the agent runs its own containers
+// from. The agent would pull them itself while starting, and the first test
+// on a new machine would time out on a slow download instead of on what it
+// tests.
+func ensureAgentImages(t *testing.T, cfg *agent.Config) {
+	t.Helper()
+	for _, image := range []string{cfg.FirewallImage, cfg.BuildImage} {
+		if err := testinfra.EnsureImage(context.Background(), image); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // joinAgent runs `nook-agent join` against the instance and returns the
 // agent's state directory.
 func joinAgent(t *testing.T, grpcAddr, token, caHash, name string) string {
@@ -160,7 +193,7 @@ func testChain() string {
 
 func runAgent(t *testing.T, stateDir string) *runningAgent {
 	t.Helper()
-	return runAgentWith(t, stateDir, quietLogger)
+	return runAgentWith(t, stateDir, agentLogger(t, stateDir))
 }
 
 func runAgentWith(t *testing.T, stateDir string, logger *slog.Logger) *runningAgent {
@@ -173,6 +206,7 @@ func runAgentWith(t *testing.T, stateDir string, logger *slog.Logger) *runningAg
 // removes its firewall chains.
 func runConfiguredAgent(t *testing.T, cfg *agent.Config, logger *slog.Logger) *runningAgent {
 	t.Helper()
+	ensureAgentImages(t, cfg)
 	a, err := agent.New(cfg, logger)
 	if err != nil {
 		t.Fatal(err)
