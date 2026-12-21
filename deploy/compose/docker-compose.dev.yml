@@ -55,7 +55,7 @@ services:
     # this is Chainguard's build from the MinIO source (amd64 + arm64).
     # Chainguard publishes only a moving "latest" tag for free, so the
     # digest is the pin.
-    image: cgr.dev/chainguard/minio:latest@sha256:bd92a45b821c0d85772c607ed7b49693efe78b3ffffae301b5d1b0981660de22
+    image: cgr.dev/chainguard/minio:latest@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
@@ -83,7 +83,7 @@ services:
 
   minio-init:
     # Creates the buckets once MinIO is up, then exits.
-    image: cgr.dev/chainguard/minio:latest@sha256:bd92a45b821c0d85772c607ed7b49693efe78b3ffffae301b5d1b0981660de22
+    image: cgr.dev/chainguard/minio:latest@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
     entrypoint: ["mc"]
     # mc keeps its config under /tmp: the root file system is read-only.
     command: ["--config-dir", "/tmp/mc", "mb", "--ignore-existing", "local/nook", "local/nook-registry"]
