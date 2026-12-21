@@ -103,7 +103,7 @@ services:
     <<: *hardened
     # Only its own certificate directory is mounted, readable by the user
     # nook-server's certificates belong to.
-    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
     user: ${REGISTRY_USER:?}
     environment: &registry-environment
       REGISTRY_STORAGE_S3_REGIONENDPOINT: https://storage:9000
@@ -132,7 +132,7 @@ services:
 
   registry-gc:
     <<: *hardened
-    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
     user: ${REGISTRY_USER:?}
     entrypoint: ["sh", "/etc/distribution/gc.sh"]
     # As PID 1 the script's shell would ignore a stop.
