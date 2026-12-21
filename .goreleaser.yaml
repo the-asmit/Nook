@@ -1,6 +1,11 @@
-# GoReleaser builds the `nook` CLI for every supported platform.
-#   make release-snapshot   builds everything into dist/ without publishing
-# The server, agent and gateway ship as container images instead (make docker-build).
+# GoReleaser builds a release's archives and checksums:
+#   nook_<version>_<os>_<arch>          the nook CLI (Linux, macOS, Windows)
+#   nook-server_<version>_linux_<arch>  everything a server needs: the four
+#                                       programs and deploy/single, which
+#                                       install.sh unpacks and runs
+# make release-snapshot builds everything into dist/ without publishing. A
+# pushed version tag runs .github/workflows/release.yml, which publishes it
+# with the container images.
 version: 2
 
 project_name: nook
@@ -8,9 +13,13 @@ project_name: nook
 before:
   hooks:
     - go mod verify
+    # nook-server embeds the dashboard.
+    - make frontend
+    - make release-files RELEASE_VERSION={{ .Version }}
 
 builds:
-  - id: nook
+  - &program
+    id: nook
     main: ./cmd/nook
     binary: nook
     env:
@@ -25,6 +34,26 @@ builds:
       - -X github.com/the-asmit/nook/internal/version.Commit={{ .FullCommit }}
       - -X github.com/the-asmit/nook/internal/version.BuildDate={{ .Date }}
     mod_timestamp: "{{ .CommitTimestamp }}"
+  - <<: *program
+    id: nook-server
+    main: ./cmd/nook-server
+    binary: nook-server
+    goos: [linux]
+  - <<: *program
+    id: nook-agent
+    main: ./cmd/nook-agent
+    binary: nook-agent
+    goos: [linux]
+  - <<: *program
+    id: nook-gateway
+    main: ./cmd/nook-gateway
+    binary: nook-gateway
+    goos: [linux]
+  # The CLI once more, for the server archive: with the first build in it,
+  # GoReleaser would make that archive for macOS and Windows too.
+  - <<: *program
+    id: nook-on-server
+    goos: [linux]
 
 archives:
   - id: nook
@@ -35,7 +64,32 @@ archives:
       - goos: windows
         formats: [zip]
     files:
+      - LICENSE
       - README.md
+  - id: nook-server
+    ids: [nook-on-server, nook-server, nook-agent, nook-gateway]
+    name_template: "nook-server_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    files:
+      - LICENSE
+      - README.md
+      - src: deploy/single/setup.sh
+        strip_parent: true
+      - src: deploy/single/compose.yaml
+        strip_parent: true
+      - src: deploy/single/storage/*
+        dst: storage
+        strip_parent: true
+      - src: deploy/single/systemd/*
+        dst: systemd
+        strip_parent: true
+      # The registry's configuration is the one development and the tests use.
+      - src: deploy/compose/registry/*
+        dst: registry
+        strip_parent: true
+      # Written by make release-files.
+      - src: bin/release/*
+        strip_parent: true
 
 checksum:
   name_template: "nook_{{ .Version }}_checksums.txt"
@@ -44,8 +98,41 @@ checksum:
 snapshot:
   version_template: "{{ incpatch .Version }}-snapshot+{{ .ShortCommit }}"
 
+# Keyless: the signature comes from the release workflow's own identity,
+# which install.sh checks where cosign is installed. The bundle holds the
+# certificate and the transparency log entry.
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args: [sign-blob, "--bundle=${signature}", --yes, "${artifact}"]
+    output: true
+
 changelog:
-  disable: true
+  use: github-native
 
 release:
-  disable: true
+  # v0.2.0-rc.1 and the like are marked as pre-releases, which
+  # install.sh's "latest" skips.
+  prerelease: auto
+  # A run that failed while uploading leaves a draft; the next run starts over.
+  replace_existing_draft: true
+  footer: |
+    Container images, for linux/amd64 and linux/arm64:
+
+    ```text
+    ghcr.io/the-asmit/nook-server:{{ .Version }}
+    ghcr.io/the-asmit/nook-gateway:{{ .Version }}
+    ghcr.io/the-asmit/nook-agent:{{ .Version }}
+    ghcr.io/the-asmit/nook-postgres:{{ .Version }}
+    ```
+
+    `nook_{{ .Version }}_checksums.txt` lists the SHA-256 checksum of every archive and is signed with
+    [cosign](https://docs.sigstore.dev/):
+
+    ```sh
+    cosign verify-blob --bundle nook_{{ .Version }}_checksums.txt.sigstore.json \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      --certificate-identity-regexp '^https://github.com/(?i:the-asmit/nook)/\.github/workflows/release\.yml@refs/tags/v' \
+      nook_{{ .Version }}_checksums.txt
+    ```

@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yml runs every check on the tagged commit before it publishes.
+  workflow_call:
 
 permissions:
   contents: read
@@ -29,6 +31,8 @@ jobs:
       - run: make lint
       - name: go.mod and go.sum are tidy
         run: go mod tidy -diff
+      - name: Installer and other shell scripts
+        run: make shell-lint
 
   generated:
     runs-on: ubuntu-24.04
@@ -125,7 +129,13 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: Build the CLI for every OS/arch (no publish)
+      # nook-server embeds the dashboard, so the archives need Node.js too.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build every release archive (no publish)
         run: make release-snapshot
 
   test:

@@ -1,0 +1,91 @@
+# Publishes a release when a version tag (v0.1.0, v0.2.0-rc.1) is pushed:
+# every check on the tagged commit first, then the container images to
+# ghcr.io, then the archives and signed checksums to GitHub Releases. The
+# release appears last, once everything it refers to can be downloaded.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write # create the release
+      packages: write # push the images
+      id-token: write # sign the checksums as this workflow (cosign, keyless)
+    env:
+      IMAGES: ghcr.io/the-asmit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The tag is a version of a commit on main
+        run: |
+          if ! printf '%s' "$GITHUB_REF_NAME" | grep -qE '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::$GITHUB_REF_NAME is not a version tag such as v0.1.0"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$GITHUB_REF_NAME does not point at a commit on main"
+            exit 1
+          fi
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      # No caches here: a published build uses nothing an earlier run left.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          package-manager-cache: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Sign in to ghcr.io
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push the images
+        run: >-
+          make docker-build DOCKER_OUTPUT=--push VERSION="$VERSION"
+          IMAGE="$IMAGES/nook-server"
+          AGENT_IMAGE="$IMAGES/nook-agent"
+          GATEWAY_IMAGE="$IMAGES/nook-gateway"
+          POSTGRES_IMAGE="$IMAGES/nook-postgres"
+      # Servers pull the images without an account. A package is private when
+      # it is first pushed, and only its owner can change that, by hand.
+      - name: Anyone can pull the images
+        run: |
+          anonymous=$(mktemp -d)
+          private=0
+          for name in nook-server nook-agent nook-gateway nook-postgres; do
+            if ! DOCKER_CONFIG="$anonymous" docker manifest inspect "$IMAGES/$name:$VERSION" > /dev/null; then
+              echo "::error::$IMAGES/$name cannot be pulled without signing in. Make the package public (your GitHub profile, Packages, $name, Package settings, Change visibility), then re-run the failed job."
+              private=1
+            fi
+          done
+          exit "$private"
+      - name: Publish the archives and signed checksums
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          reference="$IMAGES/nook-postgres:$VERSION"
+          digest=$(docker buildx imagetools inspect "$reference" --format '{{.Manifest.Digest}}')
+          NOOK_POSTGRES_IMAGE="$reference@$digest" make release
