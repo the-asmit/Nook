@@ -80,6 +80,8 @@ make frontend-check     # dashboard and design package: lint, types, tests, buil
 make test-e2e-ui        # dashboard end-to-end tests in Chromium on an installation of their own
 make website-layout     # the website's panels at four widths in both themes
 make vuln               # govulncheck
+make shell-lint         # shellcheck on the installer and the other shell scripts
+make release-snapshot   # every release archive, unpublished, into dist/
 ```
 
 After changing generated sources, regenerate and commit the output:
@@ -93,6 +95,28 @@ After changing generated sources, regenerate and commit the output:
 
 New migrations come from `make migrate-new name=<name>`; committed migrations are never edited. `make help` lists
 every target.
+
+## Releasing
+
+A release is a tag on `main`, pushed on its own:
+
+```sh
+git tag -a v0.2.0 -m "Nook v0.2.0"
+git push origin v0.2.0
+```
+
+`.github/workflows/release.yml` then runs every check on that commit, pushes the four images to ghcr.io, and
+publishes the archives with checksums signed by the workflow itself (cosign, keyless). A tag with a suffix, such as
+`v0.2.0-rc.1`, becomes a pre-release, which the installer only takes when asked with `--version`. If the workflow
+fails, fix the cause and re-run its failed jobs; nothing is visible on the releases page until all of it is ready.
+
+The installer is `deploy/install/install.sh`, which the website serves as `/install.sh` with its own address filled
+in (`frontend/website/site.config.mjs`). It runs `deploy/single/setup.sh` from the release. `NOOK_DOWNLOAD_URL`
+points it at another place with the same files, to try an unpublished build on a test server:
+
+```sh
+NOOK_DOWNLOAD_URL=http://mirror.internal/nook sh install.sh --version v0.2.0
+```
 
 ## Configuration
 

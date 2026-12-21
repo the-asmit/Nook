@@ -1,12 +1,88 @@
 ---
 title: Installation
-description: Run Nook on one Linux server, then add more servers as worker nodes. What each piece needs, and the commands to start them.
+description: One command sets up Nook on a Linux server with Docker. For more than one server, run the pieces yourself and add worker nodes.
 ---
 
-Nook is three programs and four services you already know. Today you build it from source; the one-line installer
-on the [install page](/install/) arrives with the first release and will automate the same steps.
+One command sets up all of Nook on a single Linux server. If you already run PostgreSQL, Redis and storage, or want
+worker nodes on several servers, [set up the pieces yourself](#set-up-the-pieces-yourself) instead.
 
-## What you need
+## One server, one command
+
+You need:
+
+- **A Linux server** with systemd, amd64 or arm64, and at least 2 GB of memory (4 GB to build apps comfortably). Give
+  Nook a server of its own: it uses ports 80 and 443, and its agent controls Docker.
+- **Docker Engine with the Compose plugin.** Docker Desktop and rootless Docker are not supported.
+- **Two DNS records** that point at the server, and ports 80 and 443 open to the internet so it can get certificates:
+  one for the dashboard (in these docs `{{dashboard}}`), and a wildcard for apps (`*.{{apps}}`).
+- **A way to sign in**: an SMTP server for email and password accounts, or Google, a GitHub App or an OpenID Connect
+  provider. See [Sign-in setup](/docs/sign-in/).
+
+Then, on the server:
+
+```sh
+{{install}}
+```
+
+It downloads the latest release, checks it against the release's checksums, and asks for the two domains, your email
+address and the sign-in settings. Then it generates every secret, starts PostgreSQL, Redis, the storage and the
+registry in Docker, runs Nook's own programs as systemd services, joins the server as the first node and prints the
+dashboard's address. Create the account with the email address you gave: it is the first administrator.
+
+### Options
+
+Options go after `sh -s --`:
+
+```sh
+{{install}} -s -- --version v0.1.0
+```
+
+| Option              | What it does                                                          |
+| ------------------- | --------------------------------------------------------------------- |
+| `--version VERSION` | Installs that version instead of the latest                           |
+| `--cli`             | Installs only the `nook` command (the default on macOS)               |
+| `--reconfigure`     | Asks every question again, starting from the current answers          |
+| `--uninstall`       | Removes Nook and keeps its data                                       |
+| `--purge`           | With `--uninstall`: also deletes every app, database, backup and user |
+| `--yes`             | With `--purge`: does not ask for confirmation                         |
+
+To install without questions, set the answers in the environment and add `NOOK_NONINTERACTIVE=1`:
+`NOOK_DASHBOARD_DOMAIN`, `NOOK_APPS_DOMAIN`, `NOOK_ADMIN_EMAIL`, `NOOK_AUTH_METHODS` and the settings of the sign-in
+method, named as in the [configuration reference](/docs/reference/configuration/).
+
+### Update, repair and change it
+
+Run the same command again. It keeps your answers, secrets and data, updates to the latest release and starts
+whatever is not running. Going back to an older version is not possible, because the database only migrates forward.
+The dashboard and apps are unreachable for a few seconds while the gateway restarts.
+
+Your own settings go into `/etc/nook/server.local.env`, `gateway.local.env` and `agent.local.env`, which the
+installer never touches. Restart the service after a change, for example `systemctl restart nook-server`.
+
+### What to back up
+
+Keep a copy of `/etc/nook` somewhere else. Without `/etc/nook/secrets.key`, sealed secrets and app database backups
+cannot be read. The rest of Nook's state is in `/var/lib/nook-server` and in Docker's volumes named `nook_*` and
+`nook-db-*`. Everything is on this one server, so back those up as well if losing the server must not lose the apps.
+
+### Check a release yourself
+
+The checksums of every release are signed with cosign by the workflow that built it. Where `cosign` is installed, the
+installer checks the signature too and stops if it is not valid.
+
+### What is where
+
+| What                                    | Where                                                                 |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| Configuration and secrets               | `/etc/nook`                                                           |
+| Nook's programs                         | `/usr/local/bin/nook`, `nook-server`, `nook-gateway` and `nook-agent` |
+| Their logs                              | `journalctl -u nook-server` (or `nook-gateway`, `nook-agent`)         |
+| PostgreSQL, Redis, storage and registry | `docker compose -p nook ps` and `docker compose -p nook logs`         |
+
+## Set up the pieces yourself
+
+Nook is three programs and four services you already know. This is the way to run them on several servers, or with
+services you already have. You need:
 
 - **Linux servers with Docker Engine**, amd64 or arm64. One server is enough to start; every server you add becomes
   a worker node that runs apps.
@@ -15,11 +91,9 @@ on the [install page](/install/) arrives with the first release and will automat
   backups.
 - **A container registry**: CNCF Distribution, set up for Nook's token authentication as shown
   [below](#3-the-registry).
-- **Two names in DNS**: one for the dashboard and API (in these docs `{{dashboard}}`), and an apps domain with a
-  wildcard record (`*.{{apps}}`) pointing at the gateway. A separate registrable domain for apps keeps their cookies
-  apart from the dashboard's.
-- **A way to sign in**: an OpenID Connect provider, Google, a GitHub App, or an SMTP server for email and password
-  accounts. See [Sign-in setup](/docs/sign-in/).
+- **Two names in DNS**: one for the dashboard and API, and an apps domain with a wildcard record pointing at the
+  gateway. A separate registrable domain for apps keeps their cookies apart from the dashboard's.
+- **A way to sign in**, as above.
 
 Outside development (`NOOK_ENV=production`) Nook refuses to start unless every connection uses TLS: the dashboard,
 Postgres, Redis, storage, the registry and the identity provider.
@@ -35,9 +109,19 @@ Postgres, Redis, storage, the registry and the identity provider.
 Agents always connect out to the control plane over gRPC with mutual TLS, so worker nodes need no open ports
 except for the gateway's traffic to apps on the private network.
 
-## Build the programs and images
+## Get the programs and images
 
-From a clone of the Nook source, with Go, Node.js and Docker installed:
+Every release has the four programs in `nook-server_<version>_linux_<arch>.tar.gz`, and these images for amd64 and
+arm64:
+
+```text title="Images"
+ghcr.io/the-asmit/nook-server:<version>
+ghcr.io/the-asmit/nook-gateway:<version>
+ghcr.io/the-asmit/nook-agent:<version>
+ghcr.io/the-asmit/nook-postgres:<version>
+```
+
+To build them from a clone of the source instead, with Go, Node.js and Docker installed:
 
 ```sh
 make build          # bin/nook-server, bin/nook, bin/nook-agent, bin/nook-gateway
@@ -45,10 +129,9 @@ make docker-build   # nook-server, nook-agent, nook-gateway and nook-postgres im
 ```
 
 The images are distroless and run as non-root users. `nook-postgres` is the image Nook uses for
-[app databases](/docs/concepts/databases/): push it to a registry your nodes can pull from and set
-`NOOK_APPDB_IMAGE` to it, pinned by digest. Leaving that variable empty turns app databases off.
+[app databases](/docs/concepts/databases/): set `NOOK_APPDB_IMAGE` to it, pinned by digest. Leaving that variable empty turns app databases off.
 
-## Start a single server
+## Start the control plane and gateway
 
 ### 1. The services
 
@@ -164,7 +247,7 @@ NOOK_GATEWAY_ACME_EMAIL=ops@your-company.example
 
 ### 7. The first node
 
-Sign in to the dashboard with a bootstrap admin address, then install the CLI on your machine and create a join
+Sign in to the dashboard with a bootstrap admin address, then install the CLI on your machine (`{{install}} -s -- --cli`) and create a join
 token:
 
 ```sh
@@ -183,6 +266,9 @@ The agent pins the CA by its hash and refuses to send the token anywhere else. J
 after an hour.
 
 ## Add worker nodes
+
+These steps are for an installation whose control plane other servers can reach. One set up by the installer listens
+for agents only on its own machine, so it stays a single server.
 
 Every node runs only Docker and `nook-agent`. On each new server:
 

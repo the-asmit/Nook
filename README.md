@@ -55,18 +55,19 @@ nook deploy        # pack, upload, build, release; ends with the app's address
 
 ## Quick install
 
-Nook runs on Linux servers with Docker, next to PostgreSQL, Redis, S3-compatible storage and a container
-registry. One server is enough to start; every server you add becomes a worker node.
+On a Linux server with Docker, with a DNS record for the dashboard and a wildcard record for apps pointing at it:
 
 ```sh
-git clone https://github.com/the-asmit/Nook.git nook && cd nook
-make build          # bin/nook-server, bin/nook-agent, bin/nook-gateway and the nook CLI
-make docker-build   # the same programs as distroless, non-root images
+curl -fsSL https://nook.example/install.sh | sh
 ```
 
-Then follow the [installation guide](https://nook.example/docs/installation/): it creates the master key,
-starts the control plane, joins your servers as worker nodes and puts the gateway in front. A one-line installer
-that automates the same steps comes with the first release.
+It asks for the two domains and how people sign in, verifies the release it downloads, generates the secrets,
+starts everything and prints the dashboard's address. Run it again to update or repair Nook; `sh -s -- --uninstall`
+removes it. For the CLI alone, on macOS or Linux, use `sh -s -- --cli`; for Windows, download it from the
+[releases](https://github.com/the-asmit/Nook/releases).
+
+The [installation guide](https://nook.example/docs/installation/) covers the options, and how to run the pieces
+yourself: several servers, or a PostgreSQL, Redis and storage you already have.
 
 ## Architecture at a glance
 
