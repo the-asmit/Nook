@@ -10,7 +10,7 @@ import { docsPlugin } from "./src/lib/markdown-docs.mjs";
 // A fully static site (no server): `npm run build` writes dist/. React
 // renders the design system's components to plain HTML at build time;
 // nothing is hydrated. Styles and scripts are separate files (no inline
-// code), so the site can run under a strict Content-Security-Policy; for
+// code; the pages' JSON-LD is data, which such a policy does not block), so the site can run under a strict Content-Security-Policy; for
 // the same reason code blocks are not highlighted (the highlighters write
 // inline styles).
 export default defineConfig({

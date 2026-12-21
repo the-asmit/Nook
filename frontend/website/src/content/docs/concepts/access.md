@@ -1,6 +1,7 @@
 ---
 title: Access modes
-description: Who can open an app. Three modes, plus grants by email for people inside or outside the workspace.
+seoTitle: "Put internal tools behind sign-in: access modes"
+description: "Deploy internal tools behind sign-in and choose who can open each one: the whole workspace, only its admins, or people you add by email."
 ---
 
 Every app is behind sign-in at the gateway. Before a request reaches the app, the gateway checks who the visitor is

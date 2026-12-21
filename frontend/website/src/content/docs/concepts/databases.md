@@ -1,6 +1,7 @@
 ---
 title: App databases and backups
-description: Give an app its own PostgreSQL database with one command. How the server is run, backed up, moved and restored.
+seoTitle: "PostgreSQL databases for apps, with backups"
+description: Give an app its own PostgreSQL database with one command. How the server is run, backed up, moved to another node and restored.
 ---
 
 An app that needs to keep data gets a PostgreSQL database of its own:

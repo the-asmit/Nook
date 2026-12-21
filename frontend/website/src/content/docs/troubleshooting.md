@@ -1,5 +1,6 @@
 ---
 title: Troubleshooting
+seoTitle: "Troubleshooting deploys, nodes and sign-in"
 description: The messages Nook shows when a deploy, a node or a visit goes wrong, what each one means, and how to fix it.
 ---
 

@@ -1,5 +1,6 @@
 ---
 title: Nodes and failover
+seoTitle: "Nodes and failover: when a server goes down"
 description: How Nook notices a worker node is gone and moves its apps, how to take a node out for maintenance, and how nodes are trusted.
 ---
 

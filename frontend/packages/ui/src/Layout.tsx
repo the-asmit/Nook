@@ -12,12 +12,15 @@ export function PageHeader({
   description,
   actions,
   meta,
+  titleAs: Title = "h1",
 }: {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   /** A status or figures shown next to the title. */
   meta?: ReactNode;
+  /** "p" where the page is only a picture of the dashboard, so it adds no heading of its own. */
+  titleAs?: "h1" | "p";
 }) {
   return (
     <header className="nook-glow mb-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
@@ -25,7 +28,7 @@ export function PageHeader({
           description keeps the full width instead of a narrow column. */}
       <div className="min-w-0 flex-[1_1_18rem]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="text-2xl font-semibold tracking-title text-fg">{title}</h1>
+          <Title className="text-2xl font-semibold tracking-title text-fg">{title}</Title>
           {meta}
         </div>
         {description ? (
@@ -46,6 +49,7 @@ export function Panel({
   children,
   tone = "default",
   flush = false,
+  titleAs: Title = "h2",
 }: {
   title?: ReactNode;
   /** An info button (Help) next to the title. */
@@ -56,6 +60,8 @@ export function Panel({
   tone?: "default" | "danger";
   /** Content touches the panel's edges (tables, lists). */
   flush?: boolean;
+  /** "p" in a picture of the dashboard, as for PageHeader. */
+  titleAs?: "h2" | "p";
 }) {
   return (
     <section
@@ -66,7 +72,7 @@ export function Panel({
           <div className="min-w-0">
             {title ? (
               <div className="flex items-center gap-1">
-                <h2 className="text-sm font-semibold text-fg">{title}</h2>
+                <Title className="text-sm font-semibold text-fg">{title}</Title>
                 {help}
               </div>
             ) : null}

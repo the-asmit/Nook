@@ -11,8 +11,10 @@ const docs = defineCollection({
   schema: z.object({
     /** The page title, also in the sidebar. */
     title: z.string().min(1).max(60),
+    /** The title in search results: what someone would search for (the site's name is added). */
+    seoTitle: z.string().min(18).max(53),
     /** One or two sentences: the lead under the title, search results and link previews. */
-    description: z.string().min(40).max(200),
+    description: z.string().min(100).max(160),
   }),
 });
 

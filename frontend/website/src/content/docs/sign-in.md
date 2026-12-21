@@ -1,5 +1,6 @@
 ---
 title: Sign-in setup
+seoTitle: "Set up sign-in with Google, GitHub or OIDC"
 description: Turn on email and password, Google, GitHub or any OpenID Connect provider, with the exact callback addresses each one needs.
 ---
 

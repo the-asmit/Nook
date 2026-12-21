@@ -23,6 +23,7 @@ import SleepScene from "../components/scenes/SleepScene.astro";
 import WorksWith from "../components/WorksWith.astro";
 import { docs } from "../content/links";
 import Base from "../layouts/Base.astro";
+import { siteDescription } from "../lib/seo";
 import { installCommand } from "../../site.config.mjs";
 
 const sky = {
@@ -32,11 +33,19 @@ const sky = {
 ---
 
 <Base
-  title="Nook"
-  description="Nook is a private cloud for your team's internal tools: deploy any app with a Dockerfile to servers you own, behind sign-in, asleep when idle and moved when a machine fails."
+  title="Nook: self-hosted private cloud for internal tools"
+  description={siteDescription}
 >
   <section class="relative isolate overflow-hidden" aria-labelledby="hero-title">
-    <img class="site-sky site-shot-light" src={sky.light.src} alt="" width="2400" height="1400" decoding="async" />
+    <img
+      class="site-sky site-shot-light"
+      src={sky.light.src}
+      alt=""
+      width="2400"
+      height="1400"
+      fetchpriority="high"
+      decoding="async"
+    />
     <img
       class="site-sky site-shot-dark"
       src={sky.dark.src}
@@ -49,8 +58,8 @@ const sky = {
     <div class="site-frame site-inner pt-16 sm:pt-24 sm:text-center">
       <h1 id="hero-title" class="site-h1 mx-auto max-w-3xl">A private cloud for your team's internal tools.</h1>
       <p class="site-copy mx-auto mt-6 max-w-2xl">
-        Run the apps your team builds on servers you own. Nook gives each one a private address behind sign-in, lets it
-        sleep when nobody is using it and moves it when a machine fails.
+        Nook is self-hosted: the apps your team builds run on servers you own. Each one gets a private address behind
+        sign-in, sleeps when nobody is using it and moves when a machine fails.
       </p>
       <div class="mt-9 flex flex-wrap gap-3 sm:justify-center">
         <a href="#install" class="site-pill site-pill-primary">Install Nook</a>
@@ -173,6 +182,7 @@ const sky = {
             Any app with a Dockerfile, on Linux servers with Docker. People sign in with Google, GitHub or any OpenID
             Connect provider.
           </p>
+          <a href={docs.heroku} class="site-more mt-6">Coming from Heroku? See how Nook compares</a>
         </div>
         <div class="mt-14">
           <WorksWith />

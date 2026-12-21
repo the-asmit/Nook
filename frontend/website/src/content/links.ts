@@ -17,6 +17,7 @@ export const docs = {
   security: "/docs/security/",
   troubleshooting: "/docs/troubleshooting/",
   faq: "/docs/faq/",
+  heroku: "/docs/heroku-alternative/",
   configuration: "/docs/reference/configuration/",
   cli: "/docs/reference/cli/",
 } as const;

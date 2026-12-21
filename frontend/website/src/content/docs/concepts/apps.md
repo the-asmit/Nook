@@ -1,5 +1,6 @@
 ---
 title: Apps
+seoTitle: "Apps: nook.toml, limits and app containers"
 description: An app is a container built from your Dockerfile, served at its own address. What nook.toml sets, what the app receives, and how it runs.
 ---
 

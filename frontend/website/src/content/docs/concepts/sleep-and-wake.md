@@ -1,5 +1,6 @@
 ---
 title: Sleep and wake
+seoTitle: "Sleep and wake: idle apps free their memory"
 description: Apps nobody is using stop and free their memory; the next request starts them again. How it decides, and what visitors see.
 ---
 

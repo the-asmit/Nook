@@ -37,6 +37,7 @@ export const nav: { title: string; links: NavLink[] }[] = [
       { href: docs.security },
       { href: docs.troubleshooting },
       { href: docs.faq },
+      { href: docs.heroku },
     ],
   },
   {

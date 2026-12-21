@@ -1,5 +1,6 @@
 ---
 title: Security model
+seoTitle: "Security model: how Nook isolates internal tools"
 description: What Nook trusts, what it does not, and how it keeps teams, secrets, builds and apps apart. Including the limits you should know about.
 ---
 

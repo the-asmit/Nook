@@ -9,6 +9,7 @@ import { Button, Icon, lampClass, PageHeader, Panel, type Phase, PhaseBar, Plus 
 export function AppsHeader() {
   return (
     <PageHeader
+      titleAs="p"
       title="Apps"
       description="The internal tools running in team, each at its own private address"
       actions={
@@ -42,6 +43,7 @@ function phases(at: At): Phase[] {
 export function DeployPanel() {
   return (
     <Panel
+      titleAs="p"
       title={
         <span>
           leave-tracker · Deployment{" "}

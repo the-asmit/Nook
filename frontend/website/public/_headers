@@ -1,0 +1,13 @@
+# Response headers on Cloudflare Pages.
+
+# File names in _astro change with their content, so browsers may keep them.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The docs search index is data for the search dialog, not a page.
+/search.json
+  X-Robots-Tag: noindex
+
+# The host's own copy of the site: only the real domain belongs in search results.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex

@@ -2,6 +2,7 @@
 // site.config.mjs: every address must come from its values, so changing the
 // domain is one edit. Local development addresses (localhost, 127.0.0.1)
 // are allowed: the terminal shows real output from a development install.
+// w3.org and schema.org name vocabularies (XML namespaces, structured data).
 // src/generated is not checked: it is the configuration and CLI reference
 // written from the Go code by tools/docgen (make website-ref-check), so its
 // addresses are the software's own defaults and examples, not the site's.
@@ -24,6 +25,8 @@ const local = (host) => host === "localhost" || host.endsWith(".localhost") || /
 // (RFC 2606 .example and .invalid, and .internal), which can never be a
 // real site.
 const reserved = (host) => /\.(example|invalid|internal)$/.test(host);
+
+const vocabulary = (host) => host.endsWith("w3.org") || host === "schema.org";
 
 const generated = join(root, "src", "generated");
 
@@ -49,7 +52,7 @@ for (const dir of ["src", "public"]) {
     for (const m of text.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) {
       const host = (m[1] ?? "").toLowerCase();
       if (text.startsWith("{{", (m.index ?? 0) + m[0].length)) continue;
-      if (!local(host) && !reserved(host) && !host.endsWith("w3.org"))
+      if (!local(host) && !reserved(host) && !vocabulary(host))
         problems.push(`${name}: names ${host}; take addresses from site.config.mjs`);
     }
   }
