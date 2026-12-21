@@ -23,7 +23,8 @@ export default defineConfig({
   server: { port: 4321, host: "127.0.0.1" },
   vite: {
     plugins: [tailwindcss()],
-    server: { strictPort: true },
+    // install.sh is part of the repository, outside the npm workspaces.
+    server: { strictPort: true, fs: { allow: ["../..", "../../../deploy/install"] } },
     build: { assetsInlineLimit: 0 },
   },
 });

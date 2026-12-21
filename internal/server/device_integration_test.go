@@ -3,6 +3,7 @@
 package server
 
 import (
+	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -127,6 +128,65 @@ func TestDeviceFlowDenied(t *testing.T) {
 	}
 	if !slices.Contains(e.auditActions(), "device.deny") {
 		t.Fatal("denial not audited")
+	}
+}
+
+var providerLink = regexp.MustCompile(`href="(/auth/login/oidc\?[^"]+)"`)
+
+// Approving a device hands out an API token, so it needs a sign-in from
+// the last ten minutes; signing in again leads back to the code.
+func TestDeviceApprovalNeedsARecentSignIn(t *testing.T) {
+	e := startEnv(t)
+	b := e.browser()
+	b.signIn(testinfra.DexAlice)
+	d := e.startDevice(t)
+	back := "/device?user_code=" + d.UserCode
+	wantReauth := func(what string, r response) {
+		t.Helper()
+		if r.url.Path != "/signin" || r.url.Query().Get("notice") != "reauth" || r.url.Query().Get("return_to") != back ||
+			!strings.Contains(r.body, "Sign in again to confirm it is you") {
+			t.Fatalf("%s with an old sign-in: %d at %s: %.300s", what, r.status, r.url, r.body)
+		}
+	}
+
+	// Just inside the limit the page opens; past it, neither the page nor
+	// a form left open on the screen gets anywhere.
+	e.exec("UPDATE sessions SET created_at = now() - interval '9 minutes'")
+	if r := send(t, b.c, newRequest(t, http.MethodGet, e.base+back, http.NoBody)); r.url.Path != "/device" || r.status != http.StatusOK {
+		t.Fatalf("page after nine minutes: %d at %s", r.status, r.url)
+	}
+	e.exec("UPDATE sessions SET created_at = now() - interval '11 minutes'")
+	page := send(t, b.c, newRequest(t, http.MethodGet, e.base+back, http.NoBody))
+	wantReauth("opening the page", page)
+	wantReauth("approving", b.postForm("/device/decision", url.Values{"user_code": {d.UserCode}, "decision": {"approve"}}, true))
+	if r := e.poll(d.DeviceCode); r.errorCode(t) != "authorization_pending" {
+		t.Fatalf("poll after the refused approval: %d %s", r.status, r.body)
+	}
+	if slices.Contains(e.auditActions(), "device.approve") {
+		t.Fatal("the refused approval was recorded")
+	}
+
+	m := providerLink.FindStringSubmatch(page.body)
+	if m == nil {
+		t.Fatalf("no way to sign in on the page: %.500s", page.body)
+	}
+	r := b.submitDex(b.openDexFormAt(html.UnescapeString(m[1])), testinfra.DexAlice)
+	if code := userCodeInPage.FindStringSubmatch(r.body); r.url.Path != "/device" || len(code) != 2 || code[1] != d.UserCode {
+		t.Fatalf("after signing in again: %d at %s", r.status, r.url)
+	}
+	if r := b.postForm("/device/decision", url.Values{"user_code": {d.UserCode}, "decision": {"approve"}}, true); !strings.Contains(r.body, "Device approved") {
+		t.Fatalf("approve after signing in again: %d %.300s", r.status, r.body)
+	}
+	e.allowNextPoll()
+	if r := e.poll(d.DeviceCode); r.status != http.StatusOK {
+		t.Fatalf("poll after approval: %d %s", r.status, r.body)
+	}
+
+	// Refusing a device never needs one.
+	other := e.startDevice(t)
+	e.exec("UPDATE sessions SET created_at = now() - interval '11 minutes'")
+	if r := b.postForm("/device/decision", url.Values{"user_code": {other.UserCode}, "decision": {"deny"}}, true); !strings.Contains(r.body, "Device denied") {
+		t.Fatalf("deny with an old sign-in: %d %.300s", r.status, r.body)
 	}
 }
 

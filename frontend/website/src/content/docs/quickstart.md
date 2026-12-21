@@ -4,7 +4,13 @@ description: Sign in from the CLI, deploy a folder with a Dockerfile, open it at
 ---
 
 This takes an installation with at least one ready node (see [Installation](/docs/installation/)) and the `nook`
-CLI on your machine. The example is a small Node.js app called `leave-tracker`; any language works, as long as there
+CLI on your machine:
+
+```sh
+{{install}} -s -- --cli
+```
+
+The example is a small Node.js app called `leave-tracker`; any language works, as long as there
 is a Dockerfile.
 
 ## 1. Sign in
@@ -13,7 +19,8 @@ is a Dockerfile.
 nook login https://{{dashboard}}
 ```
 
-The CLI shows a code and opens your browser; approve it there (signing in if needed) and the CLI saves an API token
+The CLI shows a code and opens your browser; approve it there (signing in again if your last
+sign-in is more than 10 minutes old) and the CLI saves an API token
 for this device. `nook whoami` shows who you are and `nook logout` revokes the token.
 
 Everyone has a personal workspace. To work with your team, create a workspace and make it the default:

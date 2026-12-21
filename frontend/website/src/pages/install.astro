@@ -6,39 +6,37 @@ import { docs } from "../content/links";
 import Base from "../layouts/Base.astro";
 
 const needs = [
-  ["A Linux server with Docker", "amd64 or arm64. One is enough to start; each server you add becomes a worker node."],
-  ["PostgreSQL and Redis", "Nook's own state, its queues and coordination. Use ones you already run, over TLS."],
-  ["S3-compatible storage", "MinIO, Cloudflare R2 or similar, for source archives, build logs and database backups."],
-  ["Two domain names", "One for the dashboard, and an apps domain with a wildcard record pointing at the gateway."],
-  ["A way to sign in", "An OpenID Connect provider, Google, a GitHub App, or an SMTP server for email accounts."],
+  ["A Linux server", "amd64 or arm64 with systemd, at least 2 GB of memory, and nothing else on ports 80 and 443."],
+  ["Docker Engine", "With the Compose plugin. PostgreSQL, Redis, the storage and the registry run in it."],
+  ["Two DNS records", "One for the dashboard, and a wildcard for apps. Both point at the server."],
+  ["A way to sign in", "An SMTP server for email accounts, or Google, a GitHub App or an OpenID Connect provider."],
 ];
 ---
 
 <Base
   title="Install"
-  description="Install Nook on your own Linux servers: the install command, what a server needs, and how to install from source today."
+  description="Install Nook on your own Linux servers: the install command, what the server needs, and what the command does."
 >
   <div class="site-framed">
     <section class="site-frame site-inner site-section">
       <p class="text-sm text-muted">Install</p>
       <h1 class="site-h1 mt-3 max-w-3xl">Run Nook on your own servers</h1>
       <p class="site-copy mt-5 max-w-2xl">
-        Start with one Linux server with Docker, and add servers when you need them.
+        One command sets up everything on a Linux server with Docker, and prints your dashboard's address.
       </p>
       <div class="mt-10 max-w-2xl">
         <CopyCommand command={installCommand} label="Copy the install command" />
       </div>
       <p class="mt-4 max-w-2xl text-sm leading-6 text-secondary">
-        The install script is published with Nook's first release. Until then, install from source: the{" "}
-        <a class="text-link underline decoration-line-strong underline-offset-4 hover:decoration-current" href={docs.installation}
-          >installation guide</a
-        > has every step, and the script will automate the same ones.
+        It asks for your domains and sign-in settings, checks the download against its checksum, and is safe to run
+        again. For the <code class="font-mono">nook</code> command alone, on macOS or Linux, add{" "}
+        <code class="font-mono">-s -- --cli</code>.
       </p>
     </section>
     <Rule />
     <section class="site-frame site-inner site-section" aria-labelledby="needs-title">
-      <h2 id="needs-title" class="site-h2">What a server needs</h2>
-      <ul class="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+      <h2 id="needs-title" class="site-h2">What the server needs</h2>
+      <ul class="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
         {
           needs.map(([title, text]) => (
             <li class="border-t border-line pt-5">
@@ -49,8 +47,8 @@ const needs = [
         }
       </ul>
       <p class="site-copy mt-12 max-w-2xl">
-        Outside development every connection uses TLS, and Nook refuses to start otherwise. Worker nodes need no open
-        ports to the internet: their agents connect out to the control plane.
+        To use a PostgreSQL, Redis or storage you already run, or to spread apps over several servers, set up the pieces
+        yourself. The installation guide has both ways.
       </p>
       <div class="mt-8 flex flex-wrap gap-x-8 gap-y-3">
         <a href={docs.installation} class="site-more">Read the installation guide</a>

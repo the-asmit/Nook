@@ -1,0 +1,39 @@
+# Installed by Nook's installer; its settings are in /etc/nook/server.env and,
+# for your own changes, /etc/nook/server.local.env.
+[Unit]
+Description=Nook control plane
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+StartLimitIntervalSec=0
+
+[Service]
+User=nook-server
+Group=nook-server
+EnvironmentFile=/etc/nook/server.env
+EnvironmentFile=-/etc/nook/server.local.env
+ExecStart=/usr/local/bin/nook-server
+Restart=always
+RestartSec=3
+TimeoutStopSec=60
+StateDirectory=nook-server
+StateDirectoryMode=0700
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

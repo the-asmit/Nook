@@ -36,5 +36,8 @@ export const author = {
   linkedin: "https://www.linkedin.com/in/asmit-nayan/",
 };
 
+/** The GitHub repository releases are published in; install.sh downloads from it. */
+export const releasesRepository = "the-asmit/nook";
+
 /** The one-line install command shown on the site. */
 export const installCommand = `curl -fsSL ${siteURL}/install.sh | sh`;

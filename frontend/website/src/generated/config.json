@@ -1060,6 +1060,11 @@
               "description": "The TLS-terminating proxies (proxy mode) whose X-Forwarded-For the gateway believes."
             },
             {
+              "name": "NOOK_GATEWAY_SITES",
+              "type": "list",
+              "description": "More hosts the gateway serves, comma-separated host[/path]=url: a request for the host (and below the path) goes to that service as it is, with no visitor sign-in. A single server uses it to put the dashboard and the object storage on the same ports as its apps. In files mode the certificate must cover them."
+            },
+            {
               "name": "NOOK_GATEWAY_OPS_ADDR",
               "type": "string",
               "default": "127.0.0.1:9102",

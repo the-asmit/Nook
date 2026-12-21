@@ -37,16 +37,41 @@ func (h *Handlers) devicePage(c *gin.Context) {
 	if p == nil {
 		return
 	}
-	code := c.Query("user_code")
-	if norm, err := auth.NormalizeUserCode(code); err == nil {
-		code = auth.FormatUserCode(norm)
-	} else {
-		code = ""
+	// Asked for here, so that nobody types a code and confirms a device
+	// only to be sent to sign in again at the end.
+	if !h.requireRecentSignIn(c, p, c.Query("user_code")) {
+		return
 	}
+	code := tidyUserCode(c.Query("user_code"))
 	h.render(c, http.StatusOK, "device", devicePage{
 		pageData: pageData{Title: "Connect a device", User: &p.User, CSRFToken: p.CSRFToken},
 		UserCode: code,
 	})
+}
+
+// tidyUserCode returns typed the way codes are shown, or "" when it cannot
+// be a code.
+func tidyUserCode(typed string) string {
+	norm, err := auth.NormalizeUserCode(typed)
+	if err != nil {
+		return ""
+	}
+	return auth.FormatUserCode(norm)
+}
+
+// requireRecentSignIn guards approving a device: it hands out an API token
+// with full access to the account, so an old session left open is not
+// enough. It sends the browser to sign in again and back to the code.
+func (h *Handlers) requireRecentSignIn(c *gin.Context, p *auth.Principal, typed string) bool {
+	if p.SignedInRecently(time.Now()) {
+		return true
+	}
+	back := "/device"
+	if code := tidyUserCode(typed); code != "" {
+		back += "?user_code=" + urlQueryEscape(code)
+	}
+	c.Redirect(http.StatusSeeOther, "/signin?notice=reauth&return_to="+urlQueryEscape(back))
+	return false
 }
 
 // allowCodeAttempt applies the per-user rate limit and renders the error
@@ -86,7 +111,8 @@ func (h *Handlers) deviceLookup(c *gin.Context) {
 	})
 }
 
-// deviceDecision records the approve/deny decision.
+// deviceDecision records the approve/deny decision. Approving needs a
+// recent sign-in.
 func (h *Handlers) deviceDecision(c *gin.Context) {
 	p := h.requireUser(c)
 	if p == nil || !h.csrfOK(c, p) || !h.allowCodeAttempt(c, p) {
@@ -98,6 +124,10 @@ func (h *Handlers) deviceDecision(c *gin.Context) {
 		return
 	}
 	typed := c.PostForm("user_code")
+	// Refusing a device takes nothing more than being signed in.
+	if decision == "approve" && !h.requireRecentSignIn(c, p, typed) {
+		return
+	}
 	d, err := h.Devices.Decide(c.Request.Context(), p.User.ID, clientIP(c), typed, decision == "approve")
 	if err != nil {
 		h.deviceError(c, p, typed, err)

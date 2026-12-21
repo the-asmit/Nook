@@ -19,17 +19,18 @@ WHERE token_hash = $1
   AND revoked_at IS NULL
   AND expires_at > now()
   AND uses < max_uses
-  AND EXISTS (
+  AND (operator OR EXISTS (
     SELECT 1 FROM users u
     WHERE u.id = join_tokens.created_by AND u.is_instance_admin AND u.disabled_at IS NULL
-  )
+  ))
 RETURNING id
 `
 
 // Atomically uses one of the token's uses; no row means the token is
 // unknown, expired, revoked or used up, or its creator is no longer an
 // enabled instance admin (a token is only as good as the authority that
-// made it), which callers must not distinguish.
+// made it; an operator's token has no account behind it), which callers
+// must not distinguish.
 func (q *Queries) ConsumeJoinToken(ctx context.Context, tokenHash []byte) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, consumeJoinToken, tokenHash)
 	var id uuid.UUID
@@ -40,7 +41,7 @@ func (q *Queries) ConsumeJoinToken(ctx context.Context, tokenHash []byte) (uuid.
 const createJoinToken = `-- name: CreateJoinToken :one
 INSERT INTO join_tokens (token_hash, prefix, created_by, expires_at, max_uses)
 VALUES ($1, $2, $3, now() + make_interval(secs => $4::float8), $5)
-RETURNING id, token_hash, prefix, created_by, created_at, expires_at, max_uses, uses, last_used_at, revoked_at
+RETURNING id, token_hash, prefix, created_by, created_at, expires_at, max_uses, uses, last_used_at, revoked_at, operator
 `
 
 type CreateJoinTokenParams struct {
@@ -71,6 +72,7 @@ func (q *Queries) CreateJoinToken(ctx context.Context, arg CreateJoinTokenParams
 		&i.Uses,
 		&i.LastUsedAt,
 		&i.RevokedAt,
+		&i.Operator,
 	)
 	return i, err
 }
@@ -145,6 +147,37 @@ func (q *Queries) CreateNode(ctx context.Context, arg CreateNodeParams) (Node, e
 		&i.DbPublishAddress,
 		&i.DbPort,
 		&i.DbUnavailableReason,
+	)
+	return i, err
+}
+
+const createOperatorJoinToken = `-- name: CreateOperatorJoinToken :one
+INSERT INTO join_tokens (token_hash, prefix, operator, expires_at, max_uses)
+VALUES ($1, $2, true, now() + make_interval(secs => $3::float8), 1)
+RETURNING id, token_hash, prefix, created_by, created_at, expires_at, max_uses, uses, last_used_at, revoked_at, operator
+`
+
+type CreateOperatorJoinTokenParams struct {
+	TokenHash  []byte
+	Prefix     string
+	TtlSeconds float64
+}
+
+func (q *Queries) CreateOperatorJoinToken(ctx context.Context, arg CreateOperatorJoinTokenParams) (JoinToken, error) {
+	row := q.db.QueryRow(ctx, createOperatorJoinToken, arg.TokenHash, arg.Prefix, arg.TtlSeconds)
+	var i JoinToken
+	err := row.Scan(
+		&i.ID,
+		&i.TokenHash,
+		&i.Prefix,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.MaxUses,
+		&i.Uses,
+		&i.LastUsedAt,
+		&i.RevokedAt,
+		&i.Operator,
 	)
 	return i, err
 }
@@ -319,7 +352,7 @@ func (q *Queries) InsertNodeEvent(ctx context.Context, arg InsertNodeEventParams
 }
 
 const listJoinTokens = `-- name: ListJoinTokens :many
-SELECT id, token_hash, prefix, created_by, created_at, expires_at, max_uses, uses, last_used_at, revoked_at FROM join_tokens
+SELECT id, token_hash, prefix, created_by, created_at, expires_at, max_uses, uses, last_used_at, revoked_at, operator FROM join_tokens
 WHERE id < $1
   AND (revoked_at IS NULL OR revoked_at > now() - interval '1 day')
   AND expires_at > now() - interval '1 day'
@@ -353,6 +386,7 @@ func (q *Queries) ListJoinTokens(ctx context.Context, arg ListJoinTokensParams) 
 			&i.Uses,
 			&i.LastUsedAt,
 			&i.RevokedAt,
+			&i.Operator,
 		); err != nil {
 			return nil, err
 		}
@@ -633,7 +667,7 @@ func (q *Queries) RemoveNode(ctx context.Context, id uuid.UUID) error {
 const revokeJoinToken = `-- name: RevokeJoinToken :one
 UPDATE join_tokens SET revoked_at = now()
 WHERE id = $1 AND revoked_at IS NULL
-RETURNING id, token_hash, prefix, created_by, created_at, expires_at, max_uses, uses, last_used_at, revoked_at
+RETURNING id, token_hash, prefix, created_by, created_at, expires_at, max_uses, uses, last_used_at, revoked_at, operator
 `
 
 func (q *Queries) RevokeJoinToken(ctx context.Context, id uuid.UUID) (JoinToken, error) {
@@ -650,6 +684,7 @@ func (q *Queries) RevokeJoinToken(ctx context.Context, id uuid.UUID) (JoinToken,
 		&i.Uses,
 		&i.LastUsedAt,
 		&i.RevokedAt,
+		&i.Operator,
 	)
 	return i, err
 }

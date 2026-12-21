@@ -197,7 +197,7 @@ func (g *Gateway) Serve(ctx context.Context) error {
 		go func() { errs <- srv.Serve(g.listeners[i]) }()
 	}
 	go func() { errs <- g.ops.Serve(g.opsLn) }()
-	g.logger.InfoContext(ctx, "nook-gateway is serving", "mode", g.cfg.TLSMode, "addrs", fmt.Sprint(g.Addrs()), "ops", g.opsLn.Addr().String())
+	g.logger.InfoContext(ctx, "nook-gateway is serving", "mode", g.cfg.TLSMode, "addrs", fmt.Sprint(g.Addrs()), "sites", g.handler.siteHosts(), "ops", g.opsLn.Addr().String())
 
 	var runErr error
 	select {

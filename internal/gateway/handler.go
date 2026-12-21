@@ -65,9 +65,11 @@ type handler struct {
 	trusted  []netip.Prefix
 	appProxy *httputil.ReverseProxy
 	cpProxy  *httputil.ReverseProxy
-	conns    *connTracker
-	m        *metrics
-	logger   *slog.Logger
+	// sites are the fixed hosts (NOOK_GATEWAY_SITES).
+	sites  map[string][]*site
+	conns  *connTracker
+	m      *metrics
+	logger *slog.Logger
 	// waker holds requests for sleeping apps until they wake.
 	waker *waker
 	// wakePageAfter is how long a browser's page load is held before it
@@ -90,6 +92,10 @@ type identity struct {
 
 func newHandler(cfg *Config, tbl *table, cp *controlPlane, m *metrics, conns *connTracker, logger *slog.Logger) (*handler, error) {
 	trusted, err := cfg.trustedProxies()
+	if err != nil {
+		return nil, err
+	}
+	sites, err := cfg.parseSites()
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +129,7 @@ func newHandler(cfg *Config, tbl *table, cp *controlPlane, m *metrics, conns *co
 		FlushInterval: -1, // stream responses (SSE) as they come
 		ErrorHandler:  h.upstreamError,
 	}
+	h.sites = h.newSites(sites, transport)
 	h.cpProxy = &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(cpURL)
@@ -194,7 +201,7 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(context.WithValue(r.Context(), requestIDKey, id))
 	w := &statusWriter{ResponseWriter: rw, h: h}
 	w.Header().Set(headerRequestID, id)
-	host := strings.ToLower(strings.TrimSuffix(routes.StripPort(r.Host), "."))
+	host := requestHost(r)
 	label := "-"
 	defer func() { //nolint:contextcheck // logs on the request's own context.
 		status := w.status
@@ -213,6 +220,13 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		h.m.limited.WithLabelValues("ip").Inc()
 		w.Header().Set("Retry-After", "1")
 		page(w, r, http.StatusTooManyRequests, "Too many requests", "Slow down and try again in a moment.", nil)
+		return
+	}
+	if h.knownSite(host) {
+		// No body limit here: the service behind it has its own (source
+		// archives are larger than an app's requests may be).
+		label = siteLabel(host)
+		h.serveSite(w, r, host)
 		return
 	}
 	if host == h.authHost {

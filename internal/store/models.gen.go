@@ -1059,6 +1059,7 @@ type JoinToken struct {
 	Uses       int32
 	LastUsedAt *time.Time
 	RevokedAt  *time.Time
+	Operator   bool
 }
 
 type Membership struct {

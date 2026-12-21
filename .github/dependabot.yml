@@ -34,6 +34,6 @@ updates:
       interval: weekly
 
   - package-ecosystem: docker-compose
-    directory: /deploy/compose
+    directories: [/deploy/compose, /deploy/single]
     schedule:
       interval: weekly

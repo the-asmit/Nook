@@ -71,7 +71,7 @@ func (h *Handlers) providers(returnTo string) []providerButton {
 
 // signinNotices are the messages a link to /signin can ask for.
 var signinNotices = map[string]string{
-	"reauth":   "Sign in again to confirm it is you. Some account changes need a sign-in from the last 10 minutes.",
+	"reauth":   "Sign in again to confirm it is you. Connecting a device and some account changes need a sign-in from the last 10 minutes.",
 	"verified": "Your email address is verified. Sign in to continue.",
 	"reset":    "Your password was changed and you were signed out everywhere. Sign in with the new password.",
 }

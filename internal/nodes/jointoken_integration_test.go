@@ -54,3 +54,35 @@ func TestJoinTokensEndWithTheirCreatorsAuthority(t *testing.T) {
 		t.Fatalf("joined as %q", node.Name)
 	}
 }
+
+// A token made on the control plane's machine needs no admin account, is
+// recorded, and works once.
+func TestOperatorJoinTokenJoinsOneNode(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	token, err := CreateOperatorJoinToken(ctx, f.registry.store, 10*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	join := func(name string) error {
+		key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		csr, _ := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+		_, err := f.registry.Join(ctx, &JoinRequest{Token: token, CSR: csr, Name: name, Info: Info{Hostname: name}})
+		return err
+	}
+	if err := join("first"); err != nil {
+		t.Fatalf("join: %v", err)
+	}
+	if e, ok := apperr.As(join("second")); !ok || e.Kind != apperr.KindUnauthenticated {
+		t.Fatalf("second join = %v, want the invalid-token refusal", e)
+	}
+	var n int
+	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action = 'join_token.create' AND actor_user_id IS NULL AND metadata->>'operator' = 'true'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("audit entries = %d (%v), want 1", n, err)
+	}
+	for _, ttl := range []time.Duration{0, time.Second, MaxJoinTokenTTL + time.Second} {
+		if _, err := CreateOperatorJoinToken(ctx, f.registry.store, ttl); err == nil {
+			t.Errorf("a lifetime of %s was accepted", ttl)
+		}
+	}
+}

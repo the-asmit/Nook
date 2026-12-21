@@ -51,6 +51,7 @@ PROTOC_PLUGINS := $(BIN_DIR)/protoc-plugins-$(PROTOC_GEN_GO_VERSION)-$(PROTOC_GE
 BREAKING_REF ?= main
 
 REDOCLY_IMAGE := redocly/cli:2.76.0@sha256:bd2a1637e39de2d7fc403b3a114b6f8ecbb7edcb6f814516c79b38be409747e9
+SHELLCHECK_IMAGE := koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/docker-compose.dev.yml
 
@@ -247,9 +248,30 @@ sqlc-check: $(SQLC) ## Fail if the generated sqlc code is stale (used by CI)
 openapi-lint: ## Validate api/openapi.yaml against OpenAPI 3.1 (Redocly CLI in Docker)
 	docker run --rm -v "$(CURDIR)/api:/spec:ro" -w /spec $(REDOCLY_IMAGE) lint --config=/spec/redocly.yaml openapi.yaml
 
+# The app database server image a release installs, pinned by digest. The
+# release workflow passes the image it just pushed; a snapshot names one
+# that does not exist unless it is set.
+RELEASE_VERSION ?= $(VERSION)
+export NOOK_POSTGRES_IMAGE ?= $(POSTGRES_IMAGE):$(RELEASE_VERSION)
+
+.PHONY: shell-lint
+shell-lint: ## Check the installer and the other shell scripts (shellcheck in Docker)
+	docker run --rm -v "$(CURDIR):/src:ro" -w /src $(SHELLCHECK_IMAGE) --shell=sh \
+		deploy/install/install.sh deploy/single/setup.sh deploy/compose/registry/gc.sh
+
+.PHONY: release-files
+release-files: ## Write the version and image reference a server archive carries (GoReleaser runs it)
+	@mkdir -p $(BIN_DIR)/release
+	printf '%s\n' '$(RELEASE_VERSION)' > $(BIN_DIR)/release/version
+	printf 'NOOK_POSTGRES_IMAGE=%s\n' '$(NOOK_POSTGRES_IMAGE)' > $(BIN_DIR)/release/images.env
+
 .PHONY: release-snapshot
-release-snapshot: $(GORELEASER) ## Build CLI archives for every OS/arch into dist/ without publishing
-	$(GORELEASER) release --snapshot --clean --skip=publish
+release-snapshot: $(GORELEASER) ## Build every release archive into dist/ without publishing or signing
+	$(GORELEASER) release --snapshot --clean --skip=publish,sign
+
+.PHONY: release
+release: $(GORELEASER) ## Publish the tagged commit's release to GitHub (the release workflow runs it)
+	$(GORELEASER) release --clean
 
 .PHONY: test
 test: ## Run unit tests with the race detector

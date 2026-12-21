@@ -76,6 +76,12 @@ type Config struct {
 	// X-Forwarded-For the gateway believes.
 	TrustedProxies []string `env:"NOOK_GATEWAY_TRUSTED_PROXIES" envSeparator:","`
 
+	// Sites are more hosts the gateway serves, comma-separated
+	// host[/path]=url: a request for the host (and below the path) goes to
+	// that service as it is, with no visitor sign-in. A single server uses it to put the dashboard and the object
+	// storage on the same ports as its apps. In files mode the certificate
+	// must cover them.
+	Sites []string `env:"NOOK_GATEWAY_SITES" envSeparator:","`
 	// OpsAddr serves /healthz, /readyz and /metrics; keep it internal.
 	OpsAddr string `env:"NOOK_GATEWAY_OPS_ADDR" envDefault:"127.0.0.1:9102"`
 	// ResyncInterval bounds how long a missed route event goes unnoticed.
@@ -134,6 +140,9 @@ func (c *Config) Validate() error {
 	}
 	errs = append(errs, c.validateTLS(base))
 	if _, err := c.trustedProxies(); err != nil {
+		errs = append(errs, err)
+	}
+	if _, err := c.parseSites(); err != nil {
 		errs = append(errs, err)
 	}
 	errs = append(errs,
