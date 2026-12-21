@@ -1,5 +1,6 @@
 ---
 title: Quickstart
+seoTitle: "Quickstart: deploy an internal tool with Docker"
 description: Sign in from the CLI, deploy a folder with a Dockerfile, open it at its own address, then change it, share it and roll it back.
 ---
 

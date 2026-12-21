@@ -1,6 +1,7 @@
 ---
 title: FAQ
-description: Short answers about what Nook is for, what it needs, what it costs to run and what it does not do.
+seoTitle: "FAQ: self-hosting your internal tools"
+description: Short answers about what Nook is for, what it needs, how it compares with Kubernetes and Heroku, and what it does not do.
 ---
 
 ## What is Nook for?
@@ -49,6 +50,12 @@ restored on another node from its continuous backups. See [Nodes and failover](/
 For internal tools on a few servers, it can: Nook does scheduling, rollouts, health checks, failover and access
 control with much less to learn and run. It does not try to be a general platform: there are no replicas,
 autoscaling, custom networking or service meshes.
+
+## Is it a self-hosted alternative to Heroku?
+
+For internal tools, yes: you deploy with one command and get an address, logs, rollback and a PostgreSQL database, on
+your own servers and behind sign-in. It builds from a Dockerfile rather than with buildpacks, runs one instance of each
+app and has no add-ons. [Nook and Heroku](/docs/heroku-alternative/) goes through the differences.
 
 ## Which databases are supported?
 

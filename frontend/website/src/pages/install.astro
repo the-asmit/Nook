@@ -2,7 +2,7 @@
 import { installCommand } from "../../site.config.mjs";
 import CopyCommand from "../components/CopyCommand.astro";
 import Rule from "../components/Rule.astro";
-import { docs } from "../content/links";
+import { docs, install } from "../content/links";
 import Base from "../layouts/Base.astro";
 
 const needs = [
@@ -14,8 +14,9 @@ const needs = [
 ---
 
 <Base
-  title="Install"
-  description="Install Nook on your own Linux servers: the install command, what the server needs, and what the command does."
+  title="Install on your own Linux server with one command"
+  description="Install Nook on a Linux server with Docker: the one-line install command, what the server needs, and what the command asks for and sets up."
+  trail={[{ name: "Install", path: install }]}
 >
   <div class="site-framed">
     <section class="site-frame site-inner site-section">

@@ -1,5 +1,6 @@
 ---
 title: Installation
+seoTitle: "Installation guide: one server or several nodes"
 description: One command sets up Nook on a Linux server with Docker. For more than one server, run the pieces yourself and add worker nodes.
 ---
 

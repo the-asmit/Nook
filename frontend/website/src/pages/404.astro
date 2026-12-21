@@ -1,0 +1,34 @@
+---
+/**
+ * Served with status 404 for every unknown address: the host answers with
+ * dist/404.html when there is one, and with the home page (status 200)
+ * when there is not.
+ */
+import { docs, install } from "../content/links";
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+  title="Page not found"
+  description="There is no page at this address. The docs, the install page and the home page are a click away."
+  noindex
+>
+  <div class="site-framed">
+    <section class="site-frame site-inner site-section">
+      <p class="text-sm text-muted">404</p>
+      <h1 class="site-h1 mt-3 max-w-3xl">There is no page here</h1>
+      <p class="site-copy mt-5 max-w-2xl">
+        The address may be mistyped, or the page may have moved. The docs can be searched from any of their pages.
+      </p>
+      <div class="mt-9 flex flex-wrap gap-3">
+        <a href="/" class="site-pill site-pill-primary">Go to the home page</a>
+        <a href={docs.home} class="site-pill site-pill-quiet">Read the docs</a>
+      </div>
+      <div class="mt-10 flex flex-wrap gap-x-8 gap-y-3">
+        <a href={install} class="site-more">Install Nook</a>
+        <a href={docs.quickstart} class="site-more">Deploy your first app</a>
+        <a href={docs.troubleshooting} class="site-more">Fix a problem</a>
+      </div>
+    </section>
+  </div>
+</Base>

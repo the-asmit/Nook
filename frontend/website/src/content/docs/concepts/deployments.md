@@ -1,5 +1,6 @@
 ---
 title: Deployments and rollback
+seoTitle: "Deployments, health checks and rollback"
 description: What happens between nook deploy and a new version serving, why a failed release changes nothing, and how rolling back works.
 ---
 

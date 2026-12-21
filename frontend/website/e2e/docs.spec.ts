@@ -22,9 +22,11 @@ const pages = [
   "/docs/security/",
   "/docs/troubleshooting/",
   "/docs/faq/",
+  "/docs/heroku-alternative/",
   "/docs/reference/configuration/",
   "/docs/reference/cli/",
   "/install/",
+  "/404.html",
 ];
 
 for (const width of [1440, 1280, 1024, 390]) {
@@ -57,6 +59,14 @@ for (const width of [1440, 1280, 1024, 390]) {
     });
   }
 }
+
+test("an unknown address answers 404 with a page that leads on", async ({ page }) => {
+  const response = await page.goto("/no-such-page/");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("There is no page here");
+  await page.getByRole("main").getByRole("link", { name: "Read the docs" }).click();
+  await expect(page).toHaveURL(/\/docs\/$/);
+});
 
 test("search opens the section it finds", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

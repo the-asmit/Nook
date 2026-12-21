@@ -1,16 +1,19 @@
 ---
-import { Check, Copy, Icon, MenuIcon, X } from "@nook/ui";
+import { Check, ChevronRight, Copy, Icon, MenuIcon, X } from "@nook/ui";
 
 import DocsNav from "../components/docs/DocsNav.astro";
 import Pager from "../components/docs/Pager.astro";
 import SearchButton from "../components/docs/SearchButton.astro";
 import SearchDialog from "../components/docs/SearchDialog.astro";
 import Toc, { type Heading } from "../components/docs/Toc.astro";
+import { docs } from "../content/links";
 import { pages } from "../lib/docs";
 import Base from "./Base.astro";
 
 interface Props {
   title: string;
+  /** The title in search results, where it stands without the docs around it. */
+  seoTitle: string;
   description: string;
   /** The page's headings, for "On this page". */
   headings?: Heading[];
@@ -18,15 +21,19 @@ interface Props {
   wide?: boolean;
 }
 
-const { title, description, headings = [], wide = false } = Astro.props;
+const { title, seoTitle, description, headings = [], wide = false } = Astro.props;
 const current = Astro.url.pathname;
 const { sections, flat } = await pages();
 const index = flat.findIndex((p) => p.href === current);
 if (index === -1) throw new Error(`docs page ${current} is not in src/content/nav.ts`);
 const page = flat[index];
+const trail = [
+  { name: "Docs", path: docs.home },
+  ...(current === docs.home ? [] : [{ name: title, path: current }]),
+];
 ---
 
-<Base title={title} description={description}>
+<Base title={seoTitle} description={description} trail={trail}>
   <div class="site-framed">
     <div
       class:list={[
@@ -63,7 +70,15 @@ const page = flat[index];
       </div>
 
       <article class:list={["site-docs-main", wide ? "max-w-[56rem]" : "max-w-[46rem]"]} data-docs-article>
-        <p class="text-sm text-muted">{page?.section}</p>
+        <nav aria-label="Breadcrumb" class="text-sm text-muted">
+          <ol class="flex flex-wrap items-center gap-1.5">
+            <li>
+              {current === docs.home ? "Docs" : <a href={docs.home} class="hover:text-fg hover:underline">Docs</a>}
+            </li>
+            <li aria-hidden="true"><Icon icon={ChevronRight} className="size-3.5" /></li>
+            <li>{page?.section}</li>
+          </ol>
+        </nav>
         <h1 class="mt-2 text-[2.25rem] leading-[1.1] font-medium tracking-title text-balance text-fg sm:text-[2.75rem]">
           {title}
         </h1>

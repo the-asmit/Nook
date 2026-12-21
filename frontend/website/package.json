@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
-    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && node scripts/check-links.mjs",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && node scripts/check-links.mjs && node scripts/check-seo.mjs",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
     "typecheck": "ASTRO_TELEMETRY_DISABLED=1 astro check",
     "sync": "ASTRO_TELEMETRY_DISABLED=1 astro sync",

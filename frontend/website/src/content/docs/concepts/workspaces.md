@@ -1,5 +1,6 @@
 ---
 title: Workspaces and roles
+seoTitle: "Workspaces, roles and quotas for teams"
 description: A workspace holds a team's apps and members. Who may do what inside one, how people join, and the quotas that bound it.
 ---
 
