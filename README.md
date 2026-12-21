@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://nook.example/"><img src=".github/assets/nook-mark.svg" width="56" height="56" alt="Nook"></a>
+  <a href="https://nook.codes/"><img src=".github/assets/nook-mark.svg" width="56" height="56" alt="Nook"></a>
 </p>
 
 <h1 align="center">Nook</h1>
@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <a href="https://nook.example/docs/">Documentation</a> ·
-  <a href="https://nook.example/docs/installation/">Install</a> ·
-  <a href="https://nook.example/docs/quickstart/">Quickstart</a> ·
+  <a href="https://nook.codes/docs/">Documentation</a> ·
+  <a href="https://nook.codes/docs/installation/">Install</a> ·
+  <a href="https://nook.codes/docs/quickstart/">Quickstart</a> ·
   <a href="LICENSE">License</a>
 </p>
 
@@ -58,7 +58,7 @@ nook deploy        # pack, upload, build, release; ends with the app's address
 On a Linux server with Docker, with a DNS record for the dashboard and a wildcard record for apps pointing at it:
 
 ```sh
-curl -fsSL https://nook.example/install.sh | sh
+curl -fsSL https://nook.codes/install.sh | sh
 ```
 
 It asks for the two domains and how people sign in, verifies the release it downloads, generates the secrets,
@@ -66,7 +66,7 @@ starts everything and prints the dashboard's address. Run it again to update or 
 removes it. For the CLI alone, on macOS or Linux, use `sh -s -- --cli`; for Windows, download it from the
 [releases](https://github.com/the-asmit/Nook/releases).
 
-The [installation guide](https://nook.example/docs/installation/) covers the options, and how to run the pieces
+The [installation guide](https://nook.codes/docs/installation/) covers the options, and how to run the pieces
 yourself: several servers, or a PostgreSQL, Redis and storage you already have.
 
 ## Architecture at a glance
