@@ -204,6 +204,33 @@ func (r *Registry) CreateJoinToken(ctx context.Context, actor audit.Actor, maxUs
 	return raw, tok, err
 }
 
+// CreateOperatorJoinToken issues a single-use join token without an
+// admin's account behind it, for a command run on the control plane's own
+// machine: whoever holds the database credentials could insert it anyway.
+// The installer joins the first node with it, before anybody has signed in.
+func CreateOperatorJoinToken(ctx context.Context, st *store.Store, ttl time.Duration) (string, error) {
+	if ttl < time.Minute || ttl > MaxJoinTokenTTL {
+		return "", apperr.Invalid("invalid_expiry", "expiry must be between 1 minute and %s", MaxJoinTokenTTL)
+	}
+	raw, prefix := NewJoinToken()
+	err := st.InTx(ctx, func(q *store.Queries) error {
+		tok, err := q.CreateOperatorJoinToken(ctx, store.CreateOperatorJoinTokenParams{
+			TokenHash: auth.Hash(raw), Prefix: prefix, TtlSeconds: ttl.Seconds(),
+		})
+		if err != nil {
+			return fmt.Errorf("create join token: %w", err)
+		}
+		return audit.Record(ctx, q, &audit.Entry{
+			Action: audit.ActionJoinTokenCreate, TargetType: audit.TargetJoinToken, TargetID: tok.ID.String(),
+			Metadata: map[string]any{"max_uses": 1, "expires_at": tok.ExpiresAt, "operator": true},
+		})
+	})
+	if err != nil {
+		return "", err
+	}
+	return raw, nil
+}
+
 // ListJoinTokens returns recent join tokens, newest first, before beforeID.
 func (r *Registry) ListJoinTokens(ctx context.Context, beforeID uuid.UUID, limit int32) ([]store.JoinToken, error) {
 	toks, err := r.store.ListJoinTokens(ctx, store.ListJoinTokensParams{BeforeID: beforeID, RowLimit: limit})

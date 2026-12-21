@@ -87,7 +87,7 @@ func TestHostPolicyRefusesUnknownHosts(t *testing.T) {
 	f.cp.mu.Lock()
 	f.cp.known["fresh--ws.apps.localhost"] = true
 	f.cp.mu.Unlock()
-	policy := hostPolicy(f.h.authHost, f.table, f.h.cp.knownHost)
+	policy := hostPolicy(f.h.fixedHost, f.table, f.h.cp.knownHost)
 	for host, want := range map[string]error{
 		"auth.apps.localhost":      nil,
 		r.Host:                     nil,

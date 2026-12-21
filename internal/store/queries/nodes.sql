@@ -3,21 +3,27 @@ INSERT INTO join_tokens (token_hash, prefix, created_by, expires_at, max_uses)
 VALUES (@token_hash, @prefix, @created_by, now() + make_interval(secs => @ttl_seconds::float8), @max_uses)
 RETURNING *;
 
+-- name: CreateOperatorJoinToken :one
+INSERT INTO join_tokens (token_hash, prefix, operator, expires_at, max_uses)
+VALUES (@token_hash, @prefix, true, now() + make_interval(secs => @ttl_seconds::float8), 1)
+RETURNING *;
+
 -- name: ConsumeJoinToken :one
 -- Atomically uses one of the token's uses; no row means the token is
 -- unknown, expired, revoked or used up, or its creator is no longer an
 -- enabled instance admin (a token is only as good as the authority that
--- made it), which callers must not distinguish.
+-- made it; an operator's token has no account behind it), which callers
+-- must not distinguish.
 UPDATE join_tokens
 SET uses = uses + 1, last_used_at = now()
 WHERE token_hash = @token_hash
   AND revoked_at IS NULL
   AND expires_at > now()
   AND uses < max_uses
-  AND EXISTS (
+  AND (operator OR EXISTS (
     SELECT 1 FROM users u
     WHERE u.id = join_tokens.created_by AND u.is_instance_admin AND u.disabled_at IS NULL
-  )
+  ))
 RETURNING id;
 
 -- name: ListJoinTokens :many
