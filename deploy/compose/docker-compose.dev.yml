@@ -102,7 +102,7 @@ services:
   registry:
     # Nook's private image registry: TLS from Nook's CA (make dev-up issues
     # the certificate), token authentication, images stored in MinIO.
-    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
     user: "${NOOK_DEV_UID:?run make env}:${NOOK_DEV_GID:?run make env}"
     environment:
       REGISTRY_STORAGE_S3_ACCESSKEY: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
@@ -133,7 +133,7 @@ services:
   registry-gc:
     # Deletes blobs no image references any more, inside a maintenance
     # window the control plane grants while no build is pushing.
-    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
     user: "${NOOK_DEV_UID:?run make env}:${NOOK_DEV_GID:?run make env}"
     entrypoint: ["sh", "/etc/distribution/gc.sh"]
     environment:
