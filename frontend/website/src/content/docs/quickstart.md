@@ -5,11 +5,14 @@ description: Sign in from the CLI, deploy a folder with a Dockerfile, open it at
 ---
 
 This takes an installation with at least one ready node (see [Installation](/docs/installation/)) and the `nook`
-CLI on your machine:
+CLI on your machine. On macOS or Linux:
 
 ```sh
 {{install}} -s -- --cli
 ```
+
+On Windows, download the `windows` zip (amd64 or arm64) from [the latest release]({{releases}}) and put `nook.exe` in a
+folder on your `PATH`.
 
 The example is a small Node.js app called `leave-tracker`; any language works, as long as there
 is a Dockerfile.

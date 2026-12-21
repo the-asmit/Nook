@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { exampleAppsDomain, exampleDashboardDomain, licenseURL, siteURL } from "../../site.config.mjs";
-import { codeBlock, codeLabel, fillHref } from "./markdown-docs.mjs";
+import {
+  exampleAppsDomain,
+  exampleDashboardDomain,
+  latestReleaseURL,
+  licenseURL,
+  siteURL,
+} from "../../site.config.mjs";
+import { alignClass, codeBlock, codeLabel, fillHref } from "./markdown-docs.mjs";
 import { fill } from "./placeholders.mjs";
 
 const code = (properties: Record<string, unknown>, meta?: string) => ({
@@ -39,9 +45,19 @@ describe("codeBlock", () => {
   });
 });
 
+describe("alignClass", () => {
+  it("turns a cell's alignment into a class, however it is written", () => {
+    expect(alignClass({ align: "center" })).toBe("site-cell-center");
+    expect(alignClass({ style: "text-align: right" })).toBe("site-cell-right");
+    expect(alignClass({ align: "left" })).toBeUndefined();
+    expect(alignClass({})).toBeUndefined();
+  });
+});
+
 describe("fillHref", () => {
   it("fills link targets, written or percent-encoded, and leaves others alone", () => {
     expect(fillHref("%7B%7Blicense%7D%7D")).toBe(licenseURL);
+    expect(fillHref("%7B%7Breleases%7D%7D")).toBe(latestReleaseURL);
     expect(fillHref("{{site}}/docs/")).toBe(`${siteURL}/docs/`);
     expect(fillHref("/docs/faq/")).toBe("/docs/faq/");
     expect(() => fillHref("%7B%7Bnope%7D%7D")).toThrow("unknown placeholder {{nope}}");

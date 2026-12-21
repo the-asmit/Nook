@@ -1,7 +1,8 @@
 import { fill } from "./placeholders.mjs";
 
 /**
- * Markdown as plain text for the search index: markup removed, link and
+ * Markdown as plain text for the search index: markup removed (of HTML only
+ * paragraphs, for notes; <app> and the like are text), link and
  * code text kept (commands and variable names are what people search for;
  * emphasis is only ever written with *, so NOOK_S3_BUCKET keeps its _),
  * placeholders filled.
@@ -9,6 +10,7 @@ import { fill } from "./placeholders.mjs";
 export function plain(markdown: string): string {
   return fill(markdown)
     .replace(/^```.*$/gm, "")
+    .replace(/<\/?p(\s[^>]*)?>/g, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/gm, "")

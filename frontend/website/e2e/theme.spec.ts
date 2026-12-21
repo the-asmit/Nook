@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { sitemapPaths } from "./pages";
+
 /*
  * The stored theme is on the page before it first paints, on every page in
  * the sitemap, whichever theme the system prefers; and no open page keeps a
@@ -8,17 +10,6 @@ import { expect, type Page, test } from "@playwright/test";
  */
 
 const key = "nook-site-theme";
-
-/** Every page the site publishes, as paths. */
-async function sitemapPaths(page: Page): Promise<string[]> {
-  const index = await (await page.request.get("/sitemap-index.xml")).text();
-  const paths: string[] = [];
-  for (const [, map] of index.matchAll(/<loc>([^<]+)<\/loc>/g)) {
-    const xml = await (await page.request.get(new URL(map ?? "").pathname)).text();
-    for (const [, loc] of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) paths.push(new URL(loc ?? "").pathname);
-  }
-  return paths;
-}
 
 /** Stores a theme choice the way the switch does. */
 async function choose(page: Page, theme: "light" | "dark", announce = false) {

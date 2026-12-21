@@ -1,5 +1,5 @@
 ---
-import { installCommand } from "../../site.config.mjs";
+import { installCommand, latestReleaseURL, repositoryURL } from "../../site.config.mjs";
 import CopyCommand from "../components/CopyCommand.astro";
 import Rule from "../components/Rule.astro";
 import { docs, install } from "../content/links";
@@ -30,8 +30,14 @@ const needs = [
       </div>
       <p class="mt-4 max-w-2xl text-sm leading-6 text-secondary">
         It asks for your domains and sign-in settings, checks the download against its checksum, and is safe to run
-        again. For the <code class="font-mono">nook</code> command alone, on macOS or Linux, add{" "}
-        <code class="font-mono">-s -- --cli</code>.
+        again. You can read <a class="text-link underline underline-offset-4" href={repositoryURL}>the source code on GitHub</a> first.
+      </p>
+      <p class="mt-4 max-w-2xl text-sm leading-6 text-secondary">
+        The <code class="font-mono">nook</code> command, for deploying from your own machine, runs on macOS, Linux and
+        Windows. On macOS or Linux, add <code class="font-mono">-s -- --cli</code> to the command above to install it
+        alone. On Windows, download the <code class="font-mono">windows</code> zip (amd64 or arm64) from{" "}
+        <a class="text-link underline underline-offset-4" href={latestReleaseURL}>the latest release</a> and put{" "}
+        <code class="font-mono">nook.exe</code> in a folder on your PATH.
       </p>
     </section>
     <Rule />

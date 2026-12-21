@@ -78,6 +78,18 @@ export function fillHref(href) {
   return decoded.includes("{{") ? fill(decoded) : href;
 }
 
+/**
+ * The class for a table cell's column alignment (`:----:`), which Markdown
+ * writes as an inline style: the site's Content-Security-Policy blocks those.
+ *
+ * @param {Record<string, unknown> | undefined} properties
+ * @returns {string | undefined}
+ */
+export function alignClass(properties) {
+  const align = properties?.align ?? /text-align:\s*(\w+)/.exec(String(properties?.style ?? ""))?.[1];
+  return align === "center" || align === "right" ? `site-cell-${align}` : undefined;
+}
+
 /** The plugin, for `satteri({ hastPlugins: [docsPlugin] })`. */
 export const docsPlugin = {
   name: "nook-docs",
@@ -85,7 +97,7 @@ export const docsPlugin = {
     if (node.value.includes("{{")) ctx.replaceNode(node, text(fill(node.value)));
   },
   element: {
-    filter: ["a", "pre", "table"],
+    filter: ["a", "pre", "table", "th", "td"],
     visit(node, ctx) {
       if (node.tagName === "a") {
         const href = node.properties?.href;
@@ -96,6 +108,13 @@ export const docsPlugin = {
       } else if (node.tagName === "pre") {
         const code = node.children.find((c) => c.type === "element" && c.tagName === "code");
         if (code) ctx.replaceNode(node, codeBlock(node, code));
+      } else if (node.tagName !== "table") {
+        const name = alignClass(node.properties);
+        if (name) {
+          ctx.setProperty(node, "align", undefined);
+          ctx.setProperty(node, "style", undefined);
+          ctx.setProperty(node, "className", [name]);
+        }
       } else {
         ctx.wrapNode(node, el("div", { className: ["site-prose-table"], tabIndex: 0 }, []));
       }

@@ -654,6 +654,12 @@
   .site-prose td {
     @apply border-b border-line px-4 py-2.5 align-top;
   }
+  .site-prose .site-cell-center {
+    @apply text-center;
+  }
+  .site-prose .site-cell-right {
+    @apply text-right;
+  }
   .site-prose tr:last-child td {
     @apply border-b-0;
   }

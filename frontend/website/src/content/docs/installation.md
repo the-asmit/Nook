@@ -248,7 +248,8 @@ NOOK_GATEWAY_ACME_EMAIL=ops@your-company.example
 
 ### 7. The first node
 
-Sign in to the dashboard with a bootstrap admin address, then install the CLI on your machine (`{{install}} -s -- --cli`) and create a join
+Sign in to the dashboard with a bootstrap admin address, then install the CLI on your machine (`{{install}} -s -- --cli`, or
+on Windows the zip from [the latest release]({{releases}})) and create a join
 token:
 
 ```sh
