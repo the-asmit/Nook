@@ -4,11 +4,10 @@
 // exampleDashboardDomain (the docs write them as {{apps}} and {{dashboard}}),
 // and the license's page from licenseURL ({{license}});
 // nothing else may name a domain (scripts/check-domains.mjs fails if
-// something does). nook.example is a placeholder until
-// the real domain is chosen.
+// something does).
 
 /** Where the website (and the installer script) is served. */
-export const siteURL = "https://nook.example";
+export const siteURL = "https://nook.codes";
 
 /**
  * The apps domain the examples use (an installation chooses its own; apps
