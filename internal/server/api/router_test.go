@@ -157,6 +157,30 @@ func TestClientIPIgnoresForwardedForWithoutTrustedProxies(t *testing.T) {
 	}
 }
 
+// A trusted proxy that sends no X-Forwarded-For must not make a
+// client-chosen X-Real-IP the caller's address.
+func TestClientIPIgnoresRealIPFromTrustedProxies(t *testing.T) {
+	var logs bytes.Buffer
+	r, err := NewRouter(&Deps{
+		Logger:   slog.New(slog.NewJSONHandler(&logs, nil)),
+		Registry: prometheus.NewRegistry(),
+		HTTP:     httpserver.Config{TrustedProxies: []string{"192.0.2.10"}, MaxBodyBytes: 1, RequestTimeout: time.Second},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for header, want := range map[string]string{"X-Real-IP": "192.0.2.10", "X-Forwarded-For": "203.0.113.99"} {
+		logs.Reset()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/nope", http.NoBody)
+		req.RemoteAddr = "192.0.2.10:5555"
+		req.Header.Set(header, "203.0.113.99")
+		r.ServeHTTP(httptest.NewRecorder(), req)
+		if !strings.Contains(logs.String(), `"client_ip":"`+want+`"`) {
+			t.Errorf("%s: client IP is not %s: %s", header, want, logs.String())
+		}
+	}
+}
+
 func TestNewRouterValidatesDeps(t *testing.T) {
 	if _, err := NewRouter(nil); err == nil {
 		t.Error("nil deps should fail")

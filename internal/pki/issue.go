@@ -137,7 +137,7 @@ func (s *ServerCerts) get() (*tls.Certificate, error) {
 	if s.current != nil && time.Until(s.expiry) > s.ttl/3 {
 		return s.current, nil
 	}
-	cert, expiry, err := s.ca.issueServer(s.names, s.ttl)
+	cert, expiry, err := s.ca.authority().issueServer(s.names, s.ttl)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,8 @@ func (s *ServerCerts) get() (*tls.Certificate, error) {
 	return cert, nil
 }
 
-func (ca *CA) issueServer(names []string, ttl time.Duration) (*tls.Certificate, time.Time, error) {
+// issueServer issues a server certificate for names (DNS names or IPs).
+func (a *authority) issueServer(names []string, ttl time.Duration) (*tls.Certificate, time.Time, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, time.Time{}, fmt.Errorf("generate server key: %w", err)
@@ -170,7 +171,7 @@ func (ca *CA) issueServer(names []string, ttl time.Duration) (*tls.Certificate, 
 			tmpl.DNSNames = append(tmpl.DNSNames, n)
 		}
 	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.cert, &key.PublicKey, ca.key)
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, a.cert, &key.PublicKey, a.key)
 	if err != nil {
 		return nil, time.Time{}, fmt.Errorf("sign server certificate: %w", err)
 	}
@@ -179,5 +180,5 @@ func (ca *CA) issueServer(names []string, ttl time.Duration) (*tls.Certificate, 
 		return nil, time.Time{}, fmt.Errorf("parse server certificate: %w", err)
 	}
 	// The chain includes the CA so joining agents can pin it by fingerprint.
-	return &tls.Certificate{Certificate: [][]byte{der, ca.cert.Raw}, PrivateKey: key, Leaf: leaf}, tmpl.NotAfter, nil
+	return &tls.Certificate{Certificate: [][]byte{der, a.cert.Raw}, PrivateKey: key, Leaf: leaf}, tmpl.NotAfter, nil
 }

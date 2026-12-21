@@ -18,13 +18,18 @@ import (
 // Certificates for the other services of a Nook installation (the image
 // registry), issued from the same internal CA that signs node identities.
 
+var errNoNames = errors.New("at least one name is required")
+
+// authority is the internal CA as an issuer.
+func (ca *CA) authority() *authority { return &authority{cert: ca.cert, key: ca.key} }
+
 // IssueServerCertificate issues a TLS server certificate for names (DNS
 // names or IP addresses). The chain includes the CA certificate.
 func (ca *CA) IssueServerCertificate(names []string, ttl time.Duration) (*tls.Certificate, error) {
 	if len(names) == 0 {
-		return nil, errors.New("at least one name is required")
+		return nil, errNoNames
 	}
-	cert, _, err := ca.issueServer(names, ttl)
+	cert, _, err := ca.authority().issueServer(names, ttl)
 	return cert, err
 }
 

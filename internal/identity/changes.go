@@ -56,6 +56,11 @@ func endOtherSessions(ctx context.Context, q *store.Queries, userID, keep uuid.U
 	if _, err := q.RevokeOtherUserSessions(ctx, store.RevokeOtherUserSessionsParams{UserID: userID, Keep: keep}); err != nil {
 		return fmt.Errorf("end sessions: %w", err)
 	}
+	// A CLI login approved from one of those sessions but not collected
+	// yet would still turn into an API token.
+	if err := q.ExpireUserDeviceApprovals(ctx, &userID); err != nil {
+		return fmt.Errorf("expire device approvals: %w", err)
+	}
 	return revokeVisitorSessions(ctx, q, userID)
 }
 

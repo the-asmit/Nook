@@ -266,7 +266,15 @@ func TestChangePasswordNeedsTheCurrentOne(t *testing.T) {
 	if err := redisClient(t).Del(context.Background(), "nook:backoff:signin_account:user:"+b1.me().User.ID).Err(); err != nil {
 		t.Fatal(err)
 	}
+	// A CLI login approved from another session but not collected yet.
+	cli := e.startDevice(t)
+	if r := b2.postForm("/device/decision", url.Values{"user_code": {cli.UserCode}, "decision": {"approve"}}, true); !strings.Contains(r.body, "Device approved") {
+		t.Fatalf("approve: %d %.300s", r.status, r.body)
+	}
 	mustStatus(t, b1.write(http.MethodPut, "/api/v1/me/password", map[string]string{"current": testPassword, "new": next}), http.StatusNoContent, "change password")
+	if r := e.poll(cli.DeviceCode); r.errorCode(t) != "expired_token" {
+		t.Fatalf("a device approved before the change still got: %d %s", r.status, r.body)
+	}
 	if s := b1.api(http.MethodGet, "/api/v1/me", nil, nil).status; s != http.StatusOK {
 		t.Fatalf("the session that changed it was signed out: %d", s)
 	}

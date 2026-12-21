@@ -18,6 +18,10 @@ FOR UPDATE;
 -- An approval not collected before the code expires lapses too.
 UPDATE device_authorizations SET status = 'expired' WHERE id = @id AND status IN ('pending', 'approved');
 
+-- name: ExpireUserDeviceApprovals :exec
+-- Approvals the CLI has not collected yet, when the account's sessions end.
+UPDATE device_authorizations SET status = 'expired' WHERE user_id = @user_id AND status = 'approved';
+
 -- name: RecordDevicePoll :exec
 UPDATE device_authorizations
 SET last_polled_at = now(), poll_interval_seconds = @poll_interval_seconds

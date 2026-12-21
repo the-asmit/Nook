@@ -255,12 +255,16 @@ func (d *dbEnv) superuserTo(database string) *pgx.Conn {
 	if err != nil {
 		d.t.Fatal(err)
 	}
+	roots, err := ca.DatabasePool()
+	if err != nil {
+		d.t.Fatal(err)
+	}
 	cfg, err := pgx.ParseConfig("")
 	if err != nil {
 		d.t.Fatal(err)
 	}
 	cfg.Host, cfg.Port, cfg.User, cfg.Password, cfg.Database = d.host.Admin, uint16(port), appdb.Superuser, string(pw), database //nolint:gosec // G115: a port.
-	cfg.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: ca.Pool(), ServerName: d.host.Admin}
+	cfg.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots, ServerName: d.host.Admin}
 	conn, err := pgx.ConnectConfig(ctx, cfg)
 	if err != nil {
 		d.t.Fatal(err)

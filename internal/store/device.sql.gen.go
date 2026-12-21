@@ -99,6 +99,16 @@ func (q *Queries) DecideDeviceAuthorization(ctx context.Context, arg DecideDevic
 	return i, err
 }
 
+const expireUserDeviceApprovals = `-- name: ExpireUserDeviceApprovals :exec
+UPDATE device_authorizations SET status = 'expired' WHERE user_id = $1 AND status = 'approved'
+`
+
+// Approvals the CLI has not collected yet, when the account's sessions end.
+func (q *Queries) ExpireUserDeviceApprovals(ctx context.Context, userID *uuid.UUID) error {
+	_, err := q.db.Exec(ctx, expireUserDeviceApprovals, userID)
+	return err
+}
+
 const getDeviceAuthorizationForPoll = `-- name: GetDeviceAuthorizationForPoll :one
 SELECT d.id, d.device_code_hash, d.user_code, d.status, d.user_id, d.client_name, d.created_at, d.expires_at, d.last_polled_at, d.poll_interval_seconds, d.api_token_id,
        (d.expires_at <= now())::boolean AS is_expired,
