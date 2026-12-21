@@ -12,7 +12,7 @@ import Rule from "../components/Rule.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { docs, install } from "../content/links";
 import { type Crumb, breadcrumbData, documentTitle, serialize, siteName, softwareData } from "../lib/seo";
-import { licenseURL } from "../../site.config.mjs";
+import { licenseURL, repositoryURL } from "../../site.config.mjs";
 
 interface Props {
   /** The page's own title; the site name is added. */
@@ -127,6 +127,7 @@ const data = home ? softwareData() : trail.length > 0 ? breadcrumbData(trail) : 
             <li><a class="text-fg hover:underline" href="/#sleep">Features</a></li>
             <li><a class="text-fg hover:underline" href="/#security">Security</a></li>
             <li><a class="text-fg hover:underline" href={install}>Install</a></li>
+            <li><a class="text-fg hover:underline" href={repositoryURL}>Source code on GitHub</a></li>
           </ul>
         </nav>
         <nav aria-label="Docs">

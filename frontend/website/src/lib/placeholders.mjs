@@ -5,6 +5,7 @@ import {
   exampleAppsDomain,
   exampleDashboardDomain,
   installCommand,
+  latestReleaseURL,
   licenseURL,
   siteURL,
 } from "../../site.config.mjs";
@@ -16,6 +17,7 @@ const values = {
   dashboard: exampleDashboardDomain,
   apps: exampleAppsDomain,
   license: licenseURL,
+  releases: latestReleaseURL,
 };
 
 const pattern = /\{\{([a-z]+)\}\}/g;

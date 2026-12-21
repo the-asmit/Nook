@@ -61,3 +61,7 @@ deploy. This page is for deciding whether that fits what you run.
 
 The [quickstart](/docs/quickstart/) goes through a first deploy step by step. To try it, [install Nook](/install/) on
 one server; it does not have to be the one you end up using.
+
+<p class="text-sm text-muted">
+  Heroku is a trademark of Salesforce, Inc. Nook is not affiliated with Heroku or Salesforce.
+</p>

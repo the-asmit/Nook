@@ -1,19 +1,24 @@
 // Runs after `astro build`: every link between the site's pages, and every
 // #anchor, must lead somewhere in dist/. The docs are pages of this site, so
-// a link out to a source repository (instead of a page here) fails too
-// (the author's profile in the footer excepted).
+// a link out to a source repository (instead of a page here) fails too,
+// with three exceptions listed below.
 // It also catches words glued to a link or code span ("theinstallation"),
 // which happens when a line break in an .astro page sits next to a tag.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { author } from "../site.config.mjs";
+import { author, latestReleaseURL, repositoryURL } from "../site.config.mjs";
 
 const dist = fileURLToPath(new URL("../dist", import.meta.url));
 const repositories = /^https?:\/\/(www\.)?(github\.com|gitlab\.com|bitbucket\.org)\//i;
-// The author's profile in the footer is a person's page, not the docs.
-const profiles = new Set([author.github]);
+// Exact addresses only, so a link to a file or a README still fails:
+// - the author's profile in the footer: a person's page, not the docs;
+// - Nook's own repository: people who are about to run it on their servers
+//   want to read the source and report problems, which this site cannot hold;
+// - its latest release: the archives are published only there, and Windows
+//   has no installer that would fetch them.
+const allowed = new Set([author.github, repositoryURL, latestReleaseURL]);
 
 function* pages(dir) {
   for (const name of readdirSync(dir)) {
@@ -48,7 +53,7 @@ for (const file of pages(dist)) {
     problems.push(`${page}: a word is glued to a tag: ${m[0]}`);
   }
   for (const [, href] of readFileSync(file, "utf8").matchAll(/\shref="([^"]*)"/g)) {
-    if (repositories.test(href) && !profiles.has(href)) {
+    if (repositories.test(href) && !allowed.has(href)) {
       problems.push(`${page}: links to a repository (${href}); the docs belong on this site`);
       continue;
     }

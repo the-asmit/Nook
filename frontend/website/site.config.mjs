@@ -38,5 +38,11 @@ export const author = {
 /** The GitHub repository releases are published in; install.sh downloads from it. */
 export const releasesRepository = "the-asmit/nook";
 
+/** The repository's page, linked from the footer and the install page. */
+export const repositoryURL = `https://github.com/${releasesRepository}`;
+
+/** The newest release ({{releases}} in the docs): the only place to get the CLI for Windows. */
+export const latestReleaseURL = `${repositoryURL}/releases/latest`;
+
 /** The one-line install command shown on the site. */
 export const installCommand = `curl -fsSL ${siteURL}/install.sh | sh`;

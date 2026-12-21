@@ -13,6 +13,9 @@ describe("plain", () => {
     const md = "- one\n1. two\n> three\n\n| a | b |\n| --- | :-: |\n| c | d |\n\n```sh\nnook deploy\n```";
     expect(plain(md)).toBe("one two three a b c d nook deploy");
   });
+  it("removes a note's paragraph tags and keeps names in angle brackets", () => {
+    expect(plain('<p class="text-sm">\n  A note.\n</p>\n`<app>--<port>`')).toBe("A note. <app>--<port>");
+  });
   it("fills placeholders", () => {
     expect(plain("at {{dashboard}}")).toBe(`at ${exampleDashboardDomain}`);
   });

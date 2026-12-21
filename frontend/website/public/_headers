@@ -1,5 +1,16 @@
 # Response headers on Cloudflare Pages.
 
+# Every address. The policy allows only this site's own files, plus the Web
+# Analytics script Cloudflare adds to the pages and the address it reports to.
+# e2e/headers.spec.ts opens every page under these headers.
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
 # File names in _astro change with their content, so browsers may keep them.
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable

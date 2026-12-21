@@ -85,7 +85,7 @@ its log.
 the source archive must be between 1 byte and 209715200 bytes
 ```
 
-The packed folder is over 200 MB. List build output, dependencies and data in `.dockerignore` or `.nookignore` so
+The packed folder is over 200 MiB. List build output, dependencies and data in `.dockerignore` or `.nookignore` so
 they stay out of the upload; the Dockerfile installs dependencies itself.
 
 ## Quota and name errors
